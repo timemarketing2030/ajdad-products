@@ -134,6 +134,15 @@ table.sheet{border-collapse:separate;border-spacing:0;font-size:12.5px;min-width
 .sheet tr.closed td{opacity:.6}
 .sheet td a{color:var(--gold);font-weight:600;text-decoration:none;white-space:nowrap}
 .sheet .cb{font-size:15px;color:var(--muted)}.sheet .cb.on{color:var(--ok)}
+.sheet td.edit{cursor:pointer}.sheet td.edit:hover{outline:2px solid var(--gold);outline-offset:-2px}
+.sheet td.e-wait{background:#fff3c4!important}.sheet td.e-ok{background:#e3f1e8!important}.sheet td.e-bad{background:#f8e0db!important}
+@media (prefers-color-scheme:dark){.sheet td.e-wait{background:#3b2f12!important}.sheet td.e-ok{background:#1f3328!important}.sheet td.e-bad{background:#3d221c!important}}
+.sheet .etag{font-size:11px;margin-right:4px}.sheet .emsg{font-size:11px;color:var(--bad);margin-top:3px}
+.epop{position:fixed;inset:0;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}
+.ebox{background:var(--card);color:var(--ink);border-radius:14px;padding:16px;width:min(440px,100%);box-shadow:0 10px 40px rgba(0,0,0,.25)}
+.ebox input,.ebox textarea{width:100%;font:inherit;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;padding:10px;margin-top:10px}
+.echips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.chip{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:20px;padding:4px 10px;cursor:pointer}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#22180c;color:#fff8ee;padding:10px 16px;border-radius:10px;opacity:0;transition:opacity .2s;z-index:60;pointer-events:none}#toast.show{opacity:1}
 .sheet td.empty{text-align:center;color:var(--muted);padding:20px}
 .foot{color:var(--muted);font-size:12.5px;text-align:center;margin-top:28px}
 .hide{display:none!important}
@@ -187,7 +196,7 @@ table.sheet{border-collapse:separate;border-spacing:0;font-size:12.5px;min-width
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.9.0/firebase-app.js';
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, onAuthStateChanged, signOut, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, reload } from 'https://www.gstatic.com/firebasejs/12.9.0/firebase-auth.js';
-import { getFirestore, doc, getDoc, onSnapshot } from 'https://www.gstatic.com/firebasejs/12.9.0/firebase-firestore.js';
+import { getFirestore, doc, getDoc, onSnapshot, collection, addDoc, query, where } from 'https://www.gstatic.com/firebasejs/12.9.0/firebase-firestore.js';
 
 const app = initializeApp({
   apiKey: 'AIzaSyC3GrtUG4kWfGi8IwcCzaE1HJ_FxAmH76Q', authDomain: 'ajdad-products.firebaseapp.com', projectId: 'ajdad-products',
@@ -210,6 +219,7 @@ const BOSS = r => ['manager', 'owner', 'admin'].includes(r);
 let me = null, data = null, updated = '', tab = 'mine', viewAs = '', unsub = null;
 let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
+let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
 
 /* ---------- المطلوب من كل دور (نفس منطق لوحة أحمد سلام) ---------- */
@@ -306,7 +316,7 @@ function viewSheet(key) {
     <input id="sq" class="sq" placeholder="🔎 دوّر (اسم، SKU، كود طلب…)" value="${esc(sv.q)}">
     <label class="sdone"><input type="checkbox" id="sd" ${sv.done ? 'checked' : ''}> اظهر اللي خلص (المقفول)</label>
     <a class="go" href="${esc(t.url)}" target="_blank" rel="noopener">افتح الشيت ↗</a></div>
-    <p class="sub">نفس التاب اللي في الشيت بنفس الأعمدة والترتيب — للقراية دلوقتي، والتعديل من هنا جاي في الخطوة الجاية.</p>
+    <p class="sub">نفس التاب اللي في الشيت بنفس الأعمدة والترتيب — اضغط على أي خانة ✏️ تعدّلها، والتعديل بيتكتب في الشيت خلال دقيقة.</p>
     <div class="sheetwrap"><table class="sheet" id="sheet"></table></div>`;
 }
 function cellHtml(c, head) {
@@ -330,6 +340,7 @@ function paintSheet() {
   h += '<tr>' + t.head.map(x => `<th class="${kind(x)}">${esc(x.replace(/^(✏️|🔒)\s*/, ''))}${kind(x) === 'ed' ? ' <i>✏️</i>' : ''}</th>`).join('') + '</tr></thead><tbody>';
   const q = sv.q.trim().toLowerCase();
   let shown = 0;
+  const role = viewAs || me.role, canEdit = !viewAs && (me.role === 'admin' || (t.roles || []).includes(me.role));
   t.rows.forEach(r => {
     const first = String(Array.isArray(r.c[0]) ? r.c[0][0] : r.c[0]);
     const flat = r.c.map(c => Array.isArray(c) ? c[0] : c).join(' ').toLowerCase();
@@ -338,12 +349,77 @@ function paintSheet() {
     if (q && !flat.includes(q)) return;
     shown++;
     const bg = r.bg && r.bg !== '#ffffff' ? ` style="--rb:${esc(r.bg)}"` : '';
-    h += `<tr class="${r.h ? 'closed' : ''}"${bg}>` + r.c.map((c, i) => `<td class="${kind(t.head[i])}">${cellHtml(c, t.head[i])}</td>`).join('') + '</tr>';
+    const canRow = canEdit && !/^📁/.test(first);
+    const isHead = r.c.some(x => /^(📦|➕ اضغط)/.test(String(Array.isArray(x) ? x[0] : x)));   // صف الطلب نفسه
+    h += `<tr class="${r.h ? 'closed' : ''}"${bg}>` + r.c.map((c, i) => {
+      const k = kind(t.head[i]), ek = key + '|' + r.r + '|' + t.colIdx[i], pe = myEdits[ek];
+      const cur = Array.isArray(c) ? c[0] : c;
+      let inner = cellHtml(c, t.head[i]), cls = k;
+      if (pe && (pe.status !== 'applied' || pe.value !== cur)) {
+        if (pe.status === 'conflict' || pe.status === 'error') { cls += ' e-bad'; inner += `<div class="emsg">⚠️ ${esc(pe.msg || 'متطبقش')}</div>`; }
+        else { cls += pe.status === 'applied' ? ' e-ok' : ' e-wait'; inner = cellHtml(pe.value, t.head[i]) + `<span class="etag">${pe.status === 'applied' ? '✓' : '⏳'}</span>`; }
+      }
+      const ed = canRow && k === 'ed' && (!isHead || /^➕ اضغط/.test(cur)) ? ` data-e="${r.r}|${i}"` : '';
+      return `<td class="${cls}${ed ? ' edit' : ''}"${ed}>${inner}</td>`;
+    }).join('') + '</tr>';
   });
   if (!shown) h += `<tr><td colspan="${t.head.length}" class="empty">مفيش صفوف${q ? ' بالبحث ده' : ''}</td></tr>`;
   el.innerHTML = h + '</tbody>';
+  el.onclick = ev => { const td = ev.target.closest('td[data-e]'); if (td && !ev.target.closest('a')) openEditor(td, key); };
   const g1 = el.querySelector('tr.grp'); if (g1) el.querySelectorAll('thead tr:nth-child(2) th').forEach(th => th.style.top = g1.offsetHeight + 'px');
 }
+/* ---------- ✏️ التعديل من التطبيق ---------- */
+function openEditor(td, key) {
+  const t = sheets[key], [rr, ii] = td.dataset.e.split('|').map(Number), i = ii;
+  const row = t.rows.find(x => x.r === rr); if (!row) return;
+  const c = row.c[i], cur = Array.isArray(c) ? c[0] : c, ek = key + '|' + rr + '|' + t.colIdx[i];
+  const pend = myEdits[ek] && myEdits[ek].status !== 'applied' && !/conflict|error/.test(myEdits[ek].status);
+  if (pend) return toast('التعديل اللي قبله لسه بيتسجل في الشيت ⏳');
+  if (cur === 'TRUE' || cur === 'FALSE') return saveEdit(key, row, i, cur, cur === 'TRUE' ? 'FALSE' : 'TRUE');
+  if (/^➕ اضغط/.test(cur)) { if (confirm('تضيف منتج جديد للطلب ده؟')) saveEdit(key, row, i, cur, '✅ ضيف منتج دلوقتي'); return; }
+  // اختيارات من نفس العمود (زي القايمة اللي في الشيت)
+  let opts = [...new Set(t.rows.map(x => x.c[i]).map(x => Array.isArray(x) ? x[0] : x).filter(x => x && x.length < 40))].slice(0, 12);
+  if (opts.some(o => /^-?[\d.,]+$/.test(o)) || /وزن|حجم|اسم/.test(t.head[i])) opts = [];   // أرقام وأسماء ← كتابة حرة
+  const pop = document.createElement('div');
+  pop.className = 'epop';
+  const name = t.head[i].replace(/^(✏️|🔒)\s*/, '');
+  pop.innerHTML = `<div class="ebox"><b>${esc(name)}</b><div class="sub">${esc(row.c.map(x => Array.isArray(x) ? x[0] : x).filter(Boolean).slice(0, 3).join(' • '))}</div>
+    ${cur.length > 60 || /ملاحظات|الافتتاحية|القلب|القاعدة/.test(name) ? `<textarea id="ev" rows="4">${esc(cur)}</textarea>` : `<input id="ev" value="${esc(cur)}" list="eopts">`}
+    <datalist id="eopts">${opts.length <= 8 ? opts.map(o => `<option value="${esc(o)}">`).join('') : ''}</datalist>
+    ${opts.length && opts.length <= 6 ? `<div class="echips">${opts.map(o => `<button type="button" class="chip" data-v="${esc(o)}">${esc(o)}</button>`).join('')}<button type="button" class="chip" data-v="">فاضي</button></div>` : ''}
+    <div class="row2"><button class="go" id="esave">حفظ</button><button class="lnk" id="ecancel">إلغاء</button></div>
+    <p class="sub">بيتكتب في نفس الخانة في الشيت خلال دقيقة.</p></div>`;
+  document.body.appendChild(pop);
+  const ev = pop.querySelector('#ev'); ev.focus(); ev.select && ev.select();
+  const close = () => pop.remove();
+  pop.querySelector('#ecancel').onclick = close;
+  pop.onclick = e => { if (e.target === pop) close(); const ch = e.target.closest('.chip'); if (ch) { ev.value = ch.dataset.v; } };
+  pop.querySelector('#esave').onclick = () => { const v = ev.value; close(); if (v !== cur) saveEdit(key, row, i, cur, v); };
+  ev.onkeydown = e => { if (e.key === 'Enter' && ev.tagName === 'INPUT') pop.querySelector('#esave').click(); if (e.key === 'Escape') close(); };
+}
+async function saveEdit(key, row, i, old, value) {
+  const t = sheets[key];
+  const sig = t.head.map((h, j) => /كود الطلب|SKU/.test(h) && /^🔒/.test(h) ? j : -1).filter(j => j >= 0).map(j => { const x = row.c[j]; return Array.isArray(x) ? x[0] : x; });
+  const ek = key + '|' + row.r + '|' + t.colIdx[i];
+  myEdits[ek] = { value, status: 'pending' };
+  paintSheet();
+  try {
+    await addDoc(collection(db, 'edits'), { tab: key, row: row.r, col: t.colIdx[i], old: String(old), value: String(value), sig: JSON.stringify(sig), by: me.email, at: new Date().toISOString(), status: 'pending' });
+  } catch (e) { myEdits[ek] = { value, status: 'error', msg: 'مقدرتش أبعت التعديل: ' + (e.code || e.message) }; paintSheet(); }
+}
+function watchMyEdits() {
+  if (unsubEdits) unsubEdits();
+  const since = Date.now() - 6 * 3600e3;
+  unsubEdits = onSnapshot(query(collection(db, 'edits'), where('by', '==', me.email)), s => {
+    const m = {};
+    s.docs.map(d => d.data()).filter(d => Date.parse(d.at) > since).sort((a, b) => a.at < b.at ? -1 : 1)
+      .forEach(d => { m[d.tab + '|' + d.row + '|' + d.col] = { value: d.value, status: d.status, msg: d.msg || '' }; });
+    myEdits = m;
+    if (tab.startsWith('s:')) paintSheet();
+  }, () => {});
+}
+let toastT;
+function toast(msg) { let el = $('#toast'); if (!el) { el = document.createElement('div'); el.id = 'toast'; document.body.appendChild(el); } el.textContent = msg; el.className = 'show'; clearTimeout(toastT); toastT = setTimeout(() => el.className = '', 3500); }
 function viewMine(role, T) {
   const who = viewAs ? NAMES[viewAs] : me.name;
   if (BOSS(role)) {
@@ -468,6 +544,7 @@ onAuthStateChanged(auth, async u => {
   $('#uname').textContent = me.name; $('#avatar').src = u.photoURL || ''; $('#avatar').classList.toggle('hide', !u.photoURL);
   tab = BOSS(me.role) ? 'team' : 'mine';
   render();
+  watchMyEdits();
   if (unsubIdx) unsubIdx();
   unsubIdx = onSnapshot(doc(db, 'board', 'tabs'), s => { if (!s.exists()) return; try { tabIndex = JSON.parse(s.data().json); } catch (e) { return; } render(); });
   unsub = onSnapshot(doc(db, 'board', 'products'), s => {
