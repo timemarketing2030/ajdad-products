@@ -116,6 +116,25 @@ h1{font-size:22px;margin:4px 0 2px}
 .or{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:13px;margin:16px 0 -6px}
 .or:before,.or:after{content:"";flex:1;height:1px;background:var(--line)}
 .msg{font-size:14px;margin-top:12px;color:var(--muted)}
+.shbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px}.shbar h1{margin:0;flex:1 1 auto}
+.sq{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:8px 10px;min-width:220px}
+.sdone{font-size:13px;color:var(--muted);display:flex;gap:6px;align-items:center}
+.sheetwrap{overflow:auto;max-height:calc(100vh - 230px);border:1px solid var(--line);border-radius:12px;background:var(--card);margin-top:10px}
+table.sheet{border-collapse:separate;border-spacing:0;font-size:12.5px;min-width:100%}
+.sheet th,.sheet td{border-bottom:1px solid var(--line);border-left:1px solid var(--line);padding:6px 8px;vertical-align:top;text-align:right;max-width:280px;min-width:90px}
+.sheet thead th{position:sticky;background:var(--bg);z-index:2;font-weight:700}
+.sheet thead tr.grp th{top:0;background:var(--brand);color:#fff8ee;font-size:12px}
+.sheet thead tr:nth-child(2) th{top:29px;font-size:12px}
+.sheet th.ed{background:#fff6d6;color:#6b4a00}.sheet th.lk{color:var(--muted)}
+@media (prefers-color-scheme:dark){.sheet th.ed{background:#3b2f12;color:#f3d48a}}
+.sheet th i{font-style:normal;font-size:10px}
+.sheet td.lk{color:var(--muted)}
+.sheet tbody tr{background:var(--rb,transparent)}
+.sheet tr.cat td{background:var(--gold);color:#22180c;font-weight:700;position:sticky;right:0}
+.sheet tr.closed td{opacity:.6}
+.sheet td a{color:var(--gold);font-weight:600;text-decoration:none;white-space:nowrap}
+.sheet .cb{font-size:15px;color:var(--muted)}.sheet .cb.on{color:var(--ok)}
+.sheet td.empty{text-align:center;color:var(--muted);padding:20px}
 .foot{color:var(--muted);font-size:12.5px;text-align:center;margin-top:28px}
 .hide{display:none!important}
 .spin{width:28px;height:28px;border:3px solid var(--line);border-top-color:var(--gold);border-radius:50%;animation:s 1s linear infinite;margin:60px auto}
@@ -189,6 +208,8 @@ const NAMES = { abuali: 'أبو علي', abdullah: 'عبدالله', christina: 
 const BOSS = r => ['manager', 'owner', 'admin'].includes(r);
 
 let me = null, data = null, updated = '', tab = 'mine', viewAs = '', unsub = null;
+let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
+const sv = { q: '', done: false };
 const ui = { q: '', cat: '', st: '' };
 
 /* ---------- المطلوب من كل دور (نفس منطق لوحة أحمد سلام) ---------- */
@@ -243,6 +264,7 @@ function render() {
   const mine = tasksFor(role);
   const T = [['mine', 'مطلوب مني', BOSS(role) ? null : mine.length], ['reqs', 'الطلبات'], ['prods', 'المنتجات']];
   if (boss) T.push(['team', 'الفريق']);
+  sheetTabsFor(role).forEach(t => T.push(['s:' + t.key, '📄 ' + t.title]));
   $('#tabs').innerHTML = T.map(([k, l, n]) => `<button data-t="${k}" class="${tab === k ? 'on' : ''}">${l}${n ? `<span class="n">${n}</span>` : ''}</button>`).join('');
   let h = '';
   if (boss) h += `<div class="viewas">👁️ شوف التطبيق بعين:<select id="va"><option value="">نفسي (${esc(ROLES[me.role])})</option>${WORKERS.map(w => `<option value="${w}" ${viewAs === w ? 'selected' : ''}>${NAMES[w]}</option>`).join('')}</select></div>`;
@@ -251,12 +273,75 @@ function render() {
   else if (tab === 'reqs') h += viewReqs();
   else if (tab === 'prods') h += viewProds();
   else if (tab === 'team') h += viewTeam();
+  else if (tab.startsWith('s:')) h += viewSheet(tab.slice(2));
   h += `<div class="foot">${updated ? 'آخر تحديث من الشيتات: ' + new Date(updated).toLocaleString('ar-EG', { hour: 'numeric', minute: '2-digit', day: 'numeric', month: 'short' }) + ' — بيتحدّث كل 5 دقايق' : ''}</div>`;
   $('#view').innerHTML = h;
   const va = $('#va'); if (va) va.onchange = e => { viewAs = e.target.value; tab = 'mine'; render(); };
   const q = $('#fq'); if (q) { q.oninput = e => { ui.q = e.target.value; renderList(); }; }
   ['#fc', '#fs'].forEach(id => { const el = $(id); if (el) el.onchange = e => { ui[id === '#fc' ? 'cat' : 'st'] = e.target.value; renderList(); }; });
+  const sq = $('#sq'); if (sq) { sq.oninput = e => { sv.q = e.target.value; paintSheet(); }; }
+  const sd = $('#sd'); if (sd) sd.onchange = e => { sv.done = e.target.checked; paintSheet(); };
+  if (tab.startsWith('s:')) paintSheet();
   document.querySelectorAll('.member').forEach(el => el.onclick = () => { viewAs = el.dataset.r; tab = 'mine'; render(); scrollTo(0, 0); });
+}
+/* ---------- 📄 التابات زي الشيت بالظبط ---------- */
+function sheetTabsFor(role) {
+  if (BOSS(role)) return tabIndex.filter(t => t.roles.some(r => r === 'manager' || r === role));
+  return tabIndex.filter(t => t.roles.includes(role));
+}
+function watchSheet(key) {
+  if (sheetSubs[key]) return;
+  sheetSubs[key] = onSnapshot(doc(db, 'tabs', key), s => {
+    if (!s.exists()) return;
+    try { sheets[key] = JSON.parse(s.data().json); sheets[key].updated = s.data().updated; } catch (e) { return; }
+    if (tab === 's:' + key) render();
+  });
+}
+function viewSheet(key) {
+  watchSheet(key);
+  const t = sheets[key];
+  if (!t) return '<div class="spin"></div>';
+  const meta = tabIndex.find(x => x.key === key) || {};
+  return `<div class="shbar"><h1>📄 ${esc(t.title)}</h1>
+    <input id="sq" class="sq" placeholder="🔎 دوّر (اسم، SKU، كود طلب…)" value="${esc(sv.q)}">
+    <label class="sdone"><input type="checkbox" id="sd" ${sv.done ? 'checked' : ''}> اظهر اللي خلص (المقفول)</label>
+    <a class="go" href="${esc(t.url)}" target="_blank" rel="noopener">افتح الشيت ↗</a></div>
+    <p class="sub">نفس التاب اللي في الشيت بنفس الأعمدة والترتيب — للقراية دلوقتي، والتعديل من هنا جاي في الخطوة الجاية.</p>
+    <div class="sheetwrap"><table class="sheet" id="sheet"></table></div>`;
+}
+function cellHtml(c, head) {
+  const v = Array.isArray(c) ? c[0] : c, url = Array.isArray(c) ? c[1] : (/^https?:\/\/\S+$/.test(String(c).trim()) ? String(c).trim() : '');
+  if (v === 'TRUE') return '<span class="cb on">✔</span>';
+  if (v === 'FALSE') return '<span class="cb">☐</span>';
+  if (url) {
+    let label = v && v !== url ? v : (() => { try { const u = new URL(url); return /docs\.google\.com\/(document|open)/.test(url) ? '📄 افتح الملف' : /drive\.google\.com/.test(url) ? '📁 افتح الفولدر' : /spreadsheets/.test(url) ? '📊 افتح' : '🔗 ' + u.hostname.replace(/^www\./, ''); } catch (e) { return '🔗 افتح'; } })();
+    return `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(label)}</a>`;
+  }
+  return esc(v).replace(/\n/g, '<br>');
+}
+function paintSheet() {
+  const key = tab.slice(2), t = sheets[key], el = $('#sheet');
+  if (!t || !el) return;
+  // صف المجموعات: كل عنوان بيغطي الأعمدة لحد العنوان اللي بعده
+  const g = [];
+  t.group.forEach((x, i) => { if (x || !g.length) g.push({ label: x, span: 1 }); else g[g.length - 1].span++; });
+  const kind = h => /^✏️/.test(h) ? 'ed' : /^🔒/.test(h) ? 'lk' : '';
+  let h = '<thead><tr class="grp">' + g.map(x => `<th colspan="${x.span}">${esc(x.label)}</th>`).join('') + '</tr>';
+  h += '<tr>' + t.head.map(x => `<th class="${kind(x)}">${esc(x.replace(/^(✏️|🔒)\s*/, ''))}${kind(x) === 'ed' ? ' <i>✏️</i>' : ''}</th>`).join('') + '</tr></thead><tbody>';
+  const q = sv.q.trim().toLowerCase();
+  let shown = 0;
+  t.rows.forEach(r => {
+    const first = String(Array.isArray(r.c[0]) ? r.c[0][0] : r.c[0]);
+    const flat = r.c.map(c => Array.isArray(c) ? c[0] : c).join(' ').toLowerCase();
+    if (/^📁/.test(first)) { if (!q) h += `<tr class="cat"><td colspan="${t.head.length}">${esc(first)}</td></tr>`; return; }
+    if (r.h && !sv.done && !q) return;
+    if (q && !flat.includes(q)) return;
+    shown++;
+    const bg = r.bg && r.bg !== '#ffffff' ? ` style="--rb:${esc(r.bg)}"` : '';
+    h += `<tr class="${r.h ? 'closed' : ''}"${bg}>` + r.c.map((c, i) => `<td class="${kind(t.head[i])}">${cellHtml(c, t.head[i])}</td>`).join('') + '</tr>';
+  });
+  if (!shown) h += `<tr><td colspan="${t.head.length}" class="empty">مفيش صفوف${q ? ' بالبحث ده' : ''}</td></tr>`;
+  el.innerHTML = h + '</tbody>';
 }
 function viewMine(role, T) {
   const who = viewAs ? NAMES[viewAs] : me.name;
@@ -382,6 +467,8 @@ onAuthStateChanged(auth, async u => {
   $('#uname').textContent = me.name; $('#avatar').src = u.photoURL || ''; $('#avatar').classList.toggle('hide', !u.photoURL);
   tab = BOSS(me.role) ? 'team' : 'mine';
   render();
+  if (unsubIdx) unsubIdx();
+  unsubIdx = onSnapshot(doc(db, 'board', 'tabs'), s => { if (!s.exists()) return; try { tabIndex = JSON.parse(s.data().json); } catch (e) { return; } render(); });
   unsub = onSnapshot(doc(db, 'board', 'products'), s => {
     if (!s.exists()) return;
     const d = s.data();
