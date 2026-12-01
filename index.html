@@ -340,7 +340,7 @@ function paintSheet() {
   h += '<tr>' + t.head.map(x => `<th class="${kind(x)}">${esc(x.replace(/^(✏️|🔒)\s*/, ''))}${kind(x) === 'ed' ? ' <i>✏️</i>' : ''}</th>`).join('') + '</tr></thead><tbody>';
   const q = sv.q.trim().toLowerCase();
   let shown = 0;
-  const role = viewAs || me.role, canEdit = !viewAs && (me.role === 'admin' || (t.roles || []).includes(me.role));
+  const role = viewAs || me.role, canEdit = me.role === 'admin' || (!viewAs && (t.roles || []).includes(me.role));   // إسلام يقدر يعدّل وهو شايف بعين حد
   t.rows.forEach(r => {
     const first = String(Array.isArray(r.c[0]) ? r.c[0][0] : r.c[0]);
     const flat = r.c.map(c => Array.isArray(c) ? c[0] : c).join(' ').toLowerCase();
