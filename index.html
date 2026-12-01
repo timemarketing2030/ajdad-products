@@ -341,7 +341,7 @@ $('#gbtn').onclick = async () => {
 $('#logout').onclick = () => signOut(auth);
 const AUTHERR = {
   'auth/invalid-credential': 'الإيميل أو كلمة السر غلط', 'auth/wrong-password': 'كلمة السر غلط', 'auth/user-not-found': 'مفيش حساب بالإيميل ده — دوس «حساب جديد»',
-  'auth/email-already-in-use': 'الإيميل ده عنده حساب بالفعل — دوس «دخول» أو «نسيت كلمة السر»', 'auth/invalid-email': 'الإيميل مكتوب غلط',
+  'auth/email-already-in-use': 'الإيميل ده عنده حساب بالفعل (غالبًا دخلت بجوجل قبل كده) — ادخل بزرار جوجل تحت، أو دوس «نسيت كلمة السر؟» وهيوصلك إيميل تعمل منه كلمة سر', 'auth/invalid-email': 'الإيميل مكتوب غلط',
   'auth/weak-password': 'كلمة السر لازم 6 حروف أو أكتر', 'auth/too-many-requests': 'محاولات كتير — استنى شوية وجرّب تاني', 'auth/missing-password': 'اكتب كلمة السر'
 };
 const em = () => $('#em').value.trim().toLowerCase(), pw = () => $('#pw').value;
