@@ -106,6 +106,16 @@ h1{font-size:22px;margin:4px 0 2px}
 .gbtn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;margin-top:18px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:12px;padding:12px;font-weight:600}
 .gbtn:hover{border-color:var(--gold)}
 .err{color:var(--bad);font-size:14px;margin-top:12px}
+.login input{width:100%;font:inherit;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:12px;padding:11px 12px;margin-top:10px;text-align:left}
+.login input:focus{outline:2px solid var(--gold);outline-offset:0;border-color:transparent}
+.pw{position:relative}.pw input{padding-right:84px}
+.pw .lnk{position:absolute;right:8px;top:50%;transform:translateY(calc(-50% + 5px));font-size:12.5px}
+.lnk{background:none;border:0;color:var(--gold);font-weight:600;padding:4px}
+.go.wide{width:100%;justify-content:center;padding:12px;margin-top:14px;font-size:15px}
+.row2{display:flex;justify-content:space-between;margin-top:8px}
+.or{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:13px;margin:16px 0 -6px}
+.or:before,.or:after{content:"";flex:1;height:1px;background:var(--line)}
+.msg{font-size:14px;margin-top:12px;color:var(--muted)}
 .foot{color:var(--muted);font-size:12.5px;text-align:center;margin-top:28px}
 .hide{display:none!important}
 .spin{width:28px;height:28px;border:3px solid var(--line);border-top-color:var(--gold);border-radius:50%;animation:s 1s linear infinite;margin:60px auto}
@@ -120,6 +130,18 @@ h1{font-size:22px;margin:4px 0 2px}
     <div class="mark">أ</div>
     <h1>إضافة المنتجات</h1>
     <p class="sub">أرض الأجداد — ادخل بإيميلك علشان تشوف المطلوب منك في المنتجات</p>
+    <div id="lform">
+      <input id="em" type="email" placeholder="الإيميل" autocomplete="username" dir="ltr">
+      <div class="pw"><input id="pw" type="password" placeholder="كلمة السر" autocomplete="current-password" dir="ltr"><button type="button" id="show" class="lnk">👁 إظهار</button></div>
+      <button class="go wide" id="inL">دخول</button>
+      <div class="row2"><button type="button" class="lnk" id="inN">حساب جديد</button><button type="button" class="lnk" id="inF">نسيت كلمة السر؟</button></div>
+      <div class="or"><span>أو</span></div>
+    </div>
+    <div id="verify" class="hide">
+      <p class="sub" id="vtxt"></p>
+      <button class="go wide" id="vDone">فعّلت ✓</button>
+      <div class="row2"><button type="button" class="lnk" id="vSend">ابعت رسالة التفعيل تاني</button><button type="button" class="lnk" id="vOut">خروج</button></div>
+    </div>
     <button class="gbtn" id="gbtn">
       <svg width="18" height="18" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
       الدخول بحساب جوجل
@@ -145,7 +167,7 @@ h1{font-size:22px;margin:4px 0 2px}
 
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.9.0/firebase-app.js';
-import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/12.9.0/firebase-auth.js';
+import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, onAuthStateChanged, signOut, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, reload } from 'https://www.gstatic.com/firebasejs/12.9.0/firebase-auth.js';
 import { getFirestore, doc, getDoc, onSnapshot } from 'https://www.gstatic.com/firebasejs/12.9.0/firebase-firestore.js';
 
 const app = initializeApp({
@@ -317,13 +339,37 @@ $('#gbtn').onclick = async () => {
   catch (e) { if (/popup/.test(e.code)) signInWithRedirect(auth, p); else $('#lerr').textContent = 'مقدرتش أدخلك: ' + (e.code || e.message); }
 };
 $('#logout').onclick = () => signOut(auth);
+const AUTHERR = {
+  'auth/invalid-credential': 'الإيميل أو كلمة السر غلط', 'auth/wrong-password': 'كلمة السر غلط', 'auth/user-not-found': 'مفيش حساب بالإيميل ده — دوس «حساب جديد»',
+  'auth/email-already-in-use': 'الإيميل ده عنده حساب بالفعل — دوس «دخول» أو «نسيت كلمة السر»', 'auth/invalid-email': 'الإيميل مكتوب غلط',
+  'auth/weak-password': 'كلمة السر لازم 6 حروف أو أكتر', 'auth/too-many-requests': 'محاولات كتير — استنى شوية وجرّب تاني', 'auth/missing-password': 'اكتب كلمة السر'
+};
+const em = () => $('#em').value.trim().toLowerCase(), pw = () => $('#pw').value;
+const msg = (t, bad) => { $('#lerr').textContent = t; $('#lerr').style.color = bad === false ? 'var(--ok)' : ''; };
+$('#show').onclick = () => { const h = $('#pw').type === 'password'; $('#pw').type = h ? 'text' : 'password'; $('#show').textContent = h ? '🙈 إخفاء' : '👁 إظهار'; };
+$('#pw').onkeydown = e => { if (e.key === 'Enter') $('#inL').click(); };
+$('#inL').onclick = async () => { if (!em() || !pw()) return msg('اكتب الإيميل وكلمة السر'); try { msg('جاري الدخول…', false); await signInWithEmailAndPassword(auth, em(), pw()); } catch (e) { msg(AUTHERR[e.code] || e.code); } };
+$('#inN').onclick = async () => {
+  if (!em() || pw().length < 6) return msg('اكتب إيميلك وكلمة سر 6 حروف أو أكتر، وبعدين دوس «حساب جديد»');
+  try { msg('بنعمل الحساب…', false); const c = await createUserWithEmailAndPassword(auth, em(), pw()); await sendEmailVerification(c.user); } catch (e) { msg(AUTHERR[e.code] || e.code); }
+};
+$('#inF').onclick = async () => { if (!em()) return msg('اكتب إيميلك الأول'); try { await sendPasswordResetEmail(auth, em()); msg('بعتنالك رسالة تغيير كلمة السر على الإيميل (بص في السبام لو مش لاقيها)', false); } catch (e) { msg(AUTHERR[e.code] || e.code); } };
+$('#vSend').onclick = async () => { try { await sendEmailVerification(auth.currentUser); msg('بعتناها تاني ✓', false); } catch (e) { msg(AUTHERR[e.code] || e.code); } };
+$('#vDone').onclick = async () => { try { await reload(auth.currentUser); await auth.currentUser.getIdToken(true); if (auth.currentUser.emailVerified) location.reload(); else msg('لسه مش متفعّل — افتح الرسالة اللي على إيميلك ودوس على اللينك'); } catch (e) { msg(e.code || e.message); } };
+$('#vOut').onclick = () => signOut(auth);
+const loginScreen = verifyFor => {
+  $('#app').classList.add('hide'); $('#login').classList.remove('hide');
+  $('#lform').classList.toggle('hide', !!verifyFor); $('#gbtn').classList.toggle('hide', !!verifyFor); $('#verify').classList.toggle('hide', !verifyFor);
+  if (verifyFor) $('#vtxt').innerHTML = `بعتنا رسالة تفعيل على <b dir="ltr">${esc(verifyFor)}</b> — افتحها ودوس على اللينك (بص في السبام لو مش لاقيها)، وبعدين ارجع هنا ودوس «فعّلت».`;
+};
 $('#tabs').onclick = e => { const b = e.target.closest('button[data-t]'); if (b) { tab = b.dataset.t; render(); if (tab === 'prods') renderList(); } };
 
 onAuthStateChanged(auth, async u => {
   if (unsub) { unsub(); unsub = null; }
   me = null; data = null; viewAs = '';
-  if (!u) { $('#app').classList.add('hide'); $('#login').classList.remove('hide'); return; }
+  if (!u) { loginScreen(); return; }
   const email = (u.email || '').toLowerCase();
+  if (!u.emailVerified) { loginScreen(email); return; }
   let m;
   try { m = await getDoc(doc(db, 'members', email)); }
   catch (e) { m = null; }
