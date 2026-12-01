@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>بوابة المجموعة</title>
+<meta name="theme-color" content="#3b2f25">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f6f1ea; --card:#fffdf9; --ink:#2b231c; --muted:#7a6c5d; --line:#e6dccf;
+  --brand:#3b2f25; --brand2:#5a4636; --gold:#b8873b; --gold-soft:#f3e6cf;
+  --ok:#2f7d4f; --ok-soft:#e3f1e8; --wait:#b5761a; --wait-soft:#fbecd3; --bad:#b3422f; --bad-soft:#f8e0db;
+  --idle:#8a8178; --idle-soft:#efebe6; --shadow:0 1px 2px rgba(43,35,28,.06),0 4px 14px rgba(43,35,28,.06);
+  --r:14px;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#17130f; --card:#211b16; --ink:#f1e9df; --muted:#b3a593; --line:#3a3028;
+  --brand:#e9dccb; --brand2:#cdb9a2; --gold:#d6a75a; --gold-soft:#3a2e1e;
+  --ok:#6cc28f; --ok-soft:#1f3328; --wait:#e2a650; --wait-soft:#3b2d17; --bad:#e8806d; --bad-soft:#3d221c;
+  --idle:#a59c92; --idle-soft:#2c2520; --shadow:0 1px 2px rgba(0,0,0,.3);
+}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:'IBM Plex Sans Arabic',system-ui,sans-serif;font-size:15px;line-height:1.55}
+a{color:inherit}
+button{font:inherit;cursor:pointer}
+.wrap{max-width:1100px;margin:0 auto;padding:0 16px}
+/* top bar */
+.top{position:sticky;top:0;z-index:20;background:var(--brand);color:#fff8ee}
+@media (prefers-color-scheme:dark){.top{background:#2a2119;color:var(--ink)}}
+.top .wrap{display:flex;align-items:center;gap:12px;height:58px}
+.mark{width:34px;height:34px;border-radius:10px;background:var(--gold);color:#2b1d0e;display:grid;place-items:center;font-weight:700;font-size:18px;flex:none}
+.ttl{font-weight:700;font-size:16px;white-space:nowrap}
+.brandsel{margin-inline-start:auto;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+.brandsel button{border:1px solid rgba(255,255,255,.25);background:transparent;color:inherit;border-radius:999px;padding:5px 12px;font-size:13px;white-space:nowrap;opacity:.75}
+.brandsel button.on{background:rgba(255,255,255,.16);opacity:1;border-color:rgba(255,255,255,.45)}
+.brandsel button:disabled{opacity:.4;cursor:default}
+.me{display:flex;align-items:center;gap:8px;font-size:13px;white-space:nowrap}
+.me img{width:30px;height:30px;border-radius:50%}
+.iconbtn{background:transparent;border:0;color:inherit;opacity:.8;padding:6px;border-radius:8px}
+.iconbtn:hover{opacity:1;background:rgba(255,255,255,.1)}
+/* tabs */
+.tabs{background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:58px;z-index:15}
+.tabs .wrap{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none}
+.tabs button{border:0;background:transparent;color:var(--muted);padding:13px 14px;font-weight:600;border-bottom:2.5px solid transparent;white-space:nowrap}
+.tabs button.on{color:var(--ink);border-bottom-color:var(--gold)}
+.tabs .n{display:inline-block;min-width:20px;padding:0 6px;margin-inline-start:6px;border-radius:999px;background:var(--gold-soft);color:var(--gold);font-size:12px;line-height:20px;text-align:center}
+main{padding:18px 0 60px}
+.viewas{display:flex;align-items:center;gap:8px;background:var(--gold-soft);border:1px solid var(--gold);color:var(--ink);border-radius:var(--r);padding:8px 12px;margin-bottom:14px;font-size:14px}
+.viewas select{margin-inline-start:auto;font:inherit;border:1px solid var(--line);border-radius:8px;padding:4px 8px;background:var(--card);color:var(--ink)}
+h1{font-size:22px;margin:4px 0 2px}
+.sub{color:var(--muted);margin:0 0 16px}
+.grid{display:grid;gap:12px}
+.cards{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:14px}
+.sec{margin:22px 0 10px;display:flex;align-items:baseline;gap:8px}
+.sec h2{font-size:16px;margin:0}
+.sec .c{color:var(--muted);font-size:13px}
+/* task */
+.task{display:flex;gap:12px;align-items:center}
+.task .what{flex:1;min-width:0}
+.task .t{font-weight:600}
+.task .m{color:var(--muted);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.go{flex:none;display:inline-flex;align-items:center;gap:6px;background:var(--brand);color:#fff8ee;border:0;border-radius:10px;padding:8px 12px;font-weight:600;font-size:13px;text-decoration:none}
+@media (prefers-color-scheme:dark){.go{background:var(--gold);color:#22180c}}
+.go.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.empty{text-align:center;padding:40px 16px;color:var(--muted)}
+.empty .big{font-size:40px}
+/* pills */
+.pill{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:600;white-space:nowrap}
+.p-ok{background:var(--ok-soft);color:var(--ok)}.p-wait{background:var(--wait-soft);color:var(--wait)}
+.p-bad{background:var(--bad-soft);color:var(--bad)}.p-idle{background:var(--idle-soft);color:var(--idle)}
+.steps{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.spacer{flex:1}
+.k{color:var(--muted);font-size:13px}
+.links{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.links a{font-size:12.5px;text-decoration:none;border:1px solid var(--line);border-radius:8px;padding:4px 9px;color:var(--ink);background:var(--bg)}
+.links a:hover{border-color:var(--gold)}
+/* filters */
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.filters input,.filters select{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:8px 12px}
+.filters input{flex:1;min-width:180px}
+/* stats */
+.stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:6px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px}
+.stat .v{font-size:26px;font-weight:700;line-height:1.2}
+.stat .l{color:var(--muted);font-size:13px}
+.member{cursor:pointer;transition:border-color .15s}
+.member:hover{border-color:var(--gold)}
+.member .cnt{font-size:28px;font-weight:700;color:var(--gold)}
+.member.zero .cnt{color:var(--ok)}
+.bar{height:6px;border-radius:99px;background:var(--idle-soft);overflow:hidden;margin-top:8px}
+.bar i{display:block;height:100%;background:var(--ok)}
+.catttl{font-weight:700;color:var(--brand2);margin:20px 0 8px;font-size:14px}
+@media (prefers-color-scheme:dark){.catttl{color:var(--gold)}}
+/* login */
+.login{min-height:100vh;display:grid;place-items:center;padding:20px}
+.login .box{background:var(--card);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);padding:30px 24px;max-width:380px;width:100%;text-align:center}
+.login .mark{width:56px;height:56px;font-size:28px;margin:0 auto 14px;border-radius:16px}
+.gbtn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;margin-top:18px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:12px;padding:12px;font-weight:600}
+.gbtn:hover{border-color:var(--gold)}
+.err{color:var(--bad);font-size:14px;margin-top:12px}
+.foot{color:var(--muted);font-size:12.5px;text-align:center;margin-top:28px}
+.hide{display:none!important}
+.spin{width:28px;height:28px;border:3px solid var(--line);border-top-color:var(--gold);border-radius:50%;animation:s 1s linear infinite;margin:60px auto}
+@keyframes s{to{transform:rotate(360deg)}}
+@media (max-width:560px){.ttl{display:none}.me span{display:none}}
+</style>
+</head>
+<body>
+
+<div id="login" class="login hide">
+  <div class="box">
+    <div class="mark">م</div>
+    <h1>بوابة المجموعة</h1>
+    <p class="sub">مجموعة متاجر الشيخ مهل المطيري — ادخل بإيميلك علشان تشوف المطلوب منك</p>
+    <button class="gbtn" id="gbtn">
+      <svg width="18" height="18" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
+      الدخول بحساب جوجل
+    </button>
+    <div class="err" id="lerr"></div>
+  </div>
+</div>
+
+<div id="app" class="hide">
+  <header class="top"><div class="wrap">
+    <div class="mark">م</div>
+    <div class="ttl">بوابة المجموعة</div>
+    <div class="brandsel" id="brands"></div>
+    <div class="me"><img id="avatar" alt=""><span id="uname"></span>
+      <button class="iconbtn" id="logout" title="خروج" aria-label="خروج">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="M10 17l-5-5 5-5"/><path d="M5 12h12"/></svg>
+      </button>
+    </div>
+  </div></header>
+  <nav class="tabs"><div class="wrap" id="tabs"></div></nav>
+  <main><div class="wrap" id="view"><div class="spin"></div></div></main>
+</div>
+
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.9.0/firebase-app.js';
+import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/12.9.0/firebase-auth.js';
+import { getFirestore, doc, getDoc, onSnapshot } from 'https://www.gstatic.com/firebasejs/12.9.0/firebase-firestore.js';
+
+const app = initializeApp({
+  apiKey: 'AIzaSyA1ulIlbkszQR3mVnym276gcvGbdKrTmLY', authDomain: 'mohal-group.firebaseapp.com', projectId: 'mohal-group',
+  storageBucket: 'mohal-group.firebasestorage.app', messagingSenderId: '517452685487', appId: '1:517452685487:web:a3fd808399b61a87dab45a'
+});
+const auth = getAuth(app), db = getFirestore(app);
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/* ---------- البراندات (أرض الأجداد شغالة — الباقي جاي) ---------- */
+const BRANDS = [
+  { id: 'ajdad', name: 'أرض الأجداد', live: true },
+  { id: 'broaq', name: 'بروق' }, { id: 'devrand', name: 'ديفراند' }, { id: 'icorner', name: 'ايكورنر' },
+  { id: 'kunafa', name: 'كنافة أرض الأجداد' }, { id: 'taeem', name: 'بوفيه طعيم' }
+];
+/* ---------- الأدوار ---------- */
+const ROLES = {
+  abuali: 'التسعير والاعتماد', abdullah: 'البحث والاقتراحات + مراجعة السيو', christina: 'المنافسين والكلمات والسيو',
+  aliaa: 'الوصف', rehab: 'تشيّك المنتج على المتجر', designer: 'الصور', mona: 'الفيديو (المرحلة الجاية)',
+  manager: 'مدير الفريق — متابعة', owner: 'المالك — متابعة', admin: 'إدارة السيستم'
+};
+const WORKERS = ['abuali', 'abdullah', 'christina', 'aliaa', 'rehab', 'designer'];
+const NAMES = { abuali: 'أبو علي', abdullah: 'عبدالله', christina: 'كرستينا', aliaa: 'عليا', rehab: 'رحاب', designer: 'أحمد عبدالله', mona: 'منى' };
+const BOSS = r => ['manager', 'owner', 'admin'].includes(r);
+
+let me = null, data = null, updated = '', tab = 'mine', viewAs = '', unsub = null;
+const ui = { q: '', cat: '', st: '' };
+
+/* ---------- المطلوب من كل دور (نفس منطق لوحة أحمد سلام) ---------- */
+const done = v => /✅|^تم$/.test(String(v || '').trim());
+function tasksFor(role) {
+  if (!data) return [];
+  const R = data.requests, P = data.products.filter(p => !/معتمد|مرفوض/.test(p.approve)), T = [];
+  const req = (r, title, link, tone) => T.push({ kind: 'req', title, name: r.name, meta: r.code + ' • ' + r.path, link, tone });
+  const prod = (p, title, link, tone) => T.push({ kind: 'prod', title, name: p.name, meta: p.sku + (p.cat ? ' • ' + p.cat : ''), link, tone });
+  if (role === 'abuali') {
+    R.filter(r => /دورك/.test(r.stage)).forEach(r => req(r, 'سعّر اقتراحات عبدالله وضيف المنتجات', r.links.price || r.links.abu));
+    R.filter(r => /اختار القسم/.test(r.stage)).forEach(r => req(r, 'اختار القسم الرئيسي والفرعي للطلب', r.links.abu, 'bad'));
+    P.filter(p => /جاهز/.test(p.ready) && !/⏳/.test(p.ready)).forEach(p => prod(p, 'الفريق خلّص — اعتمد المنتج', p.links.price));
+  }
+  if (role === 'abdullah') {
+    R.filter(r => !done(r.abd)).forEach(r => req(r, /شغال/.test(r.abd) ? 'كمّل البحث عن عروض' : 'ابدأ البحث عن عروض واقتراحات', r.links.abd, /شغال/.test(r.abd) ? 'wait' : ''));
+    P.filter(p => (p.seoSt === 'جاهز لمراجعة عبدالله' && p.review !== 'موافق') || (p.seoSt === 'تم' && !p.review))
+      .forEach(p => prod(p, 'راجع سيو كرستينا', data.files.abd, 'wait'));
+  }
+  if (role === 'christina') {
+    R.filter(r => !done(r.chr)).forEach(r => req(r, /شغال/.test(r.chr) ? 'كمّلي المنافسين والكلمات' : 'المنافسين والكلمات المفتاحية', r.links.chr, /شغال/.test(r.chr) ? 'wait' : ''));
+    P.filter(p => p.seoSt !== 'تم').forEach(p => prod(p,
+      /اتعدّل/.test(p.seoSt) ? 'عليا عدّلت الوصف — راجعيه وحطي اللينكات' : p.seoSt === 'جاهز لمراجعة عبدالله' ? 'باقي تهبير الوصف و✔ «تم النهائي»' : p.seoSt === 'جاري' ? 'كمّلي سيو المنتج' : 'سيو المنتج',
+      p.links.seo, /اتعدّل/.test(p.seoSt) ? 'bad' : p.seoSt ? 'wait' : ''));
+  }
+  if (role === 'aliaa') P.filter(p => p.descSt !== 'تم').forEach(p => prod(p, !p.links.descDoc ? 'اعملي ملف الوصف' : p.descSt === 'جاري' ? 'كمّلي الوصف' : 'اكتبي الوصف', p.links.aliaa, p.descSt === 'جاري' ? 'wait' : ''));
+  if (role === 'rehab') P.filter(p => p.dinSt !== 'تم').forEach(p => prod(p, 'شيّكي المنتج موجود على المتجر ولا لأ', p.links.rehab));
+  if (role === 'designer') P.filter(p => p.imgSt !== 'تم').forEach(p => prod(p, p.links.images ? 'كمّل صور المنتج' : 'اعمل فولدر الصور', p.links.ahmed, p.links.images ? 'wait' : ''));
+  return T;
+}
+
+/* ---------- المسار لكل منتج ---------- */
+function steps(p) {
+  const s = (label, st) => `<span class="pill p-${st}">${st === 'ok' ? '✓' : st === 'bad' ? '!' : st === 'wait' ? '…' : '○'} ${label}</span>`;
+  const seo = p.seoSt === 'تم' ? 'ok' : /اتعدّل/.test(p.seoSt) ? 'bad' : p.seoSt ? 'wait' : 'idle';
+  const rev = p.review === 'موافق' ? 'ok' : p.review === 'مطلوب تعديل' ? 'bad' : 'idle';
+  return s('السيو', seo) + s('مراجعة عبدالله', rev) + s('الوصف', p.descSt === 'تم' ? 'ok' : p.descSt ? 'wait' : 'idle')
+    + s('المتجر', p.dinSt === 'تم' ? 'ok' : 'idle') + s('الصور', p.imgSt === 'تم' ? 'ok' : p.links.images ? 'wait' : 'idle')
+    + s('الاعتماد', /معتمد/.test(p.approve) ? 'ok' : /مرفوض/.test(p.approve) ? 'bad' : /جاهز/.test(p.ready) && !/⏳/.test(p.ready) ? 'wait' : 'idle');
+}
+function reqSteps(r) {
+  const s = (label, v) => { const st = done(v) ? 'ok' : /شغال/.test(v) ? 'wait' : 'idle'; return `<span class="pill p-${st}">${st === 'ok' ? '✓' : st === 'wait' ? '…' : '○'} ${label}</span>`; };
+  const price = /اتعمل منه/.test(r.stage) ? 'ok' : /دورك/.test(r.stage) ? 'wait' : 'idle';
+  return s('عبدالله', r.abd) + s('كرستينا', r.chr) + `<span class="pill p-${price}">${price === 'ok' ? '✓' : price === 'wait' ? '…' : '○'} التسعير${+r.count ? ' (' + r.count + ')' : ''}</span>`;
+}
+const link = (href, label) => href ? `<a href="${esc(href)}" target="_blank" rel="noopener">${label}</a>` : '';
+
+/* ---------- الشاشات ---------- */
+function render() {
+  if (!me) return;
+  const role = viewAs || me.role, boss = BOSS(me.role);
+  const mine = tasksFor(role);
+  const T = [['mine', 'مطلوب مني', BOSS(role) ? null : mine.length], ['reqs', 'الطلبات'], ['prods', 'المنتجات']];
+  if (boss) T.push(['team', 'الفريق']);
+  $('#tabs').innerHTML = T.map(([k, l, n]) => `<button data-t="${k}" class="${tab === k ? 'on' : ''}">${l}${n ? `<span class="n">${n}</span>` : ''}</button>`).join('');
+  let h = '';
+  if (boss) h += `<div class="viewas">👁️ شوف البوابة بعين:<select id="va"><option value="">نفسي (${esc(ROLES[me.role])})</option>${WORKERS.map(w => `<option value="${w}" ${viewAs === w ? 'selected' : ''}>${NAMES[w]}</option>`).join('')}</select></div>`;
+  if (!data) h += '<div class="spin"></div>';
+  else if (tab === 'mine') h += viewMine(role, mine);
+  else if (tab === 'reqs') h += viewReqs();
+  else if (tab === 'prods') h += viewProds();
+  else if (tab === 'team') h += viewTeam();
+  h += `<div class="foot">${updated ? 'آخر تحديث من الشيتات: ' + new Date(updated).toLocaleString('ar-EG', { hour: 'numeric', minute: '2-digit', day: 'numeric', month: 'short' }) + ' — بيتحدّث كل 5 دقايق' : ''}</div>`;
+  $('#view').innerHTML = h;
+  const va = $('#va'); if (va) va.onchange = e => { viewAs = e.target.value; tab = 'mine'; render(); };
+  const q = $('#fq'); if (q) { q.oninput = e => { ui.q = e.target.value; renderList(); }; }
+  ['#fc', '#fs'].forEach(id => { const el = $(id); if (el) el.onchange = e => { ui[id === '#fc' ? 'cat' : 'st'] = e.target.value; renderList(); }; });
+  document.querySelectorAll('.member').forEach(el => el.onclick = () => { viewAs = el.dataset.r; tab = 'mine'; render(); scrollTo(0, 0); });
+}
+function viewMine(role, T) {
+  const who = viewAs ? NAMES[viewAs] : me.name;
+  if (BOSS(role)) {
+    const tot = WORKERS.reduce((a, w) => a + tasksFor(w).length, 0);
+    return `<h1>أهلاً ${esc(me.name)} 👋</h1><p class="sub">${esc(ROLES[role])} — على الفريق دلوقتي ${tot} حاجة. اختار حد من «شوف البوابة بعين» أو افتح تاب «الفريق».</p>` + statsBlock();
+  }
+  let h = `<h1>${viewAs ? 'مطلوب من ' + esc(who) : 'أهلاً ' + esc(who) + ' 👋'}</h1><p class="sub">${esc(ROLES[role] || '')}${T.length ? ' — عليك ' + T.length + ' حاجة' : ''}</p>`;
+  if (!T.length) return h + '<div class="card empty"><div class="big">👌</div>مفيش عليك حاجة دلوقتي — أول ما يجيلك شغل هيظهر هنا</div>';
+  const groups = {};
+  T.forEach(t => (groups[t.title] = groups[t.title] || []).push(t));
+  Object.keys(groups).forEach(g => {
+    h += `<div class="sec"><h2>${esc(g)}</h2><span class="c">${groups[g].length}</span></div><div class="cards">`;
+    groups[g].forEach(t => {
+      h += `<div class="card task"><div class="what"><div class="t">${esc(t.name || '—')}</div><div class="m">${esc(t.meta)}</div></div>`
+        + (t.link ? `<a class="go" href="${esc(t.link)}" target="_blank" rel="noopener">افتح ↗</a>` : '') + '</div>';
+    });
+    h += '</div>';
+  });
+  return h;
+}
+function statsBlock() {
+  const R = data.requests, P = data.products;
+  const st = [[R.length, 'طلب'], [R.filter(r => /اتعمل منه/.test(r.stage)).length, 'طلب اتعمل منه منتجات'], [P.length, 'منتج في السيستم'],
+    [P.filter(p => /معتمد/.test(p.approve)).length, 'منتج اتعمد'], [P.filter(p => !/معتمد|مرفوض/.test(p.approve)).length, 'منتج لسه شغال']];
+  return '<div class="stats">' + st.map(([v, l]) => `<div class="stat"><div class="v">${v}</div><div class="l">${l}</div></div>`).join('') + '</div>';
+}
+function viewTeam() {
+  let h = '<h1>الفريق</h1><p class="sub">كل واحد عليه كام حاجة دلوقتي — اضغط على أي حد تشوف البوابة بعينه</p>' + statsBlock() + '<div class="cards" style="margin-top:14px">';
+  WORKERS.forEach(w => {
+    const n = tasksFor(w).length;
+    h += `<div class="card member ${n ? '' : 'zero'}" data-r="${w}"><div class="row"><div><div class="t" style="font-weight:700">${NAMES[w]}</div><div class="k">${ROLES[w]}</div></div><span class="spacer"></span><div class="cnt">${n || '✓'}</div></div></div>`;
+  });
+  return h + '</div>';
+}
+function viewReqs() {
+  const R = data.requests, by = {};
+  R.forEach(r => (by[r.path || 'من غير قسم'] = by[r.path || 'من غير قسم'] || []).push(r));
+  let h = `<h1>الطلبات</h1><p class="sub">${R.length} طلب — كل طلب بيعدّي على عبدالله وكرستينا وبعدين أبو علي يسعّر</p>`;
+  Object.keys(by).sort((a, b) => by[a].every(r => /اتعمل منه/.test(r.stage)) - by[b].every(r => /اتعمل منه/.test(r.stage))).forEach(cat => {
+    const L = by[cat], nd = L.filter(r => /اتعمل منه/.test(r.stage)).length;
+    h += `<div class="catttl">📁 ${esc(cat)} <span class="k">— ${L.length} طلب${nd ? ' • ✅ ' + nd + ' خلص' : ''}</span></div><div class="cards">`;
+    L.forEach(r => {
+      h += `<div class="card"><div class="row"><b>${esc(r.name || '—')}</b><span class="spacer"></span><span class="k">${esc(r.code)}</span></div>`
+        + (r.notes ? `<div class="k" style="margin-top:4px">📝 ${esc(r.notes)}</div>` : '')
+        + `<div class="steps">${reqSteps(r)}</div><div class="k" style="margin-top:8px">${esc(r.stage)}</div>`
+        + `<div class="links">${link(r.links.abu, 'أبو علي')}${link(r.links.abd, 'عبدالله')}${link(r.links.chr, 'كرستينا')}${link(r.links.price, 'التسعير')}</div></div>`;
+    });
+    h += '</div>';
+  });
+  return h;
+}
+function viewProds() {
+  const cats = [...new Set(data.products.map(p => p.cat).filter(Boolean))];
+  return `<h1>المنتجات</h1><p class="sub">${data.products.length} منتج — حالة كل منتج عند كل واحد في الفريق</p>
+    <div class="filters"><input id="fq" placeholder="🔎 دوّر بالاسم أو SKU" value="${esc(ui.q)}">
+    <select id="fc"><option value="">كل الأقسام</option>${cats.map(c => `<option ${ui.cat === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
+    <select id="fs"><option value="">كل الحالات</option><option value="w" ${ui.st === 'w' ? 'selected' : ''}>لسه شغال</option><option value="a" ${ui.st === 'a' ? 'selected' : ''}>اتعمد</option></select></div>
+    <div class="cards" id="plist"></div>`;
+}
+function renderList() {
+  const el = $('#plist'); if (!el) return;
+  const q = ui.q.trim().toLowerCase();
+  const L = data.products.filter(p => (!q || (p.name + ' ' + p.sku).toLowerCase().includes(q)) && (!ui.cat || p.cat === ui.cat)
+    && (!ui.st || (ui.st === 'a' ? /معتمد/.test(p.approve) : !/معتمد|مرفوض/.test(p.approve))));
+  el.innerHTML = L.length ? L.map(p => `<div class="card">
+    <div class="row"><b>${esc(p.name)}</b><span class="spacer"></span><span class="k">${esc(p.sku)}</span></div>
+    <div class="row k" style="margin-top:2px">${esc(p.cat)}${p.price ? ' • <bdi>' + esc(p.price) + '</bdi> ر.س' : ''}${p.profit ? ` • ربح <bdi dir="ltr" style="color:${parseFloat(p.profit) < 0 ? 'var(--bad)' : 'var(--ok)'}">${esc(p.profit)}</bdi>` : ''}${p.ship === 'نعم' ? ' • 🚚 شحن مجاني' : ''}</div>
+    <div class="steps">${steps(p)}</div>
+    ${p.where ? `<div class="k" style="margin-top:8px">📍 ${esc(p.where)}</div>` : ''}
+    <div class="links">${link(p.links.price, 'التسعير')}${link(p.links.seoDoc, 'ملف السيو')}${link(p.links.descDoc, 'ملف الوصف')}${link(p.links.images, 'الصور')}${link(p.links.final, '📋 الملف النهائي')}${link(p.links.store, 'على المتجر')}</div>
+  </div>`).join('') : '<div class="card empty">مفيش منتجات بالفلتر ده</div>';
+}
+
+/* ---------- الدخول ---------- */
+$('#gbtn').onclick = async () => {
+  $('#lerr').textContent = '';
+  const p = new GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' });
+  try { await signInWithPopup(auth, p); }
+  catch (e) { if (/popup/.test(e.code)) signInWithRedirect(auth, p); else $('#lerr').textContent = 'مقدرتش أدخلك: ' + (e.code || e.message); }
+};
+$('#logout').onclick = () => signOut(auth);
+$('#tabs').onclick = e => { const b = e.target.closest('button[data-t]'); if (b) { tab = b.dataset.t; render(); if (tab === 'prods') renderList(); } };
+
+onAuthStateChanged(auth, async u => {
+  if (unsub) { unsub(); unsub = null; }
+  me = null; data = null; viewAs = '';
+  if (!u) { $('#app').classList.add('hide'); $('#login').classList.remove('hide'); return; }
+  const email = (u.email || '').toLowerCase();
+  let m;
+  try { m = await getDoc(doc(db, 'members', email)); }
+  catch (e) { m = null; }
+  if (!m || !m.exists()) {
+    $('#lerr').textContent = `الإيميل ${email} مش متسجل في الفريق — كلّم إسلام يضيفه.`;
+    await signOut(auth); return;
+  }
+  me = { email, ...m.data() };
+  $('#login').classList.add('hide'); $('#app').classList.remove('hide');
+  $('#uname').textContent = me.name; $('#avatar').src = u.photoURL || ''; $('#avatar').classList.toggle('hide', !u.photoURL);
+  $('#brands').innerHTML = BRANDS.map(b => `<button class="${b.id === 'ajdad' ? 'on' : ''}" ${b.live ? '' : 'disabled title="قريباً"'}>${b.name}</button>`).join('');
+  tab = BOSS(me.role) ? 'team' : 'mine';
+  render();
+  unsub = onSnapshot(doc(db, 'brands', 'ajdad', 'snap', 'products'), s => {
+    if (!s.exists()) return;
+    const d = s.data();
+    try { data = JSON.parse(d.json); updated = d.updated; } catch (e) { return; }
+    render(); if (tab === 'prods') renderList();
+  }, e => { $('#view').innerHTML = '<div class="card empty">مقدرتش أقرا البيانات: ' + esc(e.code) + '</div>'; });
+});
+</script>
+</body>
+</html>
