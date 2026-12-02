@@ -134,7 +134,7 @@ table.sheet{border-collapse:separate;border-spacing:0;font-size:12.5px;min-width
 .sheet tr.closed td{opacity:.6}
 .sheet td a{color:var(--gold);font-weight:600;text-decoration:none;overflow-wrap:anywhere}
 .sheet .cb{font-size:15px;color:var(--muted)}.sheet .cb.on{color:var(--ok)}
-.sheet td.edit{cursor:pointer}.sheet td.edit:hover{outline:2px solid var(--gold);outline-offset:-2px}
+.sheet td.edit{cursor:pointer}.sheet .dd{float:left;opacity:.55;font-size:11px;margin-right:4px}.sheet td.edit:hover{outline:2px solid var(--gold);outline-offset:-2px}
 .sheet td.e-wait{background:#fff3c4!important}.sheet td.e-ok{background:#e3f1e8!important}.sheet td.e-bad{background:#f8e0db!important}
 @media (prefers-color-scheme:dark){.sheet td.e-wait{background:#3b2f12!important}.sheet td.e-ok{background:#1f3328!important}.sheet td.e-bad{background:#3d221c!important}}
 .sheet .etag{font-size:11px;margin-right:4px}.sheet .emsg{font-size:11px;color:var(--bad);margin-top:3px}
@@ -375,7 +375,8 @@ function paintSheet() {
         else { cls += pe.status === 'applied' ? ' e-ok' : ' e-wait'; inner = cellHtml(pe.value, t.head[i]) + `<span class="etag">${pe.status === 'applied' ? '✓' : '⏳'}</span>`; }
       }
       const ed = canRow && k === 'ed' && (!isHead || /^➕ اضغط/.test(cur)) ? ` data-e="${r.r}|${i}"` : '';
-      return `<td class="${cls}${ed ? ' edit' : ''}"${ed} style="${cellStyle(t, rs[i])}">${inner}</td>`;
+      const dd = ed && t.dv && t.dv[i] && t.dv[i][0] !== 'TRUE' ? '<span class="dd">▾</span>' : '';
+      return `<td class="${cls}${ed ? ' edit' : ''}"${ed} style="${cellStyle(t, rs[i])}">${dd}${inner}</td>`;
     }).join('') + '</tr>';
   });
   if (!shown) h += `<tr><td colspan="${t.head.length}" class="empty">مفيش صفوف${q ? ' بالبحث ده' : ''}</td></tr>`;
@@ -390,25 +391,26 @@ function openEditor(td, key) {
   const c = row.c[i], cur = Array.isArray(c) ? c[0] : c, ek = key + '|' + rr + '|' + t.colIdx[i];
   const pend = myEdits[ek] && myEdits[ek].status !== 'applied' && !/conflict|error/.test(myEdits[ek].status);
   if (pend) return toast('التعديل اللي قبله لسه بيتسجل في الشيت ⏳');
-  if (cur === 'TRUE' || cur === 'FALSE') return saveEdit(key, row, i, cur, cur === 'TRUE' ? 'FALSE' : 'TRUE');
+  if (cur === 'TRUE' || cur === 'FALSE' || (t.dv && t.dv[i] && t.dv[i][0] === 'TRUE' && !cur)) return saveEdit(key, row, i, cur, cur === 'TRUE' ? 'FALSE' : 'TRUE');
   if (/^➕ اضغط/.test(cur)) { if (confirm('تضيف منتج جديد للطلب ده؟')) saveEdit(key, row, i, cur, '✅ ضيف منتج دلوقتي'); return; }
   // اختيارات من نفس العمود (زي القايمة اللي في الشيت)
-  let opts = [...new Set(t.rows.map(x => x.c[i]).map(x => Array.isArray(x) ? x[0] : x).filter(x => x && x.length < 40))].slice(0, 12);
-  if (opts.some(o => /^-?[\d.,]+$/.test(o)) || /وزن|حجم|اسم/.test(t.head[i])) opts = [];   // أرقام وأسماء ← كتابة حرة
+  const list = t.dv && t.dv[i];   // 🔽 نفس قايمة الشيت
+  let opts = list ? list.slice() : [...new Set(t.rows.map(x => x.c[i]).map(x => Array.isArray(x) ? x[0] : x).filter(x => x && x.length < 40))].slice(0, 12);
+  if (!list && (opts.some(o => /^-?[\d.,]+$/.test(o)) || /وزن|حجم|اسم/.test(t.head[i]))) opts = [];   // أرقام وأسماء ← كتابة حرة
   const pop = document.createElement('div');
   pop.className = 'epop';
   const name = t.head[i].replace(/^(✏️|🔒)\s*/, '');
   pop.innerHTML = `<div class="ebox"><b>${esc(name)}</b><div class="sub">${esc(row.c.map(x => Array.isArray(x) ? x[0] : x).filter(Boolean).slice(0, 3).join(' • '))}</div>
     ${cur.length > 60 || /ملاحظات|الافتتاحية|القلب|القاعدة/.test(name) ? `<textarea id="ev" rows="4">${esc(cur)}</textarea>` : `<input id="ev" value="${esc(cur)}" list="eopts">`}
     <datalist id="eopts">${opts.length <= 8 ? opts.map(o => `<option value="${esc(o)}">`).join('') : ''}</datalist>
-    ${opts.length && opts.length <= 6 ? `<div class="echips">${opts.map(o => `<button type="button" class="chip" data-v="${esc(o)}">${esc(o)}</button>`).join('')}<button type="button" class="chip" data-v="">فاضي</button></div>` : ''}
+    ${opts.length && (list || opts.length <= 6) ? `<div class="echips">${opts.map(o => `<button type="button" class="chip" data-v="${esc(o)}">${esc(o)}</button>`).join('')}<button type="button" class="chip" data-v="">فاضي</button></div>` : ''}
     <div class="row2"><button class="go" id="esave">حفظ</button><button class="lnk" id="ecancel">إلغاء</button></div>
     <p class="sub">بيتكتب في نفس الخانة في الشيت خلال دقيقة.</p></div>`;
   document.body.appendChild(pop);
   const ev = pop.querySelector('#ev'); ev.focus(); ev.select && ev.select();
   const close = () => pop.remove();
   pop.querySelector('#ecancel').onclick = close;
-  pop.onclick = e => { if (e.target === pop) close(); const ch = e.target.closest('.chip'); if (ch) { ev.value = ch.dataset.v; } };
+  pop.onclick = e => { if (e.target === pop) close(); const ch = e.target.closest('.chip'); if (ch) { ev.value = ch.dataset.v; if (list) pop.querySelector('#esave').click(); } };   // من القايمة ← يتحفظ على طول
   pop.querySelector('#esave').onclick = () => { const v = ev.value; close(); if (v !== cur) saveEdit(key, row, i, cur, v); };
   ev.onkeydown = e => { if (e.key === 'Enter' && ev.tagName === 'INPUT') pop.querySelector('#esave').click(); if (e.key === 'Escape') close(); };
 }
