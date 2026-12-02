@@ -121,8 +121,8 @@ h1{font-size:22px;margin:4px 0 2px}
 .sdone{font-size:13px;color:var(--muted);display:flex;gap:6px;align-items:center}
 .sheetwrap{overflow:auto;max-height:calc(100vh - 230px);width:calc(100vw - 32px);margin-inline:calc(50% - 50vw + 16px);border:1px solid var(--line);border-radius:12px;background:var(--card);margin-top:10px}
 table.sheet{border-collapse:separate;border-spacing:0;font-size:12.5px;min-width:100%}
-.sheet th,.sheet td{border-bottom:1px solid var(--line);border-left:1px solid var(--line);padding:6px 8px;vertical-align:top;text-align:right;max-width:280px;min-width:90px}
-.sheet thead th{position:sticky;background:var(--bg);z-index:2;font-weight:700}
+.sheet th,.sheet td{border-bottom:1px solid var(--line);border-left:1px solid var(--line);padding:6px 8px;vertical-align:top;text-align:right;max-width:280px;min-width:110px;overflow-wrap:anywhere;word-break:break-word;line-height:1.5}
+.sheet thead th{position:sticky;background:var(--bg);z-index:2;font-weight:700;line-height:1.4}
 .sheet thead tr.grp th{top:0;white-space:nowrap;background:var(--brand);color:#fff8ee;font-size:12px}
 .sheet thead tr:nth-child(2) th{top:29px;font-size:12px}
 .sheet th.ed{background:#fff6d6;color:#6b4a00}.sheet th.lk{color:var(--muted)}
@@ -130,9 +130,12 @@ table.sheet{border-collapse:separate;border-spacing:0;font-size:12.5px;min-width
 .sheet th i{font-style:normal;font-size:10px}
 .sheet td.lk{color:var(--muted)}
 .sheet tbody tr{background:var(--rb,transparent)}
+.sheet tbody tr td{color:#2b2118}.sheet tbody tr td.lk{color:#6f6257}
+.sheet td.empty{color:var(--muted)!important}
+@media (prefers-color-scheme:dark){.sheet tbody tr{background:transparent}.sheet tbody tr td{color:var(--ink)}.sheet tbody tr td.lk{color:var(--muted)}.sheet thead tr.grp th{background:#3a2c1c;color:var(--gold)}.sheet tr.cat td{background:#5a4220;color:#fff3dc}}
 .sheet tr.cat td{background:var(--gold);color:#22180c;font-weight:700;position:sticky;right:0}
 .sheet tr.closed td{opacity:.6}
-.sheet td a{color:var(--gold);font-weight:600;text-decoration:none;white-space:nowrap}
+.sheet td a{color:var(--gold);font-weight:600;text-decoration:none;overflow-wrap:anywhere}
 .sheet .cb{font-size:15px;color:var(--muted)}.sheet .cb.on{color:var(--ok)}
 .sheet td.edit{cursor:pointer}.sheet td.edit:hover{outline:2px solid var(--gold);outline-offset:-2px}
 .sheet td.e-wait{background:#fff3c4!important}.sheet td.e-ok{background:#e3f1e8!important}.sheet td.e-bad{background:#f8e0db!important}
