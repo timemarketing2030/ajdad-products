@@ -120,19 +120,16 @@ h1{font-size:22px;margin:4px 0 2px}
 .sq{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:8px 10px;min-width:220px}
 .sdone{font-size:13px;color:var(--muted);display:flex;gap:6px;align-items:center}
 .sheetwrap{overflow:auto;max-height:calc(100vh - 230px);width:calc(100vw - 32px);margin-inline:calc(50% - 50vw + 16px);border:1px solid var(--line);border-radius:12px;background:var(--card);margin-top:10px}
-table.sheet{border-collapse:separate;border-spacing:0;font-size:12.5px;min-width:100%}
-.sheet th,.sheet td{border-bottom:1px solid var(--line);border-left:1px solid var(--line);padding:6px 8px;vertical-align:top;text-align:right;max-width:280px;min-width:110px;overflow-wrap:anywhere;word-break:break-word;line-height:1.5}
+table.sheet{border-collapse:separate;border-spacing:0;font-size:12.5px;min-width:100%;table-layout:fixed}
+.sheet th,.sheet td{border-bottom:1px solid var(--line);border-left:1px solid var(--line);padding:6px 8px;vertical-align:top;text-align:right;overflow-wrap:anywhere;word-break:break-word;line-height:1.5}
 .sheet thead th{position:sticky;background:var(--bg);z-index:2;font-weight:700;line-height:1.4}
 .sheet thead tr.grp th{top:0;white-space:nowrap;background:var(--brand);color:#fff8ee;font-size:12px}
 .sheet thead tr:nth-child(2) th{top:29px;font-size:12px}
-.sheet th.ed{background:#fff6d6;color:#6b4a00}.sheet th.lk{color:var(--muted)}
-@media (prefers-color-scheme:dark){.sheet th.ed{background:#3b2f12;color:#f3d48a}}
+
 .sheet th i{font-style:normal;font-size:10px}
-.sheet td.lk{color:var(--muted)}
-.sheet tbody tr{background:var(--rb,transparent)}
-.sheet tbody tr td{color:#2b2118}.sheet tbody tr td.lk{color:#6f6257}
+
+.sheet tbody td{color:var(--ink)}
 .sheet td.empty{color:var(--muted)!important}
-@media (prefers-color-scheme:dark){.sheet tbody tr{background:transparent}.sheet tbody tr td{color:var(--ink)}.sheet tbody tr td.lk{color:var(--muted)}.sheet thead tr.grp th{background:#3a2c1c;color:var(--gold)}.sheet tr.cat td{background:#5a4220;color:#fff3dc}}
 .sheet tr.cat td{background:var(--gold);color:#22180c;font-weight:700;position:sticky;right:0}
 .sheet tr.closed td{opacity:.6}
 .sheet td a{color:var(--gold);font-weight:600;text-decoration:none;overflow-wrap:anywhere}
@@ -332,6 +329,17 @@ function cellHtml(c, head) {
   }
   return esc(v).replace(/\n/g, '<br>');
 }
+const DARK = () => matchMedia('(prefers-color-scheme: dark)').matches;
+function cellStyle(t, code) {   // ألوان الشيت نفسها (حتى التنسيق الشرطي)
+  if (!code || !t.pal) return '';
+  const [b, f, w] = code.split('.').map(Number), bg = t.pal[b], fg = t.pal[f];
+  const white = /^#f[a-f0-9]f[a-f0-9]f[a-f0-9]$/i.test(bg);
+  let st = '';
+  if (!white) st += `background:${bg};color:${fg === '#000000' && DARK() ? '#1d1712' : fg};`;
+  else if (!DARK() && fg !== '#000000') st += `color:${fg};`;
+  if (w) st += 'font-weight:700;';
+  return st;
+}
 function paintSheet() {
   const key = tab.slice(2), t = sheets[key], el = $('#sheet');
   if (!t || !el) return;
@@ -339,22 +347,26 @@ function paintSheet() {
   const g = [];
   t.group.forEach((x, i) => { if (x || !g.length) g.push({ label: x, span: 1 }); else g[g.length - 1].span++; });
   const kind = h => /^✏️/.test(h) ? 'ed' : /^🔒/.test(h) ? 'lk' : '';
-  let h = '<thead><tr class="grp">' + g.map(x => `<th colspan="${x.span}">${esc(x.label)}</th>`).join('') + '</tr>';
-  h += '<tr>' + t.head.map(x => `<th class="${kind(x)}">${esc(x.replace(/^(✏️|🔒)\s*/, ''))}${kind(x) === 'ed' ? ' <i>✏️</i>' : ''}</th>`).join('') + '</tr></thead><tbody>';
+  const hs1 = (t.hs1 || '').split(','), hs2 = (t.hs2 || '').split(',');
+  let gi = 0;
+  let h = (t.w ? '<colgroup>' + t.w.map(w => `<col style="width:${w}px">`).join('') + '</colgroup>' : '');
+  h += '<thead><tr class="grp">' + g.map(x => { const st = cellStyle(t, hs1[gi]); gi += x.span; return `<th colspan="${x.span}" style="${st}">${esc(x.label)}</th>`; }).join('') + '</tr>';
+  h += '<tr>' + t.head.map((x, i) => `<th class="${kind(x)}" style="${cellStyle(t, hs2[i])}">${esc(x.replace(/^(✏️|🔒)\s*/, ''))}${kind(x) === 'ed' ? ' <i>✏️</i>' : ''}</th>`).join('') + '</tr></thead><tbody>';
+  if (t.w) el.style.width = t.w.reduce((a, b) => a + b, 0) + 'px';
   const q = sv.q.trim().toLowerCase();
   let shown = 0;
   const role = viewAs || me.role, canEdit = me.role === 'admin' || (!viewAs && (t.roles || []).includes(me.role));   // إسلام يقدر يعدّل وهو شايف بعين حد
   t.rows.forEach(r => {
     const first = String(Array.isArray(r.c[0]) ? r.c[0][0] : r.c[0]);
     const flat = r.c.map(c => Array.isArray(c) ? c[0] : c).join(' ').toLowerCase();
-    if (/^📁/.test(first)) { if (!q) h += `<tr class="cat"><td colspan="${t.head.length}">${esc(first)}</td></tr>`; return; }
+    const rs = (r.s || '').split(',');
+    if (/^📁/.test(first)) { if (!q) h += `<tr class="cat"><td colspan="${t.head.length}" style="${cellStyle(t, rs[0])}">${esc(first)}</td></tr>`; return; }
     if (r.h && !sv.done && !q) return;
     if (q && !flat.includes(q)) return;
     shown++;
-    const bg = r.bg && r.bg !== '#ffffff' ? ` style="--rb:${esc(r.bg)}"` : '';
     const canRow = canEdit && !/^📁/.test(first);
     const isHead = r.c.some(x => /^(📦|➕ اضغط)/.test(String(Array.isArray(x) ? x[0] : x)));   // صف الطلب نفسه
-    h += `<tr class="${r.h ? 'closed' : ''}"${bg}>` + r.c.map((c, i) => {
+    h += `<tr class="${r.h ? 'closed' : ''}">` + r.c.map((c, i) => {
       const k = kind(t.head[i]), ek = key + '|' + r.r + '|' + t.colIdx[i], pe = myEdits[ek];
       const cur = Array.isArray(c) ? c[0] : c;
       let inner = cellHtml(c, t.head[i]), cls = k;
@@ -363,7 +375,7 @@ function paintSheet() {
         else { cls += pe.status === 'applied' ? ' e-ok' : ' e-wait'; inner = cellHtml(pe.value, t.head[i]) + `<span class="etag">${pe.status === 'applied' ? '✓' : '⏳'}</span>`; }
       }
       const ed = canRow && k === 'ed' && (!isHead || /^➕ اضغط/.test(cur)) ? ` data-e="${r.r}|${i}"` : '';
-      return `<td class="${cls}${ed ? ' edit' : ''}"${ed}>${inner}</td>`;
+      return `<td class="${cls}${ed ? ' edit' : ''}"${ed} style="${cellStyle(t, rs[i])}">${inner}</td>`;
     }).join('') + '</tr>';
   });
   if (!shown) h += `<tr><td colspan="${t.head.length}" class="empty">مفيش صفوف${q ? ' بالبحث ده' : ''}</td></tr>`;
