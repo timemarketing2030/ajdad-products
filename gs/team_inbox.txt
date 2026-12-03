@@ -8,6 +8,7 @@ function appInbox() {
   // ملف أحمد نفس الكود بس ملوش تشغيل كل دقيقة ← ملف عليا بيطبّق تعديلاته
   const also = { '1fNwpopen-cKBV42iQeTcjEUWLBpsdssrNHwEYGE02yU': ['1fuocyA-HhFDcW-0At-HPlZuIGGY3YJVJTUWK5nS-u1Q'] }[ss.getId()] || [];
   also.forEach(function (id) { try { appInboxRun_(SpreadsheetApp.openById(id)); } catch (err) {} });
+  try { appDocsPush_(); } catch (err) {}   // ✍️ الوصف جوه التطبيق (ملف عليا بس)
 }
 function appInboxRun_(ss) {
   const ib = ss.getSheetByName(APP_INBOX);
@@ -55,6 +56,12 @@ function appApply_(ss, q) {
   else if (/^-?\d+(\.\d+)?$/.test(val.trim()) && cell.getNumberFormat() !== '@') value = Number(val);
   cell.setValue(value);
   SpreadsheetApp.flush();
+  if (sh.getName() === APP_DOCS) {   // ✍️ خانة من ملف الوصف ← تتكتب في الدوكس نفسه
+    let why;
+    try { why = appDocWrite_(sh, row, val); } catch (err) { why = 'مقدرتش أكتب في ملف الوصف: ' + err.message; }
+    if (why) cell.setValue(old);
+    return why;
+  }
   // نفس اللي بيحصل لما يعدّل بإيده — والتنبيهات (toast) بنجمعها علشان ترجع للتطبيق
   const toasts = [];
   const src = new Proxy({}, { get: (_, k) => k === 'toast' ? function (m, t) { toasts.push((t ? t + ': ' : '') + m); } : (typeof ss[k] === 'function' ? ss[k].bind(ss) : ss[k]) });
@@ -66,5 +73,105 @@ function appApply_(ss, q) {
   const want = value === true ? 'TRUE' : value === false ? 'FALSE' : String(val);
   if (now !== want && !/^(➕|⇅)/.test(now) && (now === old || (want === 'TRUE' && now !== 'TRUE') || toasts.some(t => /⛔|⚠️|مينفعش|ناقص|مشكلة/.test(t))))
     return (toasts.join(' • ') || 'الشيت مقبلش التعديل (الخانة رجعت «' + now + '»)').slice(0, 400);
+  return '';
+}
+
+/* ---------------- ✍️ الوصف جوه التطبيق ----------------
+ * جدول «اكتبي هنا» في ملف وصف كل منتج شغال ← تاب مخفي «_وصف_التطبيق» (صف لكل بند) ← التطبيق بيعرضه فورم.
+ * اللي عليا تكتبه في التطبيق بيرجع يتكتب في نفس خانة الدوكس — الدوكس هو الأصل، وكل حاجة تانية (الوصف الجاهز، التشيك) زي ما هي. */
+const APP_DOCS = '_وصف_التطبيق';
+const APP_DOCS_HEAD = ['🔒 SKU', '🔒 صف الـ SKU', '🔒 البند', '✏️ الكلام', '🔒 الإرشاد', '🔒 نوع', '🔒 اسم المنتج'];
+function appDocsSheet_(ss) {
+  let sh = ss.getSheetByName(APP_DOCS);
+  if (!sh) { sh = ss.insertSheet(APP_DOCS); sh.hideSheet(); }
+  if (sh.getRange(2, 1).getValue() !== APP_DOCS_HEAD[0]) {
+    sh.getRange(1, 1).setValue('✍️ الوصف (من ملفات الدوكس — للتطبيق)');
+    sh.getRange(2, 1, 1, APP_DOCS_HEAD.length).setValues([APP_DOCS_HEAD]);
+  }
+  return sh;
+}
+function appDocRows_(docId, sku, name) {
+  const inp = inputTable_(DocumentApp.openById(docId).getBody());
+  if (!inp) return [];
+  const out = [];
+  let last = '';
+  for (let r = 1; r < inp.getNumRows(); r++) {
+    const row = inp.getRow(r);
+    if (row.getNumCells() < 2) {
+      const t = row.getCell(0).getText().trim();
+      if (t) out.push([sku, r, t, '', '', 'عنوان', name]);
+      last = '';
+      continue;
+    }
+    let key = row.getCell(0).getText().trim();
+    const val = row.getCell(1).getText();
+    const hint = row.getNumCells() > 2 ? row.getCell(2).getText().trim() : '';
+    const locked = /^🔒/.test(key) || /^🔒/.test(val.trim()) || /^(🔑|📏)/.test(key);
+    if (!key) key = last ? '↳ ' + last : ''; else last = key;
+    out.push([sku, r, key, val, hint, locked ? 'قفل' : 'كتابة', name]);
+  }
+  return out;
+}
+function appDocsPush_() {
+  const ss = SpreadsheetApp.getActive(), cfg = CONFIGS[ss.getId()];
+  if (!cfg || !cfg.output) return;
+  const sh = ss.getSheetByName(cfg.sheet), last = sh.getLastRow();
+  if (last < 3) return;
+  const data = sh.getRange(3, 1, last - 2, cfg.statusCol).getDisplayValues();
+  const urls = urlsOf_(sh.getRange(3, cfg.linkCol, data.length, 1));
+  const act = [];
+  data.forEach(function (r, i) {
+    const id = docIdOf_(urls[i]);
+    if (!id || r[cfg.statusCol - 1] === 'تم' || /^(↳|✔️)/.test(r[cfg.turnCol - 1])) return;
+    act.push({ sku: String(r[0]).trim(), name: r[1], id: id });
+  });
+  const props = PropertiesService.getDocumentProperties();
+  const seen = JSON.parse(props.getProperty('APPDOC_TS') || '{}'), now = {};
+  const out = appDocsSheet_(ss), W = APP_DOCS_HEAD.length;
+  const n = out.getLastRow() - 2;
+  const old = n > 0 ? out.getRange(3, 1, n, W).getDisplayValues() : [];
+  let rows = [], changed = false;
+  const t0 = Date.now();
+  act.slice(0, 15).forEach(function (a) {
+    let ts;
+    try { ts = DriveApp.getFileById(a.id).getLastUpdated().getTime(); } catch (err) { return; }
+    const keep = old.filter(x => x[0] === a.sku);
+    if ((seen[a.sku] === ts && keep.length) || Date.now() - t0 > 40000) { rows = rows.concat(keep); if (seen[a.sku]) now[a.sku] = seen[a.sku]; return; }
+    try { rows = rows.concat(appDocRows_(a.id, a.sku, a.name)); now[a.sku] = ts; changed = true; }
+    catch (err) { rows = rows.concat(keep); }
+  });
+  if (!changed && rows.length === old.length) return;
+  if (n > 0) out.getRange(3, 1, n, W).clearContent();
+  if (rows.length) out.getRange(3, 1, rows.length, W).setNumberFormat('@').setValues(rows);
+  props.setProperty('APPDOC_TS', JSON.stringify(now));
+}
+/** بيكتب الخانة في جدول «اكتبي هنا» في الدوكس — بيرجع '' لو تمام أو سبب الرفض */
+function appDocWrite_(sh, row, val) {
+  const r = sh.getRange(row, 1, 1, 6).getDisplayValues()[0];
+  if (r[5] !== 'كتابة') return 'الخانة دي مش للكتابة';
+  const ss = SpreadsheetApp.getActive(), cfg = CONFIGS[ss.getId()], ps = ss.getSheetByName(cfg.sheet);
+  const skus = ps.getRange(3, 1, Math.max(ps.getLastRow() - 2, 1), 1).getDisplayValues().map(x => String(x[0]).trim());
+  const i = skus.indexOf(String(r[0]).trim());
+  if (i === -1) return 'المنتج مش موجود في الشيت';
+  const id = docIdOf_(urlsOf_(ps.getRange(3 + i, cfg.linkCol, 1, 1))[0]);
+  if (!id) return 'ملف الوصف لسه متعملش';
+  const lock = LockService.getDocumentLock();
+  try { lock.waitLock(20000); } catch (err) { return 'الملف مشغول — جربي تاني بعد دقيقة'; }
+  try {
+    const doc = DocumentApp.openById(id), inp = inputTable_(doc.getBody());
+    if (!inp) return 'مش لاقي جدول «اكتبي هنا» في الملف';
+    const n = Number(r[1]);
+    if (!(n >= 1 && n < inp.getNumRows()) || inp.getRow(n).getNumCells() < 2) return 'ترتيب الملف اتغيّر — حدّثي وجربي تاني';
+    const key = inp.getRow(n).getCell(0).getText().trim();
+    if (key && key !== r[2]) return 'ترتيب الملف اتغيّر — حدّثي وجربي تاني';
+    const cell = inp.getRow(n).getCell(1);
+    cell.setText(String(val));
+    for (let k = 0; k < cell.getNumChildren(); k++) {
+      const el = cell.getChild(k);
+      if (el.getType() === DocumentApp.ElementType.PARAGRAPH) el.asParagraph().setLeftToRight(false);
+    }
+    if (String(val)) cell.editAsText().setItalic(false).setForegroundColor('#000000');
+    doc.saveAndClose();
+  } finally { lock.releaseLock(); }
   return '';
 }
