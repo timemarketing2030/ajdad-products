@@ -160,6 +160,11 @@ table.sheet{border-collapse:separate;border-spacing:0;font-size:12.5px;min-width
 .pm .st.ok{color:var(--ok);font-weight:700}.pm .st.wait{color:var(--gold);font-weight:700}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.chipk{font-size:12px;border:1px solid var(--line);border-radius:20px;padding:2px 9px;color:var(--muted)}.chipk.warn{color:var(--bad);border-color:var(--bad)}.chipk.ok{color:var(--ok);border-color:var(--ok)}
 .ain{display:inline-flex;gap:6px;flex:1;min-width:220px}.ain input{flex:1;min-width:0;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font:inherit;background:var(--card);color:var(--ink)}
+.dh{margin:18px 0 6px;font-size:15px;color:var(--gold)}.dh:first-child{margin-top:0}
+.df{margin:10px 0}.df label{display:block;font-weight:700;font-size:13.5px;margin-bottom:4px}.df textarea{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:10px;padding:9px 11px;font:inherit;line-height:1.7;background:var(--card);color:var(--ink);resize:none;overflow:hidden}.df textarea:focus{outline:2px solid var(--gold);border-color:transparent}
+.df small{color:var(--muted);font-size:12px}.dfoot{display:flex;justify-content:space-between;gap:10px;margin-top:3px}.dst{font-size:12px;color:var(--gold);white-space:nowrap}.dst.ok{color:var(--ok)}
+.dlock{background:rgba(120,100,70,.09);border-radius:10px;padding:9px 11px;font-size:13.5px;line-height:1.8}
+.emsg{color:var(--bad);font-size:12px}
 .task .hint{color:var(--muted);font-size:12.5px;margin-top:2px}
 .foot{color:var(--muted);font-size:12.5px;text-align:center;margin-top:28px}
 .hide{display:none!important}
@@ -238,7 +243,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '13';
+const APP_V = '14';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -337,7 +342,7 @@ function tasksFor(role) {
         const docu = s.url(r, iDoc);
         const base = { kind: 'prod', name: s.val(r, iName), meta: [sku, s.val(r, iCat)].filter(Boolean).join(' • '), hint: hint(todo), find: sku, ftab: 'aly_prod', flabel: 'افتحي في المنتجات', links: [[docu, '✍️ ملف الوصف']] };
         if (!docu) T.push({ ...base, title: '📄 اعملي ملف الوصف', acts: [s.act(r, iCk, '📄 اعملي ملف الوصف', 'TRUE')] });
-        else T.push({ ...base, title: st === 'جاري' ? '✍️ كمّلي الوصف' : '✍️ اكتبي الوصف', tone: st === 'جاري' ? 'wait' : '', acts: [st !== 'جاري' && s.act(r, iSt, '✍️ بدأت (جاري)', 'جاري', { soft: 1 }), s.act(r, iSt, '✅ خلصت الوصف — تم', 'تم')].filter(Boolean) });
+        else T.push({ ...base, doc: sku, title: st === 'جاري' ? '✍️ كمّلي الوصف' : '✍️ اكتبي الوصف', tone: st === 'جاري' ? 'wait' : '', acts: [st !== 'جاري' && s.act(r, iSt, '✍️ بدأت (جاري)', 'جاري', { soft: 1 }), s.act(r, iSt, '✅ خلصت الوصف — تم', 'تم')].filter(Boolean) });
       });
     }
   }
@@ -419,6 +424,7 @@ function render() {
   else if (tab === 'team') h += viewTeam();
   else if (tab === 'salla') h += me.role === 'admin' && !viewAs ? viewSalla() : '';
   else if (tab.startsWith('s:')) h += viewSheet(tab.slice(2));
+  else if (tab.startsWith('d:')) h += viewDoc(tab.slice(2));
   h += `<div class="foot">${updated ? 'آخر تحديث من الشيتات: ' + new Date(updated).toLocaleString('ar-EG', { hour: 'numeric', minute: '2-digit', day: 'numeric', month: 'short' }) + ' — بيتحدّث كل 5 دقايق' : ''}</div>`;
   $('#view').innerHTML = h;
   const va = $('#va'); if (va) va.onchange = e => { viewAs = e.target.value; tab = 'mine'; render(); };
@@ -437,12 +443,16 @@ function render() {
   const sq = $('#sq'); if (sq) { sq.oninput = e => { sv.q = e.target.value; paintSheet(); }; }
   const sd = $('#sd'); if (sd) sd.onchange = e => { sv.done = e.target.checked; paintSheet(); };
   if (tab.startsWith('s:')) paintSheet();
+  document.querySelectorAll('[data-doc]').forEach(b => b.onclick = () => { tab = 'd:' + b.dataset.doc; render(); scrollTo(0, 0); });
+  const bk = $('#docback'); if (bk) bk.onclick = () => { tab = 'mine'; render(); };
+  document.querySelectorAll('#docform textarea').forEach(ta => { autoH(ta); ta.oninput = () => autoH(ta); ta.onchange = () => docSave(ta); });
   document.querySelectorAll('.member').forEach(el => el.onclick = () => { viewAs = el.dataset.r; tab = 'mine'; render(); scrollTo(0, 0); });
 }
 /* ---------- 📄 التابات زي الشيت بالظبط ---------- */
 function sheetTabsFor(role) {
-  if (BOSS(role)) return tabIndex.filter(t => t.roles.some(r => r === 'manager' || r === role));
-  return tabIndex.filter(t => t.roles.includes(role));
+  const vis = tabIndex.filter(t => !/_doc$/.test(t.key));   // تابات الفورم (الوصف) مش بتتعرض كشيت
+  if (BOSS(role)) return vis.filter(t => t.roles.some(r => r === 'manager' || r === role));
+  return vis.filter(t => t.roles.includes(role));
 }
 function watchSheet(key) {
   if (sheetSubs[key]) return;
@@ -450,6 +460,7 @@ function watchSheet(key) {
     if (!s.exists()) return;
     try { sheets[key] = JSON.parse(s.data().json); sheets[key].updated = s.data().updated; } catch (e) { return; }
     if (tab === 's:' + key || tab === 'mine') render();
+    else if (tab.startsWith('d:') && key === 'aly_doc') { if ($('#docform')) refreshDoc(); else render(); }
   });
 }
 function viewSheet(key) {
@@ -577,7 +588,7 @@ function watchMyEdits() {
     s.docs.map(d => d.data()).filter(d => Date.parse(d.at) > since).sort((a, b) => a.at < b.at ? -1 : 1)
       .forEach(d => { m[d.tab + '|' + d.row + '|' + d.col] = { value: d.value, status: d.status, msg: d.msg || '' }; });
     myEdits = m;
-    if (tab.startsWith('s:')) paintSheet(); else if (tab === 'mine') render();
+    if (tab.startsWith('s:')) paintSheet(); else if (tab === 'mine') render(); else if (tab.startsWith('d:')) refreshDoc();
   }, () => {});
 }
 let toastT;
@@ -612,12 +623,62 @@ function viewMine(role, T) {
       h += `<div class="card task${t.acts || t.find ? ' col' : ''}${t.tone ? ' tone-' + t.tone : ''}"><div class="what"><div class="t">${esc(t.name || '—')}</div><div class="m">${esc(t.meta)}${t.warn ? ` <span style="color:var(--bad)">${esc(t.warn)}</span>` : ''}</div>${t.note ? `<div class="m" style="color:var(--bad)">ناقص: ${esc(t.note)}</div>` : ''}${t.hint && !t.title.includes(t.hint) ? `<div class="m hint">${esc(t.hint)}</div>` : ''}</div><div class="acts">`
         + (t.links && t.links.some(l => l[0]) ? `<span class="links" style="margin:0;flex-basis:100%">${t.links.map(l => link(l[0], l[1])).join('')}</span>` : '')
         + (t.rev ? `<span class="links" style="margin:0;flex-basis:100%">${link(t.rev.final, '📋 الصفحة الجاهزة')}${link(t.rev.descDoc, '✍️ الوصف')}${link(t.rev.seoDoc, '🔎 السيو')}${link(t.rev.images, '📸 الصور')}${link(t.rev.store, '🏪 على المتجر')}</span>` : '')
-        + acts + (t.find ? `<button class="go soft" data-find="${esc(t.find)}" data-ftab="${esc(t.ftab || 'abu_price')}">${esc(t.flabel || 'افتح في التسعير')}</button>` : '')
+        + (t.doc ? `<button class="go" data-doc="${esc(t.doc)}">✍️ اكتبي الوصف هنا</button>` : '') + acts + (t.find ? `<button class="go soft" data-find="${esc(t.find)}" data-ftab="${esc(t.ftab || 'abu_price')}">${esc(t.flabel || 'افتح في التسعير')}</button>` : '')
         + (t.link ? `<a class="go${t.acts ? ' soft' : ''}" href="${esc(t.link)}" target="_blank" rel="noopener">افتح ↗</a>` : '') + '</div></div>';
     });
     h += '</div>';
   });
   return h;
+}
+/* ---------- ✍️ الوصف جوه التطبيق (نفس جدول «اكتبي هنا» في ملف الدوكس — والكتابة بترجع للدوكس) ---------- */
+const autoH = ta => { ta.style.height = 'auto'; ta.style.height = Math.max(40, ta.scrollHeight + 2) + 'px'; };
+function docRows(sku) {
+  const t = sheets.aly_doc; if (!t) return null;
+  const col = re => t.head.findIndex(h => re.test(h)), v = (r, i) => String((Array.isArray(r.c[i]) ? r.c[i][0] : r.c[i]) ?? '');
+  const I = { sku: col(/^🔒 SKU/), key: col(/البند/), val: col(/^✏️ الكلام/), hint: col(/الإرشاد/), type: col(/نوع/), name: col(/اسم المنتج/) };
+  return { t, I, v, rows: t.rows.filter(r => v(r, I.sku).trim() === sku) };
+}
+function docState(t, r, i) {   // القيمة اللي تتعرض + حالة الحفظ
+  const cur = String((Array.isArray(r.c[i]) ? r.c[i][0] : r.c[i]) ?? ''), pe = myEdits['aly_doc|' + r.r + '|' + t.colIdx[i]];
+  if (!pe || (pe.status === 'applied' && pe.value === cur)) return { value: cur, st: '' };
+  if (/conflict|error/.test(pe.status)) return { value: cur, st: 'bad', msg: pe.msg || 'متسجلش', tried: pe.value };
+  return { value: pe.value, st: pe.status === 'applied' ? 'ok' : 'wait' };
+}
+const docTag = s => s.st === 'bad' ? `<span class="emsg">⚠️ ${esc(s.msg)}</span>` : s.st === 'wait' ? '<span class="dst">⏳ بيتحفظ في ملف الدوكس…</span>' : s.st === 'ok' ? '<span class="dst ok">✓ اتحفظ</span>' : '';
+function viewDoc(sku) {
+  watchSheet('aly_doc'); watchSheet('aly_prod');
+  const d = docRows(sku), p = (data.products || []).find(x => x.sku === sku) || {};
+  let h = `<div class="shbar"><button class="go soft" id="docback">→ رجوع</button><h1>✍️ ${esc(p.name || sku)}</h1>${p.links && p.links.descDoc ? `<a class="go soft" href="${esc(p.links.descDoc)}" target="_blank" rel="noopener">افتحي ملف الدوكس ↗</a>` : ''}</div>
+    <p class="sub">نفس جدول «اكتبي هنا» اللي في ملف الوصف. اكتبي في الخانة واخرجي منها — بتتحفظ لوحدها في ملف الدوكس خلال دقيقة أو اتنين، والتشيك بيتحدّث بعدها.</p>`;
+  if (!d) return h + '<div class="spin"></div>';
+  if (!d.rows.length) return h + '<div class="card empty"><div class="big">⏳</div>الملف لسه بيتجهّز للتطبيق — بيظهر هنا خلال دقايق من إنشاء ملف الوصف. (المنتج اللي حالته «تم» مش بيظهر هنا)</div>';
+  const can = me.role === 'admin' || (!viewAs && (d.t.roles || []).includes(me.role));
+  h += '<div class="card" id="docform">';
+  d.rows.forEach(r => {
+    const type = d.v(r, d.I.type), key = d.v(r, d.I.key), hint = d.v(r, d.I.hint);
+    if (type === 'عنوان') { h += `<h3 class="dh">${esc(key)}</h3>`; return; }
+    if (type !== 'كتابة') { h += `<div class="df lk"><label>${esc(key)}</label><div class="dlock" data-dl="${r.r}">${esc(d.v(r, d.I.val)).replace(/\n/g, '<br>')}</div>${hint ? `<small>${esc(hint)}</small>` : ''}</div>`; return; }
+    const s = docState(d.t, r, d.I.val);
+    h += `<div class="df"><label>${esc(key)}</label><textarea data-dr="${r.r}" rows="1" dir="auto" ${can ? '' : 'disabled'}>${esc(s.value)}</textarea><div class="dfoot">${hint ? `<small>${esc(hint)}</small>` : ''}<span data-ds="${r.r}">${docTag(s)}</span></div></div>`;
+  });
+  return h + '</div>';
+}
+function refreshDoc() {   // تحديث من غير ما نقطع الكتابة: التشيك + حالة الحفظ + الخانات اللي مش واقفة عليها
+  const d = docRows(tab.slice(2)); if (!d || !$('#docform')) return;
+  if (document.querySelectorAll('#docform [data-dr],#docform [data-dl]').length !== d.rows.filter(r => d.v(r, d.I.type) !== 'عنوان').length && !document.querySelector('#docform textarea:focus')) return render();
+  d.rows.forEach(r => {
+    const lk = document.querySelector(`[data-dl="${r.r}"]`); if (lk) { lk.innerHTML = esc(d.v(r, d.I.val)).replace(/\n/g, '<br>'); return; }
+    const ta = document.querySelector(`textarea[data-dr="${r.r}"]`), tg = document.querySelector(`[data-ds="${r.r}"]`); if (!ta) return;
+    const s = docState(d.t, r, d.I.val);
+    if (tg) tg.innerHTML = docTag(s);
+    if (document.activeElement !== ta && s.st !== 'bad' && ta.value !== s.value && !ta.dataset.dirty) { ta.value = s.value; autoH(ta); }
+  });
+}
+function docSave(ta) {
+  const d = docRows(tab.slice(2)), r = d && d.rows.find(x => String(x.r) === ta.dataset.dr); if (!r) return toast('حدّثي الصفحة وجربي تاني');
+  const s = docState(d.t, r, d.I.val), value = ta.value.replace(/\s+$/, '');
+  if (value === s.value.replace(/\s+$/, '') && s.st !== 'bad') return;
+  saveEdit('aly_doc', r, d.I.val, s.value, value).then(refreshDoc); refreshDoc();
 }
 function statsBlock() {
   const R = data.requests, P = data.products;
