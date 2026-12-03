@@ -1,0 +1,44 @@
+/** 🗂️ الأقسام في تابات المنتجات عند الفريق — من غير تحريك صفوف:
+ *  فلتر جاهز لكل قسم (البيانات ← طرق عرض الفلتر) + لون خفيف لخانة الـ SKU حسب القسم. بتتشغل تاني بأمان (بتمسح القديم وتعمل الجديد). */
+function catViewsSetup() {
+  var F = PORTAL_FILES_, abu = SpreadsheetApp.openById(F.ABU);
+  var cs = abu.getSheets().filter(function (s) { return /الأقسام/.test(s.getName()); })[0];
+  var rows = cs.getRange(3, 1, cs.getLastRow() - 2, 7).getDisplayValues().filter(function (r) { return r[0] && r[4]; });
+  var pre = {};
+  rows.forEach(function (r) { var p = String(r[4]).trim(); (pre[p] = pre[p] || []).push(r); });
+  var label = {};
+  Object.keys(pre).forEach(function (p) {
+    var paths = pre[p].map(function (r) { return [r[0], r[1], r[2]].map(function (x) { return x.trim(); }).filter(String).join(' › '); });
+    paths = paths.filter(function (x, i) { return paths.indexOf(x) === i; });
+    label[p] = paths.length === 1 ? paths[0] : pre[p][0][0].trim();
+  });
+  var all = Object.keys(pre).sort();
+  var COLORS = ['#fff2cc', '#d9ead3', '#d0e0e3', '#fce5cd', '#ead1dc', '#d9d2e9', '#e2efda', '#fde9d9', '#ddebf7', '#f4cccc'];
+  [['ABD', 'مراجعة السيو'], ['CHR', 'السيو'], ['ALY', 'المنتجات'], ['AHM', 'المنتجات'], ['DIN', 'المنتجات']].forEach(function (t) {
+    try {
+      var ss = SpreadsheetApp.openById(F[t[0]]), sh = ss.getSheetByName(t[1]), sid = sh.getSheetId();
+      var last = Math.max(sh.getLastRow(), 3), skus = sh.getRange(3, 1, last - 2, 1).getDisplayValues();
+      var used = {};
+      skus.forEach(function (r) { var m = String(r[0]).match(/^([A-Za-z]+)_/); if (m) used[m[1]] = (used[m[1]] || 0) + 1; });
+      var meta = Sheets.Spreadsheets.get(ss.getId(), { fields: 'sheets(properties(sheetId),filterViews(filterViewId,title))' });
+      var mine = (meta.sheets.filter(function (s) { return s.properties.sheetId === sid; })[0].filterViews || []).filter(function (v) { return /^📁 /.test(v.title); });
+      var reqs = mine.map(function (v) { return { deleteFilterView: { filterId: v.filterViewId } }; });
+      Object.keys(used).sort().forEach(function (p) {
+        reqs.push({ addFilterView: { filter: { title: '📁 ' + (label[p] || p),
+          range: { sheetId: sid, startRowIndex: 1, startColumnIndex: 0, endColumnIndex: sh.getMaxColumns() },
+          filterSpecs: [{ columnIndex: 0, filterCriteria: { condition: { type: 'TEXT_STARTS_WITH', values: [{ userEnteredValue: p + '_' }] } } }] } } });
+      });
+      if (reqs.length) Sheets.Spreadsheets.batchUpdate({ requests: reqs }, ss.getId());
+      var rules = sh.getConditionalFormatRules().filter(function (r) {
+        var b = r.getBooleanCondition(), v = b && b.getCriteriaValues()[0];
+        return !(v && /^=REGEXMATCH\(\$A3,"\^[A-Za-z]+_"\)$/.test(String(v)));
+      });
+      Object.keys(used).sort().forEach(function (p) {
+        rules.push(SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=REGEXMATCH($A3,"^' + p + '_")')
+          .setBackground(COLORS[Math.max(all.indexOf(p), 0) % COLORS.length]).setRanges([sh.getRange(3, 1, sh.getMaxRows() - 2, 1)]).build());
+      });
+      sh.setConditionalFormatRules(rules);
+      Logger.log(t.join(' / ') + ': ' + Object.keys(used).sort().map(function (p) { return (label[p] || p) + '=' + used[p]; }).join(' , '));
+    } catch (err) { Logger.log('ERR ' + t.join(' / ') + ': ' + err); }
+  });
+}
