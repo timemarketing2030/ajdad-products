@@ -166,6 +166,7 @@ table.sheet{border-collapse:separate;border-spacing:0;font-size:12.5px;min-width
 .df small{color:var(--muted);font-size:12px}.dfoot{display:flex;justify-content:space-between;gap:10px;margin-top:3px}.dst{font-size:12px;color:var(--gold);white-space:nowrap}.dst.ok{color:var(--ok)}
 .dlock{background:rgba(120,100,70,.09);border-radius:10px;padding:9px 11px;font-size:13.5px;line-height:1.8}
 .emsg{color:var(--bad);font-size:12px}
+.hnav{display:inline-flex;gap:4px}.hnav .go{padding:6px 12px}
 .tg{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:6px;width:22px;height:22px;line-height:1;cursor:pointer;font-size:12px;padding:0}
 .task .hint{color:var(--muted);font-size:12.5px;margin-top:2px}
 .foot{color:var(--muted);font-size:12.5px;text-align:center;margin-top:28px}
@@ -245,7 +246,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '22';
+const APP_V = '23';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -476,6 +477,7 @@ function viewSheet(key) {
   return `<div class="shbar"><h1>📄 ${esc(t.title)}</h1>
     <input id="sq" class="sq" placeholder="🔎 دوّر (اسم، SKU، كود طلب…)" value="${esc(sv.q)}">
     <label class="sdone"><input type="checkbox" id="sd" ${sv.done ? 'checked' : ''}> اظهر اللي خلص (المقفول)</label>
+    <span class="hnav"><button class="go soft" data-hs="1" title="حرّك الجدول يمين">▶</button><button class="go soft" data-hs="-1" title="حرّك الجدول شمال">◀</button></span>
     <a class="go" href="${esc(t.url)}" target="_blank" rel="noopener">افتح الشيت ↗</a></div>
     <p class="sub">نفس التاب اللي في الشيت بنفس الأعمدة والترتيب — اضغط على أي خانة ✏️ تعدّلها، والتعديل بيتكتب في الشيت خلال دقيقة.</p>
     <div class="sheetwrap"><table class="sheet" id="sheet"></table></div>`;
@@ -548,6 +550,10 @@ function paintSheet() {
   if (!shown) h += `<tr><td colspan="${t.head.length}" class="empty">مفيش صفوف${q ? ' بالبحث ده' : ''}</td></tr>`;
   el.innerHTML = h + '</tbody>';
   el.onclick = ev => { const tg = ev.target.closest('[data-tg]'); if (tg) { sv.open[tg.dataset.tg] = !sv.open[tg.dataset.tg]; return paintSheet(); } const td = ev.target.closest('td[data-e]'); if (td && !ev.target.closest('a')) openEditor(td, key); };
+  // الجدول يملى الشاشة بالظبط ← شريط التحريك شمال/يمين يفضل ظاهر تحت من غير نزول + أزرار ◀ ▶ فوق
+  const wrap = el.parentElement, fit = () => { wrap.style.maxHeight = Math.max(280, innerHeight - (wrap.getBoundingClientRect().top + scrollY) - 12) + 'px'; };
+  fit(); window.onresize = fit;
+  document.querySelectorAll('[data-hs]').forEach(b => b.onclick = () => wrap.scrollBy({ left: Number(b.dataset.hs) * Math.round(wrap.clientWidth * 0.7), behavior: 'smooth' }));
   const g1 = el.querySelector('tr.grp'); if (g1) el.querySelectorAll('thead tr:nth-child(2) th').forEach(th => th.style.top = g1.offsetHeight + 'px');
 }
 /* ---------- ✏️ التعديل من التطبيق ---------- */
