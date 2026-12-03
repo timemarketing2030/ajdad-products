@@ -37,6 +37,8 @@ function catViewsSetup() {
         rules.push(SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=REGEXMATCH($A3,"^' + p + '_")')
           .setBackground(COLORS[Math.max(all.indexOf(p), 0) % COLORS.length]).setRanges([sh.getRange(3, 1, sh.getMaxRows() - 2, 1)]).build());
       });
+      var nNew = Object.keys(used).length;   // لون القسم على خانة الـ SKU يبان حتى لو الصف ملوّن بحالته
+      rules = rules.slice(rules.length - nNew).concat(rules.slice(0, rules.length - nNew));
       sh.setConditionalFormatRules(rules);
       Logger.log(t.join(' / ') + ': ' + Object.keys(used).sort().map(function (p) { return (label[p] || p) + '=' + used[p]; }).join(' , '));
     } catch (err) { Logger.log('ERR ' + t.join(' / ') + ': ' + err); }
