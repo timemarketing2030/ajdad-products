@@ -159,6 +159,8 @@ table.sheet{border-collapse:separate;border-spacing:0;font-size:12.5px;min-width
 .pm{display:flex;justify-content:space-between;align-items:center;font-size:11.5px;color:var(--muted);margin-top:auto}
 .pm .st.ok{color:var(--ok);font-weight:700}.pm .st.wait{color:var(--gold);font-weight:700}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.chipk{font-size:12px;border:1px solid var(--line);border-radius:20px;padding:2px 9px;color:var(--muted)}.chipk.warn{color:var(--bad);border-color:var(--bad)}.chipk.ok{color:var(--ok);border-color:var(--ok)}
+.ain{display:inline-flex;gap:6px;flex:1;min-width:220px}.ain input{flex:1;min-width:0;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font:inherit;background:var(--card);color:var(--ink)}
+.task .hint{color:var(--muted);font-size:12.5px;margin-top:2px}
 .foot{color:var(--muted);font-size:12.5px;text-align:center;margin-top:28px}
 .hide{display:none!important}
 .spin{width:28px;height:28px;border:3px solid var(--line);border-top-color:var(--gold);border-radius:50%;animation:s 1s linear infinite;margin:60px auto}
@@ -236,7 +238,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '12';
+const APP_V = '13';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -281,20 +283,102 @@ function tasksFor(role) {
       });
     }
   }
+  /* ---- باقي الفريق: الكروت من تاب كل واحد في شيته (نفس «دورك؟») والأزرار بتكتب في نفس الخانات ---- */
+  const S = key => {
+    watchSheet(key); const t = sheets[key]; if (!t) return null;
+    const col = re => t.head.findIndex(h => re.test(h));
+    const val = (r, i) => i < 0 ? '' : String((Array.isArray(r.c[i]) ? r.c[i][0] : r.c[i]) ?? '').trim();
+    const url = (r, i) => { if (i < 0) return ''; const c = r.c[i]; return Array.isArray(c) ? (c[1] || '') : /^https?:\/\/\S+$/.test(String(c).trim()) ? String(c).trim() : ''; };
+    return { t, key, col, val, url, act: (r, i, label, value, x) => ({ label, tab: key, row: r.r, i, value, ...(x || {}) }) };
+  };
+  const idle = todo => !todo || /^(✔️|↳|⏳)/.test(todo) || /مستني/.test(todo);
+  const dropProd = () => { for (let k = T.length - 1; k >= 0; k--) if (T[k].kind === 'prod') T.splice(k, 1); };
+  const hint = todo => todo.replace(/^(✅|🔁|⚠️|🔗|📝)\s*(دورك:?)?\s*/, '');
   if (role === 'abdullah') {
-    R.filter(r => !done(r.abd)).forEach(r => req(r, /شغال/.test(r.abd) ? 'كمّل البحث عن عروض' : 'ابدأ البحث عن عروض واقتراحات', r.links.abd, /شغال/.test(r.abd) ? 'wait' : ''));
-    P.filter(p => (p.seoSt === 'جاهز لمراجعة عبدالله' && p.review !== 'موافق') || (p.seoSt === 'تم' && !p.review))
-      .forEach(p => prod(p, 'راجع سيو كرستينا', data.files.abd, 'wait'));
+    R.filter(r => !done(r.abd)).forEach(r => T.push({ kind: 'req', title: /شغال|جاري/.test(r.abd) ? '🔎 كمّل البحث عن عروض' : '🔎 ابدأ البحث عن عروض واقتراحات', name: r.name, meta: r.code + ' • ' + r.path, find: r.code, ftab: 'abd_reqs', flabel: 'افتح في الطلبات', tone: /شغال|جاري/.test(r.abd) ? 'wait' : '' }));
+    const s = S('abd_seo');
+    if (!s) P.filter(p => (p.seoSt === 'جاهز لمراجعة عبدالله' && p.review !== 'موافق') || (p.seoSt === 'تم' && !p.review)).forEach(p => prod(p, 'راجع سيو كرستينا', data.files.abd, 'wait'));
+    else {
+      const iSku = s.col(/SKU/), iName = s.col(/اسم المنتج/), iCat = s.col(/القسم/), iDoc = s.col(/^🔒 ملف السيو/), iL = s.col(/^_لينك/), iChr = s.col(/حالة كرستينا/), iRev = s.col(/^✏️ مراجعتك/), iBase = s.col(/^_وزن أساسي/), iT = s.col(/دورك/);
+      s.t.rows.forEach(r => {
+        const sku = s.val(r, iSku), chr = s.val(r, iChr);
+        if (!sku || s.val(r, iRev) || s.val(r, iBase) || /^(✔️|↳|⏳)/.test(s.val(r, iT)) || !/جاهز لمراجعة|^تم$|اتعدّل/.test(chr)) return;
+        T.push({ kind: 'prod', title: '👀 راجع سيو كرستينا', name: s.val(r, iName), meta: [sku, s.val(r, iCat), 'كرستينا: ' + chr].filter(Boolean).join(' • '), links: [[s.url(r, iDoc) || s.url(r, iL), '🔎 ملف السيو']], find: sku, ftab: 'abd_seo', flabel: 'التفاصيل والتعديلات',
+          acts: [s.act(r, iRev, '✅ موافق', 'موافق'), s.act(r, iRev, '📝 مطلوب تعديل', 'مطلوب تعديل', { soft: 1 })] });
+      });
+    }
   }
   if (role === 'christina') {
-    R.filter(r => !done(r.chr)).forEach(r => req(r, /شغال/.test(r.chr) ? 'كمّلي المنافسين والكلمات' : 'المنافسين والكلمات المفتاحية', r.links.chr, /شغال/.test(r.chr) ? 'wait' : ''));
-    P.filter(p => p.seoSt !== 'تم').forEach(p => prod(p,
-      /اتعدّل/.test(p.seoSt) ? 'عليا عدّلت الوصف — راجعيه وحطي اللينكات' : p.seoSt === 'جاهز لمراجعة عبدالله' ? 'باقي تهبير الوصف و✔ «تم النهائي»' : p.seoSt === 'جاري' ? 'كمّلي سيو المنتج' : 'سيو المنتج',
-      p.links.seo, /اتعدّل/.test(p.seoSt) ? 'bad' : p.seoSt ? 'wait' : ''));
+    R.filter(r => !done(r.chr)).forEach(r => T.push({ kind: 'req', title: /شغال|جاري/.test(r.chr) ? '🏁 كمّلي المنافسين والكلمات' : '🏁 المنافسين والكلمات المفتاحية', name: r.name, meta: r.code + ' • ' + r.path, find: r.code, ftab: 'chr_reqs', flabel: 'افتحي في الطلبات', tone: /شغال|جاري/.test(r.chr) ? 'wait' : '' }));
+    const s = S('chr_seo');
+    if (!s) P.filter(p => p.seoSt !== 'تم').forEach(p => prod(p, /اتعدّل/.test(p.seoSt) ? 'عليا عدّلت الوصف — راجعيه وحطي اللينكات' : p.seoSt === 'جاهز لمراجعة عبدالله' ? 'باقي تهبير الوصف و✔ «تم النهائي»' : p.seoSt === 'جاري' ? 'كمّلي سيو المنتج' : 'سيو المنتج', p.links.seo, /اتعدّل/.test(p.seoSt) ? 'bad' : p.seoSt ? 'wait' : ''));
+    else {
+      const iSku = s.col(/SKU/), iName = s.col(/اسم المنتج/), iCat = s.col(/القسم/), iT = s.col(/دورك/), iCk = s.col(/إنشاء ملف السيو/), iDoc = s.col(/لينك ملف السيو/), iSt = s.col(/^✏️ الحالة/), iRev = s.col(/^🔒 مراجعة عبدالله/), iNote = s.col(/ملاحظات عبدالله/), iDesc = s.col(/^🔒 ملف الوصف/), iDone = s.col(/تم النهائي.*علّمي/);
+      s.t.rows.forEach(r => {
+        const sku = s.val(r, iSku), todo = s.val(r, iT), st = s.val(r, iSt);
+        if (!sku || idle(todo)) return;
+        const seo = s.url(r, iDoc), desc = s.url(r, iDesc), rev = s.val(r, iRev);
+        const base = { kind: 'prod', name: s.val(r, iName), meta: [sku, s.val(r, iCat)].filter(Boolean).join(' • '), hint: hint(todo), find: sku, ftab: 'chr_seo', flabel: 'افتحي في السيو',
+          links: [[seo, '🔎 ملف السيو'], [desc, '✍️ ملف الوصف']], warn: rev === 'مطلوب تعديل' ? '📝 عبدالله: ' + (s.val(r, iNote) || 'مطلوب تعديل') : '' };
+        if (!seo) T.push({ ...base, title: '📄 اعملي ملف السيو', acts: [s.act(r, iCk, '📄 اعملي ملف السيو', 'TRUE')] });
+        else if (!st || st === 'جاري') T.push({ ...base, title: st ? '🔎 كمّلي سيو المنتج' : '🔎 سيو المنتج', acts: [!st && s.act(r, iSt, '✍️ بدأت (جاري)', 'جاري', { soft: 1 }), s.act(r, iSt, '👀 جاهز لمراجعة عبدالله', 'جاهز لمراجعة عبدالله')].filter(Boolean) });
+        else T.push({ ...base, title: /اتعدّل/.test(st) ? '🔁 عليا عدّلت الوصف — راجعيه وعلّمي ✔ تاني' : '✅ هيبري الوصف وعلّمي «تم النهائي»', tone: /اتعدّل/.test(st) ? 'bad' : '', acts: [s.act(r, iDone, '✅ تم النهائي', 'TRUE')] });
+      });
+    }
   }
-  if (role === 'aliaa') P.filter(p => p.descSt !== 'تم').forEach(p => prod(p, !p.links.descDoc ? 'اعملي ملف الوصف' : p.descSt === 'جاري' ? 'كمّلي الوصف' : 'اكتبي الوصف', p.links.aliaa, p.descSt === 'جاري' ? 'wait' : ''));
-  if (role === 'rehab') P.filter(p => p.dinSt !== 'تم').forEach(p => prod(p, 'شيّكي المنتج موجود على المتجر ولا لأ', p.links.rehab));
-  if (role === 'designer') P.filter(p => p.imgSt !== 'تم').forEach(p => prod(p, p.links.images ? 'كمّل صور المنتج' : 'اعمل فولدر الصور', p.links.ahmed, p.links.images ? 'wait' : ''));
+  if (role === 'aliaa') {
+    const s = S('aly_prod');
+    if (s) {
+      dropProd();
+      const iSku = s.col(/SKU/), iName = s.col(/اسم المنتج/), iCat = s.col(/القسم/), iT = s.col(/دورك/), iCk = s.col(/إنشاء ملف الوصف/), iDoc = s.col(/لينك ملف الوصف/), iSt = s.col(/^✏️ الحالة/);
+      s.t.rows.forEach(r => {
+        const sku = s.val(r, iSku), todo = s.val(r, iT), st = s.val(r, iSt);
+        if (!sku || idle(todo) || st === 'تم') return;
+        const docu = s.url(r, iDoc);
+        const base = { kind: 'prod', name: s.val(r, iName), meta: [sku, s.val(r, iCat)].filter(Boolean).join(' • '), hint: hint(todo), find: sku, ftab: 'aly_prod', flabel: 'افتحي في المنتجات', links: [[docu, '✍️ ملف الوصف']] };
+        if (!docu) T.push({ ...base, title: '📄 اعملي ملف الوصف', acts: [s.act(r, iCk, '📄 اعملي ملف الوصف', 'TRUE')] });
+        else T.push({ ...base, title: st === 'جاري' ? '✍️ كمّلي الوصف' : '✍️ اكتبي الوصف', tone: st === 'جاري' ? 'wait' : '', acts: [st !== 'جاري' && s.act(r, iSt, '✍️ بدأت (جاري)', 'جاري', { soft: 1 }), s.act(r, iSt, '✅ خلصت الوصف — تم', 'تم')].filter(Boolean) });
+      });
+    }
+  }
+  if (role === 'rehab') {
+    const s = S('din_prod');
+    if (s) {
+      dropProd();
+      const iSku = s.col(/SKU/), iName = s.col(/اسم المنتج/), iT = s.col(/دورك/), iEx = s.col(/موجود على المتجر/), iUrl = s.col(/^✏️ رابط المنتج/), iSt = s.col(/^✏️ الحالة/), iDec = s.col(/القرار/);
+      s.t.rows.forEach(r => {
+        const sku = s.val(r, iSku), todo = s.val(r, iT), ex = s.val(r, iEx), st = s.val(r, iSt), u = s.url(r, iUrl) || s.val(r, iUrl);
+        if (!sku || idle(todo)) return;
+        const base = { kind: 'prod', name: s.val(r, iName), meta: [sku, s.val(r, iDec)].filter(Boolean).join(' • '), hint: hint(todo), find: sku, ftab: 'din_prod', flabel: 'افتحي في المنتجات', links: [[/^https?:/.test(u) ? u : '', '🏪 المنتج على المتجر']] };
+        if (!ex) T.push({ ...base, title: '🏪 شيّكي: المنتج موجود على المتجر ولا لأ؟', acts: [s.act(r, iEx, '✅ موجود', 'نعم'), s.act(r, iEx, '➕ مش موجود', 'لا', { soft: 1 })] });
+        else if (!u) T.push({ ...base, title: '🔗 حطي لينك المنتج على المتجر', acts: [s.act(r, iUrl, '💾 سجّلي اللينك', '', { input: 'https://ajdad2030.com/…' })] });
+        else if (st !== 'تم') T.push({ ...base, title: '✅ قفّلي المنتج', acts: [s.act(r, iSt, '✅ تم', 'تم')] });
+      });
+    }
+  }
+  if (role === 'designer') {
+    const s = S('ahm_prod');
+    if (s) {
+      dropProd();
+      const iSku = s.col(/SKU/), iName = s.col(/اسم المنتج/), iT = s.col(/دورك/), iCk = s.col(/اعمل فولدر الصور/), iDir = s.col(/لينك فولدر الصور/), iN = s.col(/عدد الصور/), iSt = s.col(/^✏️ الحالة/);
+      s.t.rows.forEach(r => {
+        const sku = s.val(r, iSku), todo = s.val(r, iT), st = s.val(r, iSt);
+        if (!sku || idle(todo) || st === 'تم') return;
+        const dir = s.url(r, iDir);
+        const base = { kind: 'prod', name: s.val(r, iName), meta: sku, hint: hint(todo), find: sku, ftab: 'ahm_prod', flabel: 'افتح في المنتجات', links: [[dir, '📁 فولدر الصور']] };
+        if (!dir) T.push({ ...base, title: '📁 اعمل فولدر الصور', acts: [s.act(r, iCk, '📁 اعمل الفولدر', 'TRUE')] });
+        else T.push({ ...base, title: '📸 ارفع الصور وقفّل', tone: 'wait', acts: [!s.val(r, iN) && s.act(r, iN, '🔢 سجّل عدد الصور', '', { input: 'عدد الصور', soft: 1 }), s.act(r, iSt, '✅ الصور خلصت — تم', 'تم')].filter(Boolean) });
+      });
+    }
+  }
+  if (role === 'mona') {
+    const s = S('mona_vid');
+    if (s) {
+      const iV = s.col(/كود الفيديو/), iName = s.col(/اسم المنتج/), iWho = s.col(/عند مين/), iDoc = s.col(/لينك السيناريو/), iDir = s.col(/فولدر التصوير/);
+      s.t.rows.forEach(r => { const v = s.val(r, iV), who = s.val(r, iWho); if (!v || !/منى/.test(who)) return;
+        T.push({ kind: 'prod', title: '🎬 ' + who, name: s.val(r, iName), meta: v, links: [[s.url(r, iDoc), '📄 السيناريو'], [s.url(r, iDir), '📁 فولدر التصوير']], find: v, ftab: 'mona_vid', flabel: 'افتحي في الفيديوهات' }); });
+    }
+  }
   return T;
 }
 
@@ -345,10 +429,11 @@ function render() {
     const a = JSON.parse(b.dataset.act), sh = sheets[a.tab], row = sh && sh.rows.find(x => x.r === a.row);
     if (!row) return toast('حدّث الصفحة وجرّب تاني');
     if (a.ask && !confirm(a.ask)) return;
-    const c = row.c[a.i], cur = Array.isArray(c) ? c[0] : c;
+    if (a.input) { const inp = b.parentElement.querySelector('input'); a.value = (inp.value || '').trim(); if (!a.value) { inp.focus(); return toast('اكتب القيمة الأول'); } }
+    const c = row.c[a.i], cur = (Array.isArray(c) ? c[0] : c) ?? '';
     saveEdit(a.tab, row, a.i, cur, a.value).then(render); render();
   });
-  document.querySelectorAll('[data-find]').forEach(b => b.onclick = () => { sv.q = b.dataset.find; sv.done = true; tab = 's:abu_price'; render(); });
+  document.querySelectorAll('[data-find]').forEach(b => b.onclick = () => { sv.q = b.dataset.find; sv.done = true; tab = 's:' + (b.dataset.ftab || 'abu_price'); render(); scrollTo(0, 0); });
   const sq = $('#sq'); if (sq) { sq.oninput = e => { sv.q = e.target.value; paintSheet(); }; }
   const sd = $('#sd'); if (sd) sd.onchange = e => { sv.done = e.target.checked; paintSheet(); };
   if (tab.startsWith('s:')) paintSheet();
@@ -511,15 +596,23 @@ function viewMine(role, T) {
     h += `<div class="sec"><h2>${esc(g)}</h2><span class="c">${groups[g].length}</span></div><div class="cards">`;
     groups[g].forEach(t => {
       const acts = (t.acts || []).map(a => {
-        const sh = sheets[a.tab], pe = sh && myEdits[a.tab + '|' + a.row + '|' + sh.colIdx[a.i]];
-        if (pe && pe.value === a.value && !/conflict|error/.test(pe.status)) return `<span class="go wait">${pe.status === 'applied' ? '✓ اتسجل' : '⏳ بيتسجل في الشيت…'}</span>`;
-        if (pe && /conflict|error/.test(pe.status) && pe.value === a.value) return `<span class="emsg">⚠️ ${esc(pe.msg || 'متسجلش')}</span>`;
-        if (pe && !/conflict|error/.test(pe.status)) return '';
-        return `<button class="go${a.soft ? ' soft' : ''}" data-act="${esc(JSON.stringify(a))}">${esc(a.label)}</button>`;
+        const sh = sheets[a.tab];
+        let pe = sh && myEdits[a.tab + '|' + a.row + '|' + sh.colIdx[a.i]];
+        if (pe && pe.status === 'applied') {   // الشيت اتحدّث وبقى فيه القيمة ← الزرار يرجع طبيعي للخطوة الجاية
+          const rw = sh.rows.find(x => x.r === a.row), c = rw && rw.c[a.i];
+          if (rw && String((Array.isArray(c) ? c[0] : c) ?? '') === pe.value) pe = null;
+        }
+        const same = pe && (a.input ? true : pe.value === a.value), bad = pe && /conflict|error/.test(pe.status);
+        if (pe && !bad) return same ? `<span class="go wait">${pe.status === 'applied' ? '✓ اتسجل' : '⏳ بيتسجل في الشيت…'}</span>` : '';
+        const btn = a.input
+          ? `<span class="ain"><input placeholder="${esc(a.input)}" dir="auto"><button class="go${a.soft ? ' soft' : ''}" data-act="${esc(JSON.stringify(a))}">${esc(a.label)}</button></span>`
+          : `<button class="go${a.soft ? ' soft' : ''}" data-act="${esc(JSON.stringify(a))}">${esc(a.label)}</button>`;
+        return (bad && same ? `<span class="emsg">⚠️ ${esc(pe.msg || 'متسجلش')}</span>` : '') + btn;
       }).join('');
-      h += `<div class="card task${t.acts || t.find ? ' col' : ''}"><div class="what"><div class="t">${esc(t.name || '—')}</div><div class="m">${esc(t.meta)}${t.warn ? ` <span style="color:var(--bad)">${esc(t.warn)}</span>` : ''}</div>${t.note ? `<div class="m" style="color:var(--bad)">ناقص: ${esc(t.note)}</div>` : ''}</div><div class="acts">`
+      h += `<div class="card task${t.acts || t.find ? ' col' : ''}${t.tone ? ' tone-' + t.tone : ''}"><div class="what"><div class="t">${esc(t.name || '—')}</div><div class="m">${esc(t.meta)}${t.warn ? ` <span style="color:var(--bad)">${esc(t.warn)}</span>` : ''}</div>${t.note ? `<div class="m" style="color:var(--bad)">ناقص: ${esc(t.note)}</div>` : ''}${t.hint && !t.title.includes(t.hint) ? `<div class="m hint">${esc(t.hint)}</div>` : ''}</div><div class="acts">`
+        + (t.links && t.links.some(l => l[0]) ? `<span class="links" style="margin:0;flex-basis:100%">${t.links.map(l => link(l[0], l[1])).join('')}</span>` : '')
         + (t.rev ? `<span class="links" style="margin:0;flex-basis:100%">${link(t.rev.final, '📋 الصفحة الجاهزة')}${link(t.rev.descDoc, '✍️ الوصف')}${link(t.rev.seoDoc, '🔎 السيو')}${link(t.rev.images, '📸 الصور')}${link(t.rev.store, '🏪 على المتجر')}</span>` : '')
-        + acts + (t.find ? `<button class="go soft" data-find="${esc(t.find)}">افتح في التسعير</button>` : '')
+        + acts + (t.find ? `<button class="go soft" data-find="${esc(t.find)}" data-ftab="${esc(t.ftab || 'abu_price')}">${esc(t.flabel || 'افتح في التسعير')}</button>` : '')
         + (t.link ? `<a class="go${t.acts ? ' soft' : ''}" href="${esc(t.link)}" target="_blank" rel="noopener">افتح ↗</a>` : '') + '</div></div>';
     });
     h += '</div>';
