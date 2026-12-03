@@ -4,6 +4,12 @@
 const APP_INBOX = '_من_التطبيق';
 function appInbox() {
   const ss = SpreadsheetApp.getActive();
+  appInboxRun_(ss);
+  // ملف أحمد نفس الكود بس ملوش تشغيل كل دقيقة ← ملف عليا بيطبّق تعديلاته
+  const also = { '1fNwpopen-cKBV42iQeTcjEUWLBpsdssrNHwEYGE02yU': ['1fuocyA-HhFDcW-0At-HPlZuIGGY3YJVJTUWK5nS-u1Q'] }[ss.getId()] || [];
+  also.forEach(function (id) { try { appInboxRun_(SpreadsheetApp.openById(id)); } catch (err) {} });
+}
+function appInboxRun_(ss) {
   const ib = ss.getSheetByName(APP_INBOX);
   if (!ib || ib.getLastRow() < 2) return;
   const v = ib.getRange(2, 1, ib.getLastRow() - 1, 11).getDisplayValues();
@@ -58,7 +64,7 @@ function appApply_(ss, q) {
   SpreadsheetApp.flush();
   const now = cell.getDisplayValue();
   const want = value === true ? 'TRUE' : value === false ? 'FALSE' : String(val);
-  if (now !== want && !/^(➕|⇅)/.test(now) && (now === old || toasts.some(t => /⛔|⚠️|مينفعش|ناقص/.test(t))))
+  if (now !== want && !/^(➕|⇅)/.test(now) && (now === old || (want === 'TRUE' && now !== 'TRUE') || toasts.some(t => /⛔|⚠️|مينفعش|ناقص|مشكلة/.test(t))))
     return (toasts.join(' • ') || 'الشيت مقبلش التعديل (الخانة رجعت «' + now + '»)').slice(0, 400);
   return '';
 }
