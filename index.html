@@ -144,6 +144,7 @@ table.sheet{border-collapse:separate;border-spacing:0;font-size:12.5px;min-width
 .echips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.chip{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:20px;padding:4px 10px;cursor:pointer}
 #toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#22180c;color:#fff8ee;padding:10px 16px;border-radius:10px;opacity:0;transition:opacity .2s;z-index:60;pointer-events:none}#toast.show{opacity:1}
 .sheet td.empty{text-align:center;color:var(--muted);padding:20px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.chipk{font-size:12px;border:1px solid var(--line);border-radius:20px;padding:2px 9px;color:var(--muted)}.chipk.warn{color:var(--bad);border-color:var(--bad)}.chipk.ok{color:var(--ok);border-color:var(--ok)}
 .foot{color:var(--muted);font-size:12.5px;text-align:center;margin-top:28px}
 .hide{display:none!important}
 .spin{width:28px;height:28px;border:3px solid var(--line);border-top-color:var(--gold);border-radius:50%;animation:s 1s linear infinite;margin:60px auto}
@@ -274,6 +275,7 @@ function render() {
   const mine = tasksFor(role);
   const T = [['mine', 'مطلوب مني', BOSS(role) ? null : mine.length], ['reqs', 'الطلبات'], ['prods', 'المنتجات']];
   if (boss) T.push(['team', 'الفريق']);
+  if (boss) T.push(['salla', '🛒 الرفع على سلة']);
   sheetTabsFor(role).forEach(t => T.push(['s:' + t.key, '📄 ' + t.title]));
   $('#tabs').innerHTML = T.map(([k, l, n]) => `<button data-t="${k}" class="${tab === k ? 'on' : ''}">${l}${n ? `<span class="n">${n}</span>` : ''}</button>`).join('');
   let h = '';
@@ -283,12 +285,14 @@ function render() {
   else if (tab === 'reqs') h += viewReqs();
   else if (tab === 'prods') h += viewProds();
   else if (tab === 'team') h += viewTeam();
+  else if (tab === 'salla') h += viewSalla();
   else if (tab.startsWith('s:')) h += viewSheet(tab.slice(2));
   h += `<div class="foot">${updated ? 'آخر تحديث من الشيتات: ' + new Date(updated).toLocaleString('ar-EG', { hour: 'numeric', minute: '2-digit', day: 'numeric', month: 'short' }) + ' — بيتحدّث كل 5 دقايق' : ''}</div>`;
   $('#view').innerHTML = h;
   const va = $('#va'); if (va) va.onchange = e => { viewAs = e.target.value; tab = 'mine'; render(); };
   const q = $('#fq'); if (q) { q.oninput = e => { ui.q = e.target.value; renderList(); }; }
   ['#fc', '#fs'].forEach(id => { const el = $(id); if (el) el.onchange = e => { ui[id === '#fc' ? 'cat' : 'st'] = e.target.value; renderList(); }; });
+  document.querySelectorAll('[data-copy]').forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.copy); toast('اتنسخ ✓ — الصقه في محادثة Claude'); } catch (e) { toast('مقدرتش أنسخ — انسخه بإيدك'); } });
   const sq = $('#sq'); if (sq) { sq.oninput = e => { sv.q = e.target.value; paintSheet(); }; }
   const sd = $('#sd'); if (sd) sd.onchange = e => { sv.done = e.target.checked; paintSheet(); };
   if (tab.startsWith('s:')) paintSheet();
@@ -470,6 +474,41 @@ function viewTeam() {
     h += `<div class="card member ${n ? '' : 'zero'}" data-r="${w}"><div class="row"><div><div class="t" style="font-weight:700">${NAMES[w]}</div><div class="k">${ROLES[w]}</div></div><span class="spacer"></span><div class="cnt">${n || '✓'}</div></div></div>`;
   });
   return h + '</div>';
+}
+/* ---------- 🛒 الرفع على سلة (نفس شروط مهارة الرفع) ---------- */
+function sallaState(p) {
+  const up = (data.salla || {})[p.sku];
+  if (up) return { k: 'up', up };
+  if (!p.links.final || p.seoSt !== 'تم') return { k: 'no' };
+  return { k: 'ready' };
+}
+function viewSalla() {
+  const P = data.products, by = {};
+  P.forEach(p => { const st = sallaState(p); if (st.k === 'no') return; const c = p.cat || 'من غير قسم'; (by[c] = by[c] || []).push([p, st]); });
+  const ready = P.filter(p => sallaState(p).k === 'ready'), up = P.filter(p => sallaState(p).k === 'up');
+  let h = `<h1>🛒 الرفع على سلة</h1><p class="sub">المنتجات اللي ملفها النهائي جاهز (كرستينا علّمت ✔ تم النهائي). انسخ طلب القسم والصقه في محادثة Claude وهو يرفعه كمسودة.</p>
+    <div class="stats"><div class="stat"><div class="v">${ready.length}</div><div class="l">جاهز للرفع</div></div><div class="stat"><div class="v">${up.length}</div><div class="l">اترفع</div></div><div class="stat"><div class="v">${P.length - ready.length - up.length}</div><div class="l">لسه مع الفريق</div></div></div>`;
+  if (!Object.keys(by).length) return h + '<div class="card empty" style="margin-top:14px">مفيش منتجات جاهزة للرفع دلوقتي</div>';
+  Object.keys(by).forEach(cat => {
+    const L = by[cat], rd = L.filter(x => x[1].k === 'ready').map(x => x[0]);
+    const ask = 'ارفع على سلة من قسم «' + cat + '»: ' + rd.map(p => p.sku).join('، ');
+    h += `<div class="catttl">📁 ${esc(cat)} <span class="k">— ${rd.length} جاهز${L.length - rd.length ? ' • ' + (L.length - rd.length) + ' اترفع' : ''}</span>${rd.length ? ` <button class="go" style="margin-inline-start:8px" data-copy="${esc(ask)}">📋 انسخ طلب الرفع</button>` : ''}</div><div class="cards">`;
+    L.forEach(([p, st]) => {
+      const w = [];
+      if (st.k === 'up') w.push(`<span class="chipk ok">✅ اترفع${st.up.status ? ' — ' + esc(st.up.status) : ''}</span>`);
+      if (!/معتمد/.test(p.approve)) w.push('<span class="chipk warn">⚠️ أبو علي لسه معتمدش</span>');
+      if (parseFloat(p.profit) < 0) w.push('<span class="chipk warn">⚠️ الربح بالسالب</span>');
+      if (p.imgSt !== 'تم') w.push('<span class="chipk warn">📸 الصور لسه</span>');
+      if (p.ship === 'نعم') w.push('<span class="chipk">🚚 شحن مجاني</span>');
+      w.push(`<span class="chipk">${p.exists === 'نعم' ? '🏪 موجود على المتجر — تحديث' : p.exists === 'لا' ? '🆕 منتج جديد' : '🏪 رحاب لسه محددتش موجود ولا لأ'}</span>`);
+      h += `<div class="card"><div class="row"><b>${esc(p.name)}</b><span class="spacer"></span><span class="k">${esc(p.sku)}</span></div>
+        <div class="row k" style="margin-top:2px">${p.before ? '<bdi>' + esc(p.before) + '</bdi> ← ' : ''}<bdi>${esc(p.price)}</bdi> ر.س${p.profit ? ` • ربح <bdi dir="ltr" style="color:${parseFloat(p.profit) < 0 ? 'var(--bad)' : 'var(--ok)'}">${esc(p.profit)}</bdi>` : ''}</div>
+        <div class="chips">${w.join('')}</div>
+        <div class="links">${link(p.links.final, '📋 الملف النهائي')}${link(p.links.images, 'الصور')}${link(st.up && st.up.url || p.links.store, 'على المتجر')}</div></div>`;
+    });
+    h += '</div>';
+  });
+  return h;
 }
 function viewReqs() {
   const R = data.requests, by = {};
