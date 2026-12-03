@@ -165,6 +165,7 @@ table.sheet{border-collapse:separate;border-spacing:0;font-size:12.5px;min-width
 .df small{color:var(--muted);font-size:12px}.dfoot{display:flex;justify-content:space-between;gap:10px;margin-top:3px}.dst{font-size:12px;color:var(--gold);white-space:nowrap}.dst.ok{color:var(--ok)}
 .dlock{background:rgba(120,100,70,.09);border-radius:10px;padding:9px 11px;font-size:13.5px;line-height:1.8}
 .emsg{color:var(--bad);font-size:12px}
+.tg{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:6px;width:22px;height:22px;line-height:1;cursor:pointer;font-size:12px;padding:0}
 .task .hint{color:var(--muted);font-size:12.5px;margin-top:2px}
 .foot{color:var(--muted);font-size:12.5px;text-align:center;margin-top:28px}
 .hide{display:none!important}
@@ -243,7 +244,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '16';
+const APP_V = '17';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -511,13 +512,17 @@ function paintSheet() {
   if (t.w) el.style.width = t.w.reduce((a, b) => a + b, 0) + 'px';
   const q = sv.q.trim().toLowerCase();
   let shown = 0;
+  // ▸ افتح/اقفل لكل طلب: الصفوف المقفولة تحت الطلب (المنافسين، الاقتراحات، المنتجات) تتفتح بضغطة على كود الطلب
+  const iCode = t.head.findIndex(x => /كود الطلب/.test(x)), cv = r => iCode < 0 ? '' : String((Array.isArray(r.c[iCode]) ? r.c[iCode][0] : r.c[iCode]) ?? '').trim();
+  const kids = {}; t.rows.forEach(r => { if (r.h && cv(r)) kids[cv(r)] = (kids[cv(r)] || 0) + 1; });
+  sv.open = sv.open || {};
   const role = viewAs || me.role, canEdit = me.role === 'admin' || (!viewAs && (t.roles || []).includes(me.role));   // إسلام يقدر يعدّل وهو شايف بعين حد
   t.rows.forEach(r => {
     const first = String(Array.isArray(r.c[0]) ? r.c[0][0] : r.c[0]);
     const flat = r.c.map(c => Array.isArray(c) ? c[0] : c).join(' ').toLowerCase();
     const rs = (r.s || '').split(',');
     if (/^📁/.test(first)) { if (!q) h += `<tr class="cat"><td colspan="${t.head.length}" style="${cellStyle(t, rs[0])}">${esc(first)}</td></tr>`; return; }
-    if (r.h && !sv.done && !q) return;
+    if (r.h && !sv.done && !q && !sv.open[key + '|' + cv(r)]) return;
     if (q && !flat.includes(q)) return;
     shown++;
     const canRow = canEdit && !/^📁/.test(first);
@@ -530,6 +535,7 @@ function paintSheet() {
         if (pe.status === 'conflict' || pe.status === 'error') { cls += ' e-bad'; inner += `<div class="emsg">⚠️ ${esc(pe.msg || 'متطبقش')}</div>`; }
         else { cls += pe.status === 'applied' ? ' e-ok' : ' e-wait'; inner = cellHtml(pe.value, t.head[i]) + `<span class="etag">${pe.status === 'applied' ? '✓' : '⏳'}</span>`; }
       }
+      if (i === iCode && !r.h && kids[cur] && !sv.done && !q) inner = `<button class="tg" data-tg="${esc(key + '|' + cur)}" title="افتح/اقفل تفاصيل الطلب">${sv.open[key + '|' + cur] ? '▾' : '▸'}</button> ` + inner;
       const ed = canRow && k === 'ed' && (!isHead || /^➕ اضغط/.test(cur)) ? ` data-e="${r.r}|${i}"` : '';
       const dd = ed && t.dv && t.dv[i] && t.dv[i][0] !== 'TRUE' ? '<span class="dd">▾</span>' : '';
       return `<td class="${cls}${ed ? ' edit' : ''}"${ed} style="${cellStyle(t, rs[i])}">${dd}${inner}</td>`;
@@ -537,7 +543,7 @@ function paintSheet() {
   });
   if (!shown) h += `<tr><td colspan="${t.head.length}" class="empty">مفيش صفوف${q ? ' بالبحث ده' : ''}</td></tr>`;
   el.innerHTML = h + '</tbody>';
-  el.onclick = ev => { const td = ev.target.closest('td[data-e]'); if (td && !ev.target.closest('a')) openEditor(td, key); };
+  el.onclick = ev => { const tg = ev.target.closest('[data-tg]'); if (tg) { sv.open[tg.dataset.tg] = !sv.open[tg.dataset.tg]; return paintSheet(); } const td = ev.target.closest('td[data-e]'); if (td && !ev.target.closest('a')) openEditor(td, key); };
   const g1 = el.querySelector('tr.grp'); if (g1) el.querySelectorAll('thead tr:nth-child(2) th').forEach(th => th.style.top = g1.offsetHeight + 'px');
 }
 /* ---------- ✏️ التعديل من التطبيق ---------- */
