@@ -160,6 +160,7 @@ table.sheet{border-collapse:separate;border-spacing:0;font-size:12.5px;min-width
 .pm .st.ok{color:var(--ok);font-weight:700}.pm .st.wait{color:var(--gold);font-weight:700}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.chipk{font-size:12px;border:1px solid var(--line);border-radius:20px;padding:2px 9px;color:var(--muted)}.chipk.warn{color:var(--bad);border-color:var(--bad)}.chipk.ok{color:var(--ok);border-color:var(--ok)}
 .ain{display:inline-flex;gap:6px;flex:1;min-width:220px}.ain input{flex:1;min-width:0;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font:inherit;background:var(--card);color:var(--ink)}
+.cps{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}.cps .k{min-width:74px}.cp{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:20px;padding:6px 13px;font:inherit;cursor:pointer}.cp.on{background:var(--brand);color:#fff8ee;border-color:var(--brand)}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:0 12px}
 .dh{margin:18px 0 6px;font-size:15px;color:var(--gold)}.dh:first-child{margin-top:0}
 .df{margin:10px 0}.df label{display:block;font-weight:700;font-size:13.5px;margin-bottom:4px}.df textarea{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:10px;padding:9px 11px;font:inherit;line-height:1.7;background:var(--card);color:var(--ink);resize:none;overflow:hidden}.df textarea:focus{outline:2px solid var(--gold);border-color:transparent}
@@ -168,6 +169,7 @@ table.sheet{border-collapse:separate;border-spacing:0;font-size:12.5px;min-width
 .emsg{color:var(--bad);font-size:12px}
 button.stat{font:inherit;color:inherit;cursor:pointer;text-align:inherit}button.stat.on{outline:2px solid var(--gold)}.noimg{aspect-ratio:1;display:grid;place-items:center;color:var(--muted);background:rgba(120,100,70,.08)}
 .hnav{display:inline-flex;gap:4px}.hnav .go{padding:6px 12px}
+.tgb{border:0;background:transparent;color:inherit;font:inherit;font-weight:700;cursor:pointer;white-space:nowrap;padding:0}.tgb small{font-weight:400;opacity:.8}
 .tg{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:6px;width:22px;height:22px;line-height:1;cursor:pointer;font-size:12px;padding:0}
 .task .hint{color:var(--muted);font-size:12.5px;margin-top:2px}
 .foot{color:var(--muted);font-size:12.5px;text-align:center;margin-top:28px}
@@ -247,7 +249,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '26';
+const APP_V = '27';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -538,7 +540,9 @@ function paintSheet() {
     shown++;
     const canRow = canEdit && !/^📁/.test(first);
     const isHead = r.c.some(x => /^(📦|➕ اضغط)/.test(String(Array.isArray(x) ? x[0] : x)));   // صف الطلب نفسه
+    let skip = 0;
     h += `<tr class="${r.h ? 'closed' : ''}">` + r.c.map((c, i) => {
+      if (skip) { skip--; return ''; }
       const k = kind(t.head[i]), ek = key + '|' + r.r + '|' + t.colIdx[i], pe = myEdits[ek];
       const cur = Array.isArray(c) ? c[0] : c;
       let inner = cellHtml(c, t.head[i]), cls = k;
@@ -547,9 +551,16 @@ function paintSheet() {
         else { cls += pe.status === 'applied' ? ' e-ok' : ' e-wait'; inner = cellHtml(pe.value, t.head[i]) + `<span class="etag">${pe.status === 'applied' ? '✓' : '⏳'}</span>`; }
       }
       if (i === iCode && !r.h && kids[cur] && !sv.done && !q) inner = `<button class="tg" data-tg="${esc(key + '|' + cur)}" title="افتح/اقفل تفاصيل الطلب">${sv.open[key + '|' + cur] ? '▾' : '▸'}</button> ` + inner;
-      const ed = canRow && k === 'ed' && (!isHead || /^➕ اضغط/.test(cur)) ? ` data-e="${r.r}|${i}"` : '';
+      let span = '';
+      if (/^(📦|🏁)/.test(String(cur))) {   // الملخص مدموج على كذا خانة في الشيت ← نفس الشكل هنا
+        let n = 0; while (i + 1 + n < r.c.length && !String((Array.isArray(r.c[i + 1 + n]) ? r.c[i + 1 + n][0] : r.c[i + 1 + n]) ?? '').trim() && n < 5) n++;
+        if (n) { skip = n; span = ` colspan="${n + 1}"`; }
+      }
+      const isTog = /^⇅/.test(String(cur));   // زرار الشيت ← هنا بيفتح/يقفل تفاصيل الطلب في التطبيق نفسه
+      if (isTog) { const cd = cv(r), kk = key + '|' + cd; inner = kids[cd] && !sv.done && !q ? `<button class="tgb" data-tg="${esc(kk)}">${sv.open[kk] ? '📂 اقفل التفاصيل' : '📁 افتح التفاصيل'} <small>(${kids[cd]})</small></button>` : ''; }
+      const ed = !isTog && canRow && k === 'ed' && (!isHead || /^➕ اضغط/.test(cur)) ? ` data-e="${r.r}|${i}"` : '';
       const dd = ed && t.dv && t.dv[i] && t.dv[i][0] !== 'TRUE' ? '<span class="dd">▾</span>' : '';
-      return `<td class="${cls}${ed ? ' edit' : ''}"${ed} style="${cellStyle(t, rs[i])}">${dd}${inner}</td>`;
+      return `<td class="${cls}${ed ? ' edit' : ''}"${ed}${span} style="${cellStyle(t, rs[i])}">${dd}${inner}</td>`;
     }).join('') + '</tr>';
   });
   if (!shown) h += `<tr><td colspan="${t.head.length}" class="empty">مفيش صفوف${q ? ' بالبحث ده' : ''}</td></tr>`;
@@ -719,6 +730,15 @@ function docSave(ta) {
 /* ---------- ➕ طلب جديد (أبو علي) — بيتكتب في تاب «الطلبات والاستلام» زي ما بيكتبه بإيده ---------- */
 const nr = { open: false, name: '', path: '', notes: '' };
 const np = { open: false, code: '', name: '', weight: '', cost: '', before: '', after: '', ship: '', top: '', heart: '', base: '' };
+function catPicker(paths) {   // الرئيسي ← الفرعي ← فرعي الفرعي: أزرار بدل قايمة طويلة
+  const P = paths.map(x => x.split('›').map(y => y.trim())), cur = (nr.path || '').split('›').map(y => y.trim()).filter(Boolean);
+  const uniq = a => a.filter((x, i) => x && a.indexOf(x) === i);
+  const row = (lvl, list, label) => list.length ? `<div class="cps"><span class="k">${label}</span>${list.map(x => `<button type="button" class="cp${cur[lvl] === x ? ' on' : ''}" data-nc="${lvl}|${esc(x)}">${esc(x)}</button>`).join('')}</div>` : '';
+  const subs = cur[0] ? uniq(P.filter(x => x[0] === cur[0]).map(x => x[1])) : [], subs2 = cur[1] ? uniq(P.filter(x => x[0] === cur[0] && x[1] === cur[1]).map(x => x[2])) : [];
+  const full = paths.includes(cur.join(' › '));
+  return row(0, uniq(P.map(x => x[0])), 'الرئيسي') + row(1, subs, 'الفرعي') + row(2, subs2, 'فرعي الفرعي')
+    + `<div class="k" style="margin-top:6px">${full ? '✓ ' + esc(cur.join(' › ')) : cur.length ? 'كمّل الاختيار…' : 'اختار القسم الرئيسي'}</div>`;
+}
 function newReqBlock() {
   watchSheet('abu_reqs');
   const pe = myEdits['abu_reqs|0|0'];
@@ -747,7 +767,7 @@ function newReqBlock() {
   if (!nr.open) return `<div style="margin-bottom:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="go" id="nrOpen">➕ طلب جديد</button><button class="go soft" id="npOpen">💰 منتج جديد لطلب</button>${st}${pst}</div>`;
   return `<div class="card" style="margin-bottom:14px" id="nrForm"><h3 class="dh">➕ طلب جديد</h3>
     <div class="df"><label>ابحث عن… (المنتج أو العائلة)</label><textarea id="nrName" rows="1" dir="auto" placeholder="مثلاً: مخلط عود ملكي">${esc(nr.name)}</textarea></div>
-    <div class="df"><label>القسم</label><select id="nrPath" class="sq" style="width:100%"><option value="">اختار القسم…</option>${paths.map(x => `<option ${nr.path === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select><small>كل الأقسام المفعّلة في تاب «🗂️ الأقسام».</small></div>
+    <div class="df"><label>القسم</label>${catPicker(paths)}<small>كل الأقسام المفعّلة في تاب «🗂️ الأقسام».</small></div>
     <div class="df"><label>ملاحظاتك (اختياري)</label><textarea id="nrNotes" rows="1" dir="auto">${esc(nr.notes)}</textarea></div>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="go" id="nrSave">سجّل الطلب</button><button class="go soft" id="nrCancel">إلغاء</button>${st}</div></div>`;
 }
@@ -774,14 +794,16 @@ function bindNewReq() {
     };
   }
   const f = $('#nrForm'); if (!f) return;
-  const keep = () => { nr.name = $('#nrName').value; nr.path = $('#nrPath').value; nr.notes = $('#nrNotes').value; };
+  const keep = () => { nr.name = $('#nrName').value; nr.notes = $('#nrNotes').value; };
+  f.querySelectorAll('[data-nc]').forEach(b => b.onclick = () => { keep(); const [lvl, val] = [Number(b.dataset.nc[0]), b.dataset.nc.slice(2)]; const cur = (nr.path || '').split('›').map(y => y.trim()).filter(Boolean).slice(0, lvl); cur[lvl] = val; nr.path = cur.join(' › '); render(); });
   f.oninput = keep; f.onchange = keep;
   f.querySelectorAll('textarea').forEach(ta => { autoH(ta); ta.addEventListener('input', () => autoH(ta)); });
   $('#nrCancel').onclick = () => { nr.open = false; render(); };
   $('#nrSave').onclick = async () => {
     keep();
     if (!nr.name.trim()) return toast('اكتب اسم الطلب');
-    if (!nr.path) return toast('اختار القسم');
+    const allP = (data.cats && data.cats.length ? data.cats : (data.requests || []).map(r => String(r.path || '').trim())).map(x => x.split('›').map(y => y.trim()).join(' › '));
+    if (!nr.path || !allP.includes(nr.path)) return toast('كمّل اختيار القسم');
     const [main, sub, sub2] = nr.path.split('›').map(x => x.trim());
     const value = JSON.stringify({ name: nr.name.trim(), main: main || '', sub: sub || '', sub2: sub2 || '', notes: nr.notes.trim() });
     myEdits['abu_reqs|0|0'] = { value, status: 'pending' };
