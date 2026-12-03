@@ -249,7 +249,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '27';
+const APP_V = '28';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -530,7 +530,24 @@ function paintSheet() {
   const kids = {}; t.rows.forEach(r => { if (r.h && cv(r)) kids[cv(r)] = (kids[cv(r)] || 0) + 1; });
   sv.open = sv.open || {};
   const role = viewAs || me.role, canEdit = me.role === 'admin' || (!viewAs && (t.roles || []).includes(me.role));   // إسلام يقدر يعدّل وهو شايف بعين حد
-  t.rows.forEach(r => {
+  // 🗂️ نظام الأقسام في تابات المنتجات (عليا / كرستينا / عبدالله / أحمد / رحاب): المنتجات متجمعة تحت قسمها، والقسم اللي خلص مقفول
+  const gv = (r, i) => i < 0 ? '' : String((Array.isArray(r.c[i]) ? r.c[i][0] : r.c[i]) ?? '').trim();
+  const iSkuC = t.head.findIndex(x => /^🔒 SKU/.test(x)), iCatC = t.head.findIndex(x => /^🔒 القسم/.test(x)), iTurnC = t.head.findIndex(x => /دورك/.test(x)), iRevC = t.head.findIndex(x => /^✏️ مراجعتك/.test(x));
+  let rowsList = t.rows;
+  if (iSkuC >= 0 && !/_doc$|^draft$/.test(key) && !t.rows.some(r => /^📁/.test(gv(r, 0)))) {
+    const pc = {}; (data.products || []).forEach(p => { pc[p.sku] = p.cat; });
+    const G = {}, order = [];
+    t.rows.forEach(r => { if (!gv(r, iSkuC)) return; const c = (iCatC >= 0 ? gv(r, iCatC) : pc[gv(r, iSkuC)]) || 'من غير قسم'; if (!G[c]) { G[c] = []; order.push(c); } G[c].push(r); });
+    rowsList = [];
+    order.forEach(c => {
+      const L = G[c], done = L.filter(r => /^(✔️|↳)/.test(gv(r, iTurnC)) || (iRevC >= 0 && gv(r, iRevC))).length, k = key + '|cat|' + c;
+      if (sv.open[k] === undefined) sv.open[k] = done < L.length;
+      rowsList.push({ cat: c, n: L.length, done, k });
+      if (sv.open[k] || q || sv.done) L.forEach(r => rowsList.push(r));
+    });
+  }
+  rowsList.forEach(r => {
+    if (r.cat) { if (!q) h += `<tr class="cat"><td colspan="${t.head.length}"><button class="tgb" data-tg="${esc(r.k)}">${sv.open[r.k] || sv.done ? '▾' : '▸'} 📁 ${esc(r.cat)} — ${r.n} منتج${r.done ? ` (✅ ${r.done} خلص)` : ''}</button></td></tr>`; return; }
     const first = String(Array.isArray(r.c[0]) ? r.c[0][0] : r.c[0]);
     const flat = r.c.map(c => Array.isArray(c) ? c[0] : c).join(' ').toLowerCase();
     const rs = (r.s || '').split(',');
