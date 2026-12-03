@@ -116,7 +116,7 @@ function appDocRows_(docId, sku, name) {
 }
 function appDocsPush_() {
   const ss = SpreadsheetApp.getActive(), cfg = CONFIGS[ss.getId()];
-  if (!cfg || !cfg.output) return;
+  if (!cfg || !(cfg.output || cfg.seo)) return;   // ملف عليا (الوصف) وملف كرستينا (السيو)
   const sh = ss.getSheetByName(cfg.sheet), last = sh.getLastRow();
   if (last < 3) return;
   const data = sh.getRange(3, 1, last - 2, cfg.statusCol).getDisplayValues();
@@ -126,7 +126,7 @@ function appDocsPush_() {
     const id = docIdOf_(urls[i]);
     const demo = APP_DOCS_DEMO.indexOf(String(r[0]).trim()) !== -1;   // 👁 معاينة (للقراءة بس)
     if (!id || (!demo && (r[cfg.statusCol - 1] === 'تم' || /^(↳|✔️)/.test(r[cfg.turnCol - 1])))) return;
-    act.push({ sku: String(r[0]).trim(), name: r[1], id: id });
+    act.push({ sku: String(r[0]).trim(), name: r[1], id: id, row: 3 + i });
   });
   const props = PropertiesService.getDocumentProperties();
   const seen = JSON.parse(props.getProperty('APPDOC_TS') || '{}'), now = {};
@@ -140,7 +140,7 @@ function appDocsPush_() {
     try { ts = DriveApp.getFileById(a.id).getLastUpdated().getTime(); } catch (err) { return; }
     const keep = old.filter(x => x[0] === a.sku);
     if ((seen[a.sku] === ts && keep.length) || Date.now() - t0 > 40000) { rows = rows.concat(keep); if (seen[a.sku]) now[a.sku] = seen[a.sku]; return; }
-    try { rows = rows.concat(appDocRows_(a.id, a.sku, a.name)); now[a.sku] = ts; changed = true; }
+    try { rows = rows.concat(cfg.seo ? appSeoRows_(a.id, a.sku, a.name, sh, a.row) : appDocRows_(a.id, a.sku, a.name)); now[a.sku] = ts; changed = true; }
     catch (err) { rows = rows.concat(keep); }
   });
   if (!changed && rows.length === old.length) return;
@@ -157,8 +157,9 @@ function appDocWrite_(sh, row, val) {
   const i = skus.indexOf(String(r[0]).trim());
   if (i === -1) return 'المنتج مش موجود في الشيت';
   const id = docIdOf_(urlsOf_(ps.getRange(3 + i, cfg.linkCol, 1, 1))[0]);
-  if (!id) return 'ملف الوصف لسه متعملش';
+  if (!id) return 'الملف لسه متعملش';
   if (ps.getRange(3 + i, cfg.statusCol).getDisplayValue() === 'تم') return 'المنتج حالته «تم» — لو محتاجة تعدّلي افتحي ملف الدوكس';
+  if (cfg.seo) return appSeoWrite_(id, r, val);
   const lock = LockService.getDocumentLock();
   try { lock.waitLock(20000); } catch (err) { return 'الملف مشغول — جربي تاني بعد دقيقة'; }
   try {
@@ -177,5 +178,45 @@ function appDocWrite_(sh, row, val) {
     if (String(val)) cell.editAsText().setItalic(false).setForegroundColor('#000000');
     doc.saveAndClose();
   } finally { lock.releaseLock(); }
+  return '';
+}
+
+/* ---- 🔎 السيو جوه التطبيق (ملف كرستينا): الـ 6 خانات اللي في ملف السيو + التشيك ---- */
+function appSeoFields_() {
+  return [
+    ['Page Title', 'عنوان الصفحة (Page Title)', 'من ' + SEO_TITLE_MIN + ' لـ ' + SEO_TITLE_MAX + ' حرف وفيه كلمة مفتاحية'],
+    ['SEO Page URL', 'رابط الصفحة (SEO Page URL)', 'من غير مسافات — حطي - بين الكلمات، ' + SEO_URL_MAX + ' حرف بالكتير'],
+    ['Page Description', 'وصف الصفحة (Page Description)', 'من ' + SEO_DESC_MIN + ' لـ ' + SEO_DESC_MAX + ' حرف وفيه كلمة مفتاحية'],
+    ['Tags', 'الوسوم (Tags)', 'كل وسم في سطر — من ' + SEO_MIN_TAGS + ' لـ ' + SEO_MAX_TAGS],
+    ['Alt', 'Alt الصور', 'كل صورة في سطر — أقل حاجة ' + SEO_MIN_ALTS + '، وكل واحد ' + SEO_ALT_MAX + ' حرف بالكتير'],
+    ['Schema', 'السكيما (Schema)', '']
+  ];
+}
+function appSeoRows_(docId, sku, name, sh, row) {
+  const body = DocumentApp.openById(docId).getBody();
+  let kws = [];
+  try { kws = seoKeywords_(sh, row); } catch (err) {}
+  const out = [[sku, 0, '🔑 الكلمات المفتاحية', kws.join('\n'), 'من كرستينا في تاب الطلبات', 'قفل', name]];
+  appSeoFields_().forEach(function (f, i) {
+    const b = boxAfter_(body, f[0]);
+    out.push([sku, i + 1, f[1], b ? b.getText() : '', f[2], b && b.getNumRows() === 1 && b.getRow(0).getNumCells() === 1 ? 'كتابة' : 'قفل', name]);
+  });
+  let chk = [];
+  try { chk = seoChecks_(body, kws); } catch (err) {}
+  out.push([sku, 9, '📏 التشيك', chk.map(r => r[1]).join('\n'), 'لما كله يبقى ✅ ينفع يروح لعبدالله', 'قفل', name]);
+  return out;
+}
+function appSeoWrite_(id, r, val) {
+  const f = appSeoFields_()[Number(r[1]) - 1];
+  if (!f || f[1] !== r[2]) return 'الخانة مش معروفة — حدّثي وجربي تاني';
+  const doc = DocumentApp.openById(id), b = boxAfter_(doc.getBody(), f[0]);
+  if (!b || b.getNumRows() !== 1 || b.getRow(0).getNumCells() !== 1) return 'شكل الخانة في الملف مختلف — اكتبيها في ملف الدوكس';
+  const cell = b.getCell(0, 0), ltr = /URL|Schema/.test(f[0]);
+  cell.setText(String(val));
+  for (let k = 0; k < cell.getNumChildren(); k++) {
+    const el = cell.getChild(k);
+    if (el.getType() === DocumentApp.ElementType.PARAGRAPH) el.asParagraph().setLeftToRight(ltr);
+  }
+  doc.saveAndClose();
   return '';
 }
