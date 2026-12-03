@@ -1,0 +1,29 @@
+/* =====================================================================
+ * ⬆️ رفع الصور من التطبيق ← فولدر صور المنتج على الدرايف (نفس الفولدر اللي في شيت أحمد)
+ * التطبيق بيكتب الصورة حتت في Firestore (upchunks) + سطر في uploads ← هنا كل دقيقة بتتجمع وتتحط في الفولدر وتتمسح من Firestore
+ * ===================================================================== */
+function portalUploads_() {
+  var ups = portalQuery_({ from: [{ collectionId: 'uploads' }], where: { fieldFilter: { field: { fieldPath: 'status' }, op: 'EQUAL', value: { stringValue: 'pending' } } }, limit: 4 });
+  if (!ups.length) return;
+  var sh = SpreadsheetApp.openById(PORTAL_FILES_.AHM).getSheetByName('المنتجات');
+  var rows = sh.getRange(3, 1, Math.max(sh.getLastRow() - 2, 1), 5).getDisplayValues();
+  ups.forEach(function (u) {
+    var st = 'done', msg = '';
+    try {
+      var r = rows.filter(function (x) { return String(x[0]).trim() === String(u.sku).trim(); })[0];
+      var m = r && String(r[4]).match(/folders\/([\w-]+)/);
+      if (!m) throw new Error('فولدر الصور لسه متعملش للمنتج ده');
+      var ch = portalQuery_({ from: [{ collectionId: 'upchunks' }], where: { fieldFilter: { field: { fieldPath: 'up' }, op: 'EQUAL', value: { stringValue: String(u.uid) } } }, limit: 40 });
+      if (ch.length < Number(u.chunks)) throw new Error('الصورة موصلتش كاملة — ارفعها تاني');
+      ch.sort(function (a, b) { return a.i - b.i; });
+      var bytes = Utilities.base64Decode(ch.map(function (c) { return c.data; }).join(''));
+      var name = String(u.name || 'image').replace(/[\\\/:*?"<>|]/g, '-').slice(0, 120);
+      DriveApp.getFolderById(m[1]).createFile(Utilities.newBlob(bytes, u.type || 'image/jpeg', name));
+      ch.forEach(function (c) { portalDelete_('upchunks/' + c._id); });
+    } catch (err) { st = 'error'; msg = String(err.message || err).slice(0, 200); }
+    portalPatch_('uploads/' + u._id, { status: st, msg: msg });
+  });
+}
+function portalDelete_(path) {
+  UrlFetchApp.fetch(PORTAL_BASE_ + path, { method: 'delete', muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() } });
+}

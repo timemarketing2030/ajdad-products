@@ -245,7 +245,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '21';
+const APP_V = '22';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -374,7 +374,7 @@ function tasksFor(role) {
         const dir = s.url(r, iDir);
         const base = { kind: 'prod', name: s.val(r, iName), meta: sku, hint: hint(todo), find: sku, ftab: 'ahm_prod', flabel: 'افتح في المنتجات', links: [[dir, '📁 فولدر الصور']] };
         if (!dir) T.push({ ...base, title: '📁 اعمل فولدر الصور', acts: [s.act(r, iCk, '📁 اعمل الفولدر', 'TRUE')] });
-        else T.push({ ...base, title: '📸 ارفع الصور وقفّل', tone: 'wait', acts: [!s.val(r, iN) && s.act(r, iN, '🔢 سجّل عدد الصور', '', { input: 'عدد الصور', soft: 1 }), s.act(r, iSt, '✅ الصور خلصت — تم', 'تم')].filter(Boolean) });
+        else T.push({ ...base, up: sku, title: '📸 ارفع الصور وقفّل', tone: 'wait', acts: [!s.val(r, iN) && s.act(r, iN, '🔢 سجّل عدد الصور', '', { input: 'عدد الصور', soft: 1 }), s.act(r, iSt, '✅ الصور خلصت — تم', 'تم')].filter(Boolean) });
       });
     }
   }
@@ -447,6 +447,8 @@ function render() {
   if (tab.startsWith('s:')) paintSheet();
   document.querySelectorAll('[data-doc]').forEach(b => b.onclick = () => { tab = 'd:' + (b.dataset.dkey || 'aly_doc') + ':' + b.dataset.doc; render(); scrollTo(0, 0); });
   bindNewReq();
+  document.querySelectorAll('input[data-up]').forEach(inp => inp.onchange = () => { const fs = [...inp.files]; if (fs.length) uploadImages(inp.dataset.up, fs); });
+  if (document.querySelector('input[data-up]')) watchUps();
   const bk = $('#docback'); if (bk) bk.onclick = () => { tab = 'mine'; render(); };
   document.querySelectorAll('#docform textarea').forEach(ta => { autoH(ta); ta.oninput = () => autoH(ta); ta.onchange = () => docSave(ta); });
   document.querySelectorAll('.member').forEach(el => el.onclick = () => { viewAs = el.dataset.r; tab = 'mine'; render(); scrollTo(0, 0); });
@@ -638,7 +640,7 @@ function viewMine(role, T) {
       h += `<div class="card task${t.acts || t.find ? ' col' : ''}${t.tone ? ' tone-' + t.tone : ''}"><div class="what"><div class="t">${esc(t.name || '—')}</div><div class="m">${esc(t.meta)}${t.warn ? ` <span style="color:var(--bad)">${esc(t.warn)}</span>` : ''}</div>${t.note ? `<div class="m" style="color:var(--bad)">ناقص: ${esc(t.note)}</div>` : ''}${t.hint && !t.title.includes(t.hint) ? `<div class="m hint">${esc(t.hint)}</div>` : ''}</div><div class="acts">`
         + (t.links && t.links.some(l => l[0]) ? `<span class="links" style="margin:0;flex-basis:100%">${t.links.map(l => link(l[0], l[1])).join('')}</span>` : '')
         + (t.rev ? `<span class="links" style="margin:0;flex-basis:100%">${link(t.rev.final, '📋 الصفحة الجاهزة')}${link(t.rev.descDoc, '✍️ الوصف')}${link(t.rev.seoDoc, '🔎 السيو')}${link(t.rev.images, '📸 الصور')}${link(t.rev.store, '🏪 على المتجر')}</span>` : '')
-        + (t.doc ? `<button class="go" data-doc="${esc(t.doc)}" data-dkey="${t.dkey || 'aly_doc'}">${DOCS[t.dkey || 'aly_doc'].btn}</button>` : '') + acts + (t.find ? `<button class="go soft" data-find="${esc(t.find)}" data-ftab="${esc(t.ftab || 'abu_price')}">${esc(t.flabel || 'افتح في التسعير')}</button>` : '')
+        + (t.up ? `<label class="go" style="cursor:pointer">⬆️ ارفع صور من هنا<input type="file" accept="image/*" multiple hidden data-up="${esc(t.up)}"></label><span class="dst" style="flex-basis:100%;white-space:normal">${esc(upText(t.up))}</span>` : '') + (t.doc ? `<button class="go" data-doc="${esc(t.doc)}" data-dkey="${t.dkey || 'aly_doc'}">${DOCS[t.dkey || 'aly_doc'].btn}</button>` : '') + acts + (t.find ? `<button class="go soft" data-find="${esc(t.find)}" data-ftab="${esc(t.ftab || 'abu_price')}">${esc(t.flabel || 'افتح في التسعير')}</button>` : '')
         + (t.link ? `<a class="go${t.acts ? ' soft' : ''}" href="${esc(t.link)}" target="_blank" rel="noopener">افتح ↗</a>` : '') + '</div></div>';
     });
     h += '</div>';
@@ -773,6 +775,35 @@ function bindNewReq() {
     try { await addDoc(collection(db, 'edits'), { tab: 'abu_reqs', row: 0, col: 0, old: '', value, sig: '[]', by: me.email, at: new Date().toISOString(), status: 'pending' }); }
     catch (e) { myEdits['abu_reqs|0|0'] = { value, status: 'error', msg: 'مقدرتش أبعت الطلب: ' + (e.code || e.message) }; render(); }
   };
+}
+/* ---------- ⬆️ رفع الصور لفولدر المنتج على الدرايف (أحمد) ---------- */
+const ups = {};   // sku ← {busy, sent, total, err}
+let upDocs = [], unsubUps = null;
+function upText(sku) {
+  const u = ups[sku] || {}, mine = upDocs.filter(d => d.sku === sku), done = mine.filter(d => d.status === 'done').length, wait = mine.filter(d => d.status === 'pending').length, bad = mine.filter(d => d.status === 'error');
+  if (u.busy) return `⏳ بيرفع ${u.sent + 1} من ${u.total}… متقفلش الصفحة`;
+  return [u.err ? '⚠️ ' + u.err : '', wait ? `⏳ ${wait} صورة بتتنقل لفولدر الدرايف (دقيقة أو اتنين)` : '', done ? `✓ ${done} صورة اتحطت في الفولدر` : '', bad.length ? '⚠️ ' + bad.length + ' متنقلتش: ' + (bad[0].msg || '') : ''].filter(Boolean).join(' • ');
+}
+function watchUps() {
+  if (unsubUps) return;
+  const since = Date.now() - 12 * 3600e3;
+  unsubUps = onSnapshot(query(collection(db, 'uploads'), where('by', '==', me.email)), s => { upDocs = s.docs.map(d => d.data()).filter(d => Date.parse(d.at) > since); if (tab === 'mine') render(); }, () => {});
+}
+async function uploadImages(sku, files) {
+  watchUps();
+  const u = ups[sku] = { busy: true, sent: 0, total: files.length, err: '' }; render();
+  for (const f of files) {
+    try {
+      if (f.size > 12 * 1024 * 1024) throw new Error(f.name + ' أكبر من 12 ميجا');
+      const b64 = await new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(',')[1]); fr.onerror = no; fr.readAsDataURL(f); });
+      const uid = (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random()).replace(/[^\w-]/g, ''), N = 800000, n = Math.ceil(b64.length / N);
+      for (let i = 0; i < n; i++) await addDoc(collection(db, 'upchunks'), { up: uid, i, data: b64.slice(i * N, (i + 1) * N), by: me.email });
+      await addDoc(collection(db, 'uploads'), { uid, sku, name: f.name, type: f.type || 'image/jpeg', size: f.size, chunks: n, by: me.email, at: new Date().toISOString(), status: 'pending' });
+      u.sent++;
+    } catch (e) { u.err = 'مقدرتش أرفع ' + f.name + ': ' + (e.code || e.message); }
+    render();
+  }
+  u.busy = false; render();
 }
 function statsBlock() {
   const R = data.requests, P = data.products;
