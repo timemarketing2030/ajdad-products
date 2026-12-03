@@ -1,0 +1,64 @@
+/* ---------------- ✏️ تعديلات من التطبيق ----------------
+ * التعديلات اللي جت من تطبيق إضافة المنتجات (تاب «_من_التطبيق» المخفي) بتتكتب في نفس الخانة
+ * وبيشتغل عليها نفس كود التعديل بالإيد. لو الكود رفض التعديل (رجّع الخانة) ← السبب بيرجع للتطبيق. */
+const APP_INBOX = '_من_التطبيق';
+function appInbox() {
+  const ss = SpreadsheetApp.getActive();
+  const ib = ss.getSheetByName(APP_INBOX);
+  if (!ib || ib.getLastRow() < 2) return;
+  const v = ib.getRange(2, 1, ib.getLastRow() - 1, 11).getDisplayValues();
+  if (!v.some(q => q[9] === 'queued')) return;
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) return;
+  try {
+    v.forEach(function (q, i) {
+      if (q[9] !== 'queued') return;
+      if (ib.getRange(i + 2, 10).getDisplayValue() !== 'queued') return;   // نسخة تانية سبقت
+      let st = 'applied', msg = '';
+      try { msg = appApply_(ss, q); if (msg) st = 'conflict'; }
+      catch (err) { st = 'error'; msg = String(err.message || err).slice(0, 200); }
+      ib.getRange(i + 2, 10, 1, 2).setValues([[st, msg]]);
+      SpreadsheetApp.flush();
+    });
+  } finally { lock.releaseLock(); }
+}
+/** بيرجع '' لو اتطبق، أو سبب الرفض */
+function appApply_(ss, q) {
+  const gid = Number(q[1]), col = Number(q[3]), old = q[4], val = q[5];
+  const sh = ss.getSheets().filter(s => s.getSheetId() === gid)[0];
+  if (!sh) return 'التاب مش موجود';
+  const head = sh.getRange(2, 1, 1, sh.getLastColumn()).getDisplayValues()[0];
+  if (!/^✏️/.test(String(head[col - 1] || ''))) return 'الخانة دي مش للتعديل';
+  const keys = head.map((h, i) => /كود الطلب|SKU/.test(h) && /^🔒/.test(h) ? i : -1).filter(i => i >= 0);
+  const sig = JSON.parse(q[8] || '[]');
+  const match = r => keys.every((k, j) => String(r[k]).trim() === String(sig[j] == null ? '' : sig[j]).trim());
+  let row = Number(q[2]);
+  const last = sh.getLastRow();
+  const all = sh.getRange(1, 1, last, head.length).getDisplayValues();
+  if (!(row >= 3 && row <= last && match(all[row - 1]))) {
+    const hits = [];
+    all.forEach((r, i) => { if (i >= 2 && match(r) && String(r[col - 1]) === old) hits.push(i + 1); });
+    if (hits.length !== 1) return 'الصف اتحرك أو اتغير في الشيت — حدّث وجرّب تاني';
+    row = hits[0];
+  }
+  const cell = sh.getRange(row, col);
+  const cur = cell.getDisplayValue();
+  if (cur !== old) return 'الخانة اتغيرت في الشيت (بقت «' + cur + '») — حدّث وجرّب تاني';
+  let value = val;
+  if (val === 'TRUE' || val === 'FALSE') value = val === 'TRUE';
+  else if (/^-?\d+(\.\d+)?$/.test(val.trim()) && cell.getNumberFormat() !== '@') value = Number(val);
+  cell.setValue(value);
+  SpreadsheetApp.flush();
+  // نفس اللي بيحصل لما يعدّل بإيده — والتنبيهات (toast) بنجمعها علشان ترجع للتطبيق
+  const toasts = [];
+  const src = new Proxy({}, { get: (_, k) => k === 'toast' ? function (m, t) { toasts.push((t ? t + ': ' : '') + m); } : (typeof ss[k] === 'function' ? ss[k].bind(ss) : ss[k]) });
+  const handler = typeof onEditMain_ === 'function' ? onEditMain_ : onEditInstallable;
+  try { handler({ range: cell, source: src, value: val, oldValue: old === '' ? undefined : old }); }
+  catch (err) { toasts.push('غلط في كود الشيت: ' + err.message); }
+  SpreadsheetApp.flush();
+  const now = cell.getDisplayValue();
+  const want = value === true ? 'TRUE' : value === false ? 'FALSE' : String(val);
+  if (now !== want && !/^(➕|⇅)/.test(now) && (now === old || toasts.some(t => /⛔|⚠️|مينفعش|ناقص/.test(t))))
+    return (toasts.join(' • ') || 'الشيت مقبلش التعديل (الخانة رجعت «' + now + '»)').slice(0, 400);
+  return '';
+}
