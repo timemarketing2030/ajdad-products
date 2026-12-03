@@ -145,6 +145,19 @@ table.sheet{border-collapse:separate;border-spacing:0;font-size:12.5px;min-width
 #toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#22180c;color:#fff8ee;padding:10px 16px;border-radius:10px;opacity:0;transition:opacity .2s;z-index:60;pointer-events:none}#toast.show{opacity:1}
 .sheet td.empty{text-align:center;color:var(--muted);padding:20px}
 .acts{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:flex-end}.card.task.col{flex-direction:column;align-items:stretch;gap:10px}.card.task.col .acts{justify-content:flex-start}.card.task.col .m{white-space:normal}.go.soft{background:transparent;color:var(--ink);border:1px solid var(--line)}.go.wait{background:transparent;color:var(--muted);border:1px dashed var(--line)}button.go{border:0;cursor:pointer;font:inherit;font-weight:700}button.go.soft{border:1px solid var(--line)}
+.gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px}
+@media (max-width:520px){.gal{grid-template-columns:repeat(2,1fr);gap:10px}}
+.pc{display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;text-decoration:none;color:var(--ink);transition:transform .15s,box-shadow .15s}
+.pc[href]:hover{transform:translateY(-3px);box-shadow:0 10px 24px rgba(60,40,20,.14)}
+.ph{position:relative;aspect-ratio:1;background:#efe7da;display:flex;align-items:center;justify-content:center;font-size:42px}
+.ph img{width:100%;height:100%;object-fit:cover;display:block}
+.ph .off{position:absolute;top:8px;inset-inline-start:8px;background:#b3261e;color:#fff;font-size:12px;border-radius:20px;padding:2px 8px}
+.ph .shp{position:absolute;bottom:8px;inset-inline-start:8px;background:rgba(34,24,12,.82);color:#fff8ee;font-size:11px;font-weight:600;border-radius:20px;padding:2px 8px}
+.pb{padding:10px 12px 12px;display:flex;flex-direction:column;gap:6px;flex:1}
+.pn{font-weight:700;font-size:13.5px;line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:40px}
+.pp .now{font-size:17px;font-weight:800;color:var(--gold)}.pp small{color:var(--muted)}.pp s{color:var(--muted);font-size:12.5px;margin-inline-start:6px}
+.pm{display:flex;justify-content:space-between;align-items:center;font-size:11.5px;color:var(--muted);margin-top:auto}
+.pm .st.ok{color:var(--ok);font-weight:700}.pm .st.wait{color:var(--gold);font-weight:700}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.chipk{font-size:12px;border:1px solid var(--line);border-radius:20px;padding:2px 9px;color:var(--muted)}.chipk.warn{color:var(--bad);border-color:var(--bad)}.chipk.ok{color:var(--ok);border-color:var(--ok)}
 .foot{color:var(--muted);font-size:12.5px;text-align:center;margin-top:28px}
 .hide{display:none!important}
@@ -223,6 +236,12 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
+const APP_V = '12';
+let salla = {}, thumbs = {}, unsubThumbs = null;
+// 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
+fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
+const loadSalla = () => fetch('salla.json?' + Date.now(), { cache: 'no-store' }).then(r => r.json()).then(j => { salla = j || {}; if (data) render(); }).catch(() => {});
+loadSalla();
 
 /* ---------- المطلوب من كل دور (نفس منطق لوحة أحمد سلام) ---------- */
 const done = v => /✅|^تم$/.test(String(v || '').trim());
@@ -232,7 +251,7 @@ function tasksFor(role) {
   const req = (r, title, link, tone) => T.push({ kind: 'req', title, name: r.name, meta: r.code + ' • ' + r.path, link, tone });
   const prod = (p, title, link, tone) => T.push({ kind: 'prod', title, name: p.name, meta: p.sku + (p.cat ? ' • ' + p.cat : ''), link, tone });
   if (role === 'abuali') {
-    R.filter(r => /دورك/.test(r.stage)).forEach(r => req(r, 'سعّر اقتراحات عبدالله وضيف المنتجات', r.links.price || r.links.abu));
+    R.filter(r => /دورك/.test(r.stage)).forEach(r => req(r, 'سعّر اقتراحات عبدالله وضيف المنتجات', r.links.abu || r.links.price));
     R.filter(r => /اختار القسم/.test(r.stage)).forEach(r => req(r, 'اختار القسم الرئيسي والفرعي للطلب', r.links.abu, 'bad'));
     P.filter(p => /جاهز/.test(p.ready) && !/⏳/.test(p.ready)).forEach(p => prod(p, 'الفريق خلّص — اعتمد المنتج', p.links.price));
   }
@@ -301,6 +320,7 @@ function render() {
   const role = viewAs || me.role, boss = BOSS(me.role);
   const mine = tasksFor(role);
   const T = [['mine', 'مطلوب مني', BOSS(role) ? null : mine.length], ['reqs', 'الطلبات'], ['prods', 'المنتجات']];
+  T.push(['done', '✨ اللي خلصت']);
   if (boss) T.push(['team', 'الفريق']);
   if (me.role === 'admin' && !viewAs) T.push(['salla', '🛒 الرفع على سلة']);   // لإسلام بس
   sheetTabsFor(role).forEach(t => T.push(['s:' + t.key, '📄 ' + t.title]));
@@ -311,6 +331,7 @@ function render() {
   else if (tab === 'mine') h += viewMine(role, mine);
   else if (tab === 'reqs') h += viewReqs();
   else if (tab === 'prods') h += viewProds();
+  else if (tab === 'done') h += viewDone();
   else if (tab === 'team') h += viewTeam();
   else if (tab === 'salla') h += me.role === 'admin' && !viewAs ? viewSalla() : '';
   else if (tab.startsWith('s:')) h += viewSheet(tab.slice(2));
@@ -519,9 +540,32 @@ function viewTeam() {
   });
   return h + '</div>';
 }
+/* ---------- ✨ المنتجات اللي خلصت — معرض بالصور ---------- */
+function viewDone() {
+  const L = data.products.filter(p => /معتمد/.test(p.approve) || salla[p.sku]);
+  const live = L.filter(p => salla[p.sku] && salla[p.sku].status === 'منشور').length;
+  let h = `<h1>✨ المنتجات اللي خلصت</h1><p class="sub">${L.length} منتج خلّص كل المراحل${live ? ' — ' + live + ' منهم على المتجر دلوقتي' : ''}</p>`;
+  if (!L.length) return h + '<div class="card empty"><div class="big">⏳</div>لسه مفيش منتج خلّص كل المراحل</div>';
+  const by = {};
+  L.forEach(p => (by[p.cat || 'من غير قسم'] = by[p.cat || 'من غير قسم'] || []).push(p));
+  Object.keys(by).forEach(cat => {
+    h += `<div class="catttl">📁 ${esc(cat)} <span class="k">— ${by[cat].length} منتج</span></div><div class="gal">`;
+    by[cat].forEach(p => {
+      const up = salla[p.sku], img = (up && up.img) || (thumbs[p.sku] || {}).img, b = parseFloat(p.before), a = parseFloat(p.price);
+      const off = b > a && a > 0 ? Math.round((1 - a / b) * 100) : 0, url = (up && up.url) || p.links.store || p.links.final;
+      h += `<a class="pc" ${url ? `href="${esc(url)}" target="_blank" rel="noopener"` : ''}>
+        <div class="ph">${img ? `<img loading="lazy" src="${esc(img)}" alt="${esc(p.name)}">` : '<span>📦</span>'}${off ? `<b class="off">-${off}%</b>` : ''}${p.ship === 'نعم' ? '<b class="shp">🚚 شحن مجاني</b>' : ''}</div>
+        <div class="pb"><div class="pn">${esc(p.name)}</div>
+        <div class="pp"><bdi class="now">${esc(p.price)}</bdi> <small>ر.س</small>${off ? ` <s><bdi>${esc(p.before)}</bdi></s>` : ''}</div>
+        <div class="pm"><span>${esc(p.sku)}</span><span class="st ${up ? (up.status === 'منشور' ? 'ok' : 'wait') : ''}">${up ? (up.status === 'منشور' ? '🟢 على المتجر' : '📝 مسودة على سلة') : '⏳ لسه مترفعش'}</span></div></div></a>`;
+    });
+    h += '</div>';
+  });
+  return h;
+}
 /* ---------- 🛒 الرفع على سلة (نفس شروط مهارة الرفع) ---------- */
 function sallaState(p) {
-  const up = (data.salla || {})[p.sku];
+  const up = salla[p.sku];
   if (up) return { k: 'up', up };
   if (!p.links.final || p.seoSt !== 'تم') return { k: 'no' };
   return { k: 'ready' };
@@ -645,6 +689,8 @@ onAuthStateChanged(auth, async u => {
   tab = BOSS(me.role) ? 'team' : 'mine';
   render();
   watchMyEdits();
+  if (unsubThumbs) unsubThumbs();
+  unsubThumbs = onSnapshot(collection(db, 'thumbs'), s => { const m = {}; s.docs.forEach(d => { const x = d.data(); m[x.sku || d.id] = x; }); thumbs = m; if (tab === 'done') render(); }, () => {});
   if (unsubIdx) unsubIdx();
   unsubIdx = onSnapshot(doc(db, 'board', 'tabs'), s => { if (!s.exists()) return; try { tabIndex = JSON.parse(s.data().json); } catch (e) { return; } render(); });
   unsub = onSnapshot(doc(db, 'board', 'products'), s => {
