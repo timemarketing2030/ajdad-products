@@ -166,6 +166,7 @@ table.sheet{border-collapse:separate;border-spacing:0;font-size:12.5px;min-width
 .df small{color:var(--muted);font-size:12px}.dfoot{display:flex;justify-content:space-between;gap:10px;margin-top:3px}.dst{font-size:12px;color:var(--gold);white-space:nowrap}.dst.ok{color:var(--ok)}
 .dlock{background:rgba(120,100,70,.09);border-radius:10px;padding:9px 11px;font-size:13.5px;line-height:1.8}
 .emsg{color:var(--bad);font-size:12px}
+button.stat{font:inherit;color:inherit;cursor:pointer;text-align:inherit}button.stat.on{outline:2px solid var(--gold)}.noimg{aspect-ratio:1;display:grid;place-items:center;color:var(--muted);background:rgba(120,100,70,.08)}
 .hnav{display:inline-flex;gap:4px}.hnav .go{padding:6px 12px}
 .tg{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:6px;width:22px;height:22px;line-height:1;cursor:pointer;font-size:12px;padding:0}
 .task .hint{color:var(--muted);font-size:12.5px;margin-top:2px}
@@ -246,7 +247,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '23';
+const APP_V = '24';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -433,7 +434,8 @@ function render() {
   const va = $('#va'); if (va) va.onchange = e => { viewAs = e.target.value; tab = 'mine'; render(); };
   const q = $('#fq'); if (q) { q.oninput = e => { ui.q = e.target.value; renderList(); }; }
   ['#fc', '#fs'].forEach(id => { const el = $(id); if (el) el.onchange = e => { ui[id === '#fc' ? 'cat' : 'st'] = e.target.value; renderList(); }; });
-  document.querySelectorAll('[data-copy]').forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.copy); toast('اتنسخ ✓ — الصقه في محادثة Claude'); } catch (e) { toast('مقدرتش أنسخ — انسخه بإيدك'); } });
+  document.querySelectorAll('[data-sf]').forEach(b => b.onclick = () => { sallaF = b.dataset.sf; render(); });
+  document.querySelectorAll('[data-copy]').forEach(b => b.onclick = async ev => { ev.preventDefault(); try { await navigator.clipboard.writeText(b.dataset.copy); toast('اتنسخ ✓ — الصقه في محادثة Claude'); } catch (e) { toast('مقدرتش أنسخ — انسخه بإيدك'); } });
   document.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
     const a = JSON.parse(b.dataset.act), sh = sheets[a.tab], row = sh && sh.rows.find(x => x.r === a.row);
     if (!row) return toast('حدّث الصفحة وجرّب تاني');
@@ -857,32 +859,52 @@ function sallaState(p) {
   if (!p.links.final || p.seoSt !== 'تم') return { k: 'no' };
   return { k: 'ready' };
 }
+let sallaF = 'ready';
 function viewSalla() {
-  const P = data.products, by = {};
-  P.forEach(p => { const st = sallaState(p); if (st.k === 'no') return; const c = p.cat || 'من غير قسم'; (by[c] = by[c] || []).push([p, st]); });
-  const ready = P.filter(p => sallaState(p).k === 'ready'), up = P.filter(p => sallaState(p).k === 'up');
-  let h = `<h1>🛒 الرفع على سلة</h1><p class="sub">المنتجات اللي ملفها النهائي جاهز (كرستينا علّمت ✔ تم النهائي). انسخ طلب القسم والصقه في محادثة Claude وهو يرفعه كمسودة.</p>
-    <div class="stats"><div class="stat"><div class="v">${ready.length}</div><div class="l">جاهز للرفع</div></div><div class="stat"><div class="v">${up.length}</div><div class="l">اترفع</div></div><div class="stat"><div class="v">${P.length - ready.length - up.length}</div><div class="l">لسه مع الفريق</div></div></div>`;
-  if (!Object.keys(by).length) return h + '<div class="card empty" style="margin-top:14px">مفيش منتجات جاهزة للرفع دلوقتي</div>';
-  Object.keys(by).forEach(cat => {
-    const L = by[cat], rd = L.filter(x => x[1].k === 'ready').map(x => x[0]);
-    const ask = 'ارفع على سلة من قسم «' + cat + '»: ' + rd.map(p => p.sku).join('، ');
-    h += `<div class="catttl">📁 ${esc(cat)} <span class="k">— ${rd.length} جاهز${L.length - rd.length ? ' • ' + (L.length - rd.length) + ' اترفع' : ''}</span>${rd.length ? ` <button class="go" style="margin-inline-start:8px" data-copy="${esc(ask)}">📋 انسخ طلب الرفع</button>` : ''}</div><div class="cards">`;
-    L.forEach(([p, st]) => {
-      const w = [];
-      if (st.k === 'up') w.push(`<span class="chipk ok">✅ اترفع${st.up.status ? ' — ' + esc(st.up.status) : ''}</span>`);
-      if (!/معتمد/.test(p.approve)) w.push('<span class="chipk warn">⚠️ أبو علي لسه معتمدش</span>');
-      if (parseFloat(p.profit) < 0) w.push('<span class="chipk warn">⚠️ الربح بالسالب</span>');
-      if (p.imgSt !== 'تم') w.push('<span class="chipk warn">📸 الصور لسه</span>');
-      if (p.ship === 'نعم') w.push('<span class="chipk">🚚 شحن مجاني</span>');
-      w.push(`<span class="chipk">${p.exists === 'نعم' ? '🏪 موجود على المتجر — تحديث' : p.exists === 'لا' ? '🆕 منتج جديد' : '🏪 رحاب لسه محددتش موجود ولا لأ'}</span>`);
-      h += `<div class="card"><div class="row"><b>${esc(p.name)}</b><span class="spacer"></span><span class="k">${esc(p.sku)}</span></div>
-        <div class="row k" style="margin-top:2px">${p.before ? '<bdi>' + esc(p.before) + '</bdi> ← ' : ''}<bdi>${esc(p.price)}</bdi> ر.س${p.profit ? ` • ربح <bdi dir="ltr" style="color:${parseFloat(p.profit) < 0 ? 'var(--bad)' : 'var(--ok)'}">${esc(p.profit)}</bdi>` : ''}</div>
-        <div class="chips">${w.join('')}</div>
-        <div class="links">${link(p.links.final, '📋 الملف النهائي')}${link(p.links.images, 'الصور')}${link(st.up && st.up.url || p.links.store, 'على المتجر')}</div></div>`;
+  const P = data.products, S = P.map(p => [p, sallaState(p)]);
+  const ready = S.filter(x => x[1].k === 'ready').map(x => x[0]), up = S.filter(x => x[1].k === 'up'), team = S.filter(x => x[1].k === 'no').map(x => x[0]);
+  const neg = p => parseFloat(p.profit) < 0, exist = p => p.exists === 'نعم', noAppr = p => !/معتمد/.test(p.approve || ''), noImg = p => p.imgSt !== 'تم';
+  const fresh = ready.filter(p => !exist(p)), upd = ready.filter(exist);
+  const stat = (k, n, l) => `<button class="stat${sallaF === k ? ' on' : ''}" data-sf="${k}"><div class="v">${n}</div><div class="l">${l}</div></button>`;
+  let h = `<h1>🛒 الرفع على سلة</h1><p class="sub">صفحة متابعة ليك إنت بس. الرفع نفسه بيتعمل من محادثة Claude: انسخ الطلب والصقه هناك، وبعد الرفع الحالة هنا بتتحدّث.</p>
+    <div class="stats">${stat('ready', ready.length, 'جاهز للرفع')}${stat('up', up.length, 'اترفع')}${stat('team', team.length, 'لسه مع الفريق')}</div>`;
+  const names = L => L.map(p => `<bdi>${esc(p.sku)}</bdi>`).join('، ');
+  if (sallaF === 'ready') {
+    if (!ready.length) return h + '<div class="card empty" style="margin-top:14px">مفيش منتجات جاهزة للرفع دلوقتي</div>';
+    const D = [[ready.filter(neg), '💸 ربحهم بالسالب — يترفعوا كده ولا السعر يتراجع؟'], [upd, '🏪 رحاب مسجّلة إنهم موجودين على المتجر — دول «تحديث» لصفحة موجودة مش منتج جديد (لو اترفعوا جديد هيتكرروا)'],
+      [ready.filter(noAppr), '✍️ أبو علي لسه مكتبش «معتمد» في الاعتماد النهائي'], [ready.filter(noImg), '📸 الصور لسه مخلصتش عند أحمد']].filter(x => x[0].length);
+    if (D.length) h += `<div class="card" style="margin-top:14px;border-color:var(--bad)"><b>⚠️ محتاج قرارك قبل الرفع</b>${D.map(x => `<div style="margin-top:8px">${x[1]}<div class="k" style="margin-top:2px">${names(x[0])}</div></div>`).join('')}</div>`;
+    h += `<div class="row" style="margin-top:14px;gap:8px;flex-wrap:wrap">
+      ${fresh.length ? `<button class="go" data-copy="${esc('ارفع على سلة كمسودة (منتجات جديدة): ' + fresh.map(p => p.sku).join('، '))}">📋 انسخ طلب رفع الجداد (${fresh.length})</button>` : ''}
+      ${upd.length ? `<button class="go soft" data-copy="${esc('حدّث على سلة المنتجات الموجودة دي من ملفها النهائي (متعملش منتج جديد): ' + upd.map(p => p.sku + (p.links.store ? ' ← ' + p.links.store : '')).join('، '))}">📋 انسخ طلب تحديث الموجودين (${upd.length})</button>` : ''}</div>`;
+    const by = {}; ready.forEach(p => { const c = p.cat || 'من غير قسم'; (by[c] = by[c] || []).push(p); });
+    Object.keys(by).forEach(cat => {
+      h += `<div class="catttl">📁 ${esc(cat)} <span class="k">— ${by[cat].length} جاهز</span></div><div class="cards">`;
+      by[cat].forEach(p => {
+        const w = [`<span class="chipk${exist(p) ? ' warn' : ''}">${exist(p) ? '🏪 موجود على المتجر — تحديث' : p.exists === 'لا' ? '🆕 منتج جديد' : '🏪 رحاب لسه محددتش'}</span>`];
+        if (neg(p)) w.push('<span class="chipk warn">💸 الربح بالسالب</span>');
+        if (noAppr(p)) w.push('<span class="chipk warn">✍️ لسه من غير اعتماد</span>');
+        if (noImg(p)) w.push('<span class="chipk warn">📸 الصور لسه</span>');
+        if (p.ship === 'نعم') w.push('<span class="chipk">🚚 شحن مجاني</span>');
+        h += `<div class="card"><div class="row"><b>${esc(p.name)}</b><span class="spacer"></span><span class="k">${esc(p.sku)}</span></div>
+          <div class="row k" style="margin-top:2px">${p.before ? '<bdi>' + esc(p.before) + '</bdi> ← ' : ''}<bdi>${esc(p.price)}</bdi> ر.س${p.profit ? ` • ربح <bdi dir="ltr" style="color:${neg(p) ? 'var(--bad)' : 'var(--ok)'}">${esc(p.profit)}</bdi>` : ''}</div>
+          <div class="chips">${w.join('')}</div>
+          <div class="links">${link(p.links.final, '📋 الملف النهائي')}${link(p.links.images, 'الصور')}${link(p.links.store, 'الصفحة الحالية')}<a href="#" data-copy="${esc((exist(p) ? 'حدّث على سلة من الملف النهائي (متعملش منتج جديد): ' : 'ارفع على سلة كمسودة: ') + p.sku)}">📋 انسخ طلبه لوحده</a></div></div>`;
+      });
+      h += '</div>';
     });
+  } else if (sallaF === 'up') {
+    if (!up.length) return h + '<div class="card empty" style="margin-top:14px">لسه مفيش حاجة اترفعت</div>';
+    const draft = up.filter(x => !/منشور/.test(x[1].up.status || '')), noPic = up.filter(x => !x[1].up.img);
+    h += `<div class="card" style="margin-top:14px">${up.length - draft.length} منشور • ${draft.length} مسودة (مخفي)${noPic.length ? ' • ' + noPic.length + ' من غير صورة' : ''}</div><div class="gal" style="margin-top:12px">`;
+    up.forEach(([p, st]) => { h += `<a class="pc" href="${esc(st.up.url || '#')}" target="_blank" rel="noopener">${st.up.img ? `<img loading="lazy" src="${esc(st.up.img)}" alt="">` : '<div class="noimg">📸 من غير صورة</div>'}<div class="pb"><b>${esc(p.name)}</b><div class="k">${esc(p.sku)} • ${/منشور/.test(st.up.status || '') ? '✅ منشور' : '📝 ' + esc(st.up.status || 'مسودة')}</div></div></a>`; });
     h += '</div>';
-  });
+  } else {
+    if (!team.length) return h + '<div class="card empty" style="margin-top:14px">مفيش منتجات مع الفريق — كله جاهز أو اترفع</div>';
+    h += '<div class="cards" style="margin-top:14px">';
+    team.forEach(p => { h += `<div class="card"><div class="row"><b>${esc(p.name)}</b><span class="spacer"></span><span class="k">${esc(p.sku)}</span></div>${p.where ? `<div class="k" style="margin-top:6px">📍 ${esc(p.where)}</div>` : ''}<div class="chips"><span class="chipk">السيو: ${esc(p.seoSt || 'لسه')}</span><span class="chipk">الوصف: ${esc(p.descSt || 'لسه')}</span><span class="chipk">الصور: ${esc(p.imgSt || 'لسه')}</span></div></div>`; });
+    h += '</div>';
+  }
   return h;
 }
 function viewReqs() {
