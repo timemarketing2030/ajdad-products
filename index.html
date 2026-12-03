@@ -144,6 +144,7 @@ table.sheet{border-collapse:separate;border-spacing:0;font-size:12.5px;min-width
 .echips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.chip{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:20px;padding:4px 10px;cursor:pointer}
 #toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#22180c;color:#fff8ee;padding:10px 16px;border-radius:10px;opacity:0;transition:opacity .2s;z-index:60;pointer-events:none}#toast.show{opacity:1}
 .sheet td.empty{text-align:center;color:var(--muted);padding:20px}
+.acts{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:flex-end}.card.task.col{flex-direction:column;align-items:stretch;gap:10px}.card.task.col .acts{justify-content:flex-start}.card.task.col .m{white-space:normal}.go.soft{background:transparent;color:var(--ink);border:1px solid var(--line)}.go.wait{background:transparent;color:var(--muted);border:1px dashed var(--line)}button.go{border:0;cursor:pointer;font:inherit;font-weight:700}button.go.soft{border:1px solid var(--line)}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.chipk{font-size:12px;border:1px solid var(--line);border-radius:20px;padding:2px 9px;color:var(--muted)}.chipk.warn{color:var(--bad);border-color:var(--bad)}.chipk.ok{color:var(--ok);border-color:var(--ok)}
 .foot{color:var(--muted);font-size:12.5px;text-align:center;margin-top:28px}
 .hide{display:none!important}
@@ -235,6 +236,25 @@ function tasksFor(role) {
     R.filter(r => /اختار القسم/.test(r.stage)).forEach(r => req(r, 'اختار القسم الرئيسي والفرعي للطلب', r.links.abu, 'bad'));
     P.filter(p => /جاهز/.test(p.ready) && !/⏳/.test(p.ready)).forEach(p => prod(p, 'الفريق خلّص — اعتمد المنتج', p.links.price));
   }
+  if (role === 'abuali') {
+    const t = sheets.abu_price;
+    watchSheet('abu_price');
+    if (t) {
+      const col = re => t.head.findIndex(h => re.test(h)), val = (r, i) => i < 0 ? '' : String(Array.isArray(r.c[i]) ? r.c[i][0] : r.c[i]);
+      const iTodo = col(/المطلوب منك/), iName = col(/^✏️ اسم المنتج/), iFull = col(/^🔒 اسم المنتج/), iW = col(/الوزن/), iCode = col(/كود الطلب/), iSku = col(/SKU/), iStage = col(/جاهز للمرحلة الأولى/), iAppr = col(/الاعتماد النهائي/), iProfit = col(/صافي الربح/);
+      // الشيت نفسه بقى فيه اللي «جاهز للاعتماد» ← نشيل المكرر اللي جاي من المتابعة
+      for (let k = T.length - 1; k >= 0; k--) if (T[k].title === 'الفريق خلّص — اعتمد المنتج') T.splice(k, 1);
+      t.rows.forEach(r => {
+        const todo = val(r, iTodo);
+        if (!/^(①|②|🆕|⚠️ ناقص|⛔ نزل وناقص)/.test(todo) || /^(📦|➕)/.test(val(r, iW)) || r.c.some(x => /^➕ اضغط/.test(String(Array.isArray(x) ? x[0] : x)))) return;
+        const name = val(r, iFull) || (val(r, iName).includes(val(r, iW)) ? val(r, iName) : val(r, iName) + ' ' + val(r, iW)).trim() || '—', profit = parseFloat(val(r, iProfit));
+        const base = { kind: 'prod', name, meta: [val(r, iSku), val(r, iCode), isNaN(profit) ? '' : 'ربح ' + profit].filter(Boolean).join(' • '), warn: profit < 0 ? '⚠️ الربح بالسالب' : '', find: val(r, iSku) || val(r, iCode) };
+        if (/^①/.test(todo)) T.push({ ...base, title: '🚀 نزّل المنتج للفريق (جاهز للمرحلة الأولى)', acts: [{ label: '🚀 نزّله للفريق', tab: 'abu_price', row: r.r, i: iStage, value: 'TRUE' }] });
+        else if (/^②/.test(todo)) T.push({ ...base, rev: (data.products.find(p => p.sku === val(r, iSku)) || {}).links, title: '✅ الفريق خلّص — راجع واعتمد', acts: [{ label: '✅ معتمد', tab: 'abu_price', row: r.r, i: iAppr, value: 'معتمد' }, { label: '🔁 مطلوب تعديل', tab: 'abu_price', row: r.r, i: iAppr, value: 'مطلوب تعديل', soft: 1 }, { label: '⛔ مرفوض', tab: 'abu_price', row: r.r, i: iAppr, value: 'مرفوض', soft: 1, ask: 'ترفض المنتج ده؟' }] });
+        else T.push({ ...base, title: '✏️ كمّل بيانات المنتج في التسعير', note: todo.replace(/^\S+\s*/, '').replace(/^(نزل و)?ناقص:\s*/, ''), tone: 'bad' });
+      });
+    }
+  }
   if (role === 'abdullah') {
     R.filter(r => !done(r.abd)).forEach(r => req(r, /شغال/.test(r.abd) ? 'كمّل البحث عن عروض' : 'ابدأ البحث عن عروض واقتراحات', r.links.abd, /شغال/.test(r.abd) ? 'wait' : ''));
     P.filter(p => (p.seoSt === 'جاهز لمراجعة عبدالله' && p.review !== 'موافق') || (p.seoSt === 'تم' && !p.review))
@@ -293,6 +313,14 @@ function render() {
   const q = $('#fq'); if (q) { q.oninput = e => { ui.q = e.target.value; renderList(); }; }
   ['#fc', '#fs'].forEach(id => { const el = $(id); if (el) el.onchange = e => { ui[id === '#fc' ? 'cat' : 'st'] = e.target.value; renderList(); }; });
   document.querySelectorAll('[data-copy]').forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.copy); toast('اتنسخ ✓ — الصقه في محادثة Claude'); } catch (e) { toast('مقدرتش أنسخ — انسخه بإيدك'); } });
+  document.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
+    const a = JSON.parse(b.dataset.act), sh = sheets[a.tab], row = sh && sh.rows.find(x => x.r === a.row);
+    if (!row) return toast('حدّث الصفحة وجرّب تاني');
+    if (a.ask && !confirm(a.ask)) return;
+    const c = row.c[a.i], cur = Array.isArray(c) ? c[0] : c;
+    saveEdit(a.tab, row, a.i, cur, a.value).then(render); render();
+  });
+  document.querySelectorAll('[data-find]').forEach(b => b.onclick = () => { sv.q = b.dataset.find; sv.done = true; tab = 's:abu_price'; render(); });
   const sq = $('#sq'); if (sq) { sq.oninput = e => { sv.q = e.target.value; paintSheet(); }; }
   const sd = $('#sd'); if (sd) sd.onchange = e => { sv.done = e.target.checked; paintSheet(); };
   if (tab.startsWith('s:')) paintSheet();
@@ -308,7 +336,7 @@ function watchSheet(key) {
   sheetSubs[key] = onSnapshot(doc(db, 'tabs', key), s => {
     if (!s.exists()) return;
     try { sheets[key] = JSON.parse(s.data().json); sheets[key].updated = s.data().updated; } catch (e) { return; }
-    if (tab === 's:' + key) render();
+    if (tab === 's:' + key || tab === 'mine') render();
   });
 }
 function viewSheet(key) {
@@ -436,7 +464,7 @@ function watchMyEdits() {
     s.docs.map(d => d.data()).filter(d => Date.parse(d.at) > since).sort((a, b) => a.at < b.at ? -1 : 1)
       .forEach(d => { m[d.tab + '|' + d.row + '|' + d.col] = { value: d.value, status: d.status, msg: d.msg || '' }; });
     myEdits = m;
-    if (tab.startsWith('s:')) paintSheet();
+    if (tab.startsWith('s:')) paintSheet(); else if (tab === 'mine') render();
   }, () => {});
 }
 let toastT;
@@ -454,8 +482,17 @@ function viewMine(role, T) {
   Object.keys(groups).forEach(g => {
     h += `<div class="sec"><h2>${esc(g)}</h2><span class="c">${groups[g].length}</span></div><div class="cards">`;
     groups[g].forEach(t => {
-      h += `<div class="card task"><div class="what"><div class="t">${esc(t.name || '—')}</div><div class="m">${esc(t.meta)}</div></div>`
-        + (t.link ? `<a class="go" href="${esc(t.link)}" target="_blank" rel="noopener">افتح ↗</a>` : '') + '</div>';
+      const acts = (t.acts || []).map(a => {
+        const sh = sheets[a.tab], pe = sh && myEdits[a.tab + '|' + a.row + '|' + sh.colIdx[a.i]];
+        if (pe && pe.value === a.value && !/conflict|error/.test(pe.status)) return `<span class="go wait">${pe.status === 'applied' ? '✓ اتسجل' : '⏳ بيتسجل في الشيت…'}</span>`;
+        if (pe && /conflict|error/.test(pe.status) && pe.value === a.value) return `<span class="emsg">⚠️ ${esc(pe.msg || 'متسجلش')}</span>`;
+        if (pe && !/conflict|error/.test(pe.status)) return '';
+        return `<button class="go${a.soft ? ' soft' : ''}" data-act="${esc(JSON.stringify(a))}">${esc(a.label)}</button>`;
+      }).join('');
+      h += `<div class="card task${t.acts || t.find ? ' col' : ''}"><div class="what"><div class="t">${esc(t.name || '—')}</div><div class="m">${esc(t.meta)}${t.warn ? ` <span style="color:var(--bad)">${esc(t.warn)}</span>` : ''}</div>${t.note ? `<div class="m" style="color:var(--bad)">ناقص: ${esc(t.note)}</div>` : ''}</div><div class="acts">`
+        + (t.rev ? `<span class="links" style="margin:0;flex-basis:100%">${link(t.rev.final, '📋 الصفحة الجاهزة')}${link(t.rev.descDoc, '✍️ الوصف')}${link(t.rev.seoDoc, '🔎 السيو')}${link(t.rev.images, '📸 الصور')}${link(t.rev.store, '🏪 على المتجر')}</span>` : '')
+        + acts + (t.find ? `<button class="go soft" data-find="${esc(t.find)}">افتح في التسعير</button>` : '')
+        + (t.link ? `<a class="go${t.acts ? ' soft' : ''}" href="${esc(t.link)}" target="_blank" rel="noopener">افتح ↗</a>` : '') + '</div></div>';
     });
     h += '</div>';
   });
