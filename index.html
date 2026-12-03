@@ -247,7 +247,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '25';
+const APP_V = '26';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -669,13 +669,14 @@ function docRows(sku, key) {
   const I = { sku: col(/^🔒 SKU/), key: col(/البند/), val: col(/^✏️ الكلام/), hint: col(/الإرشاد/), type: col(/نوع/), name: col(/اسم المنتج/) };
   return { t, I, v, rows: t.rows.filter(r => v(r, I.sku).trim() === sku) };
 }
-function docState(t, r, i) {   // القيمة اللي تتعرض + حالة الحفظ
+function docState(t, r, i, clr) {   // القيمة اللي تتعرض + حالة الحفظ
   const cur = String((Array.isArray(r.c[i]) ? r.c[i][0] : r.c[i]) ?? ''), pe = myEdits[t.key + '|' + r.r + '|' + t.colIdx[i]];
   if (!pe || (pe.status === 'applied' && pe.value === cur)) return { value: cur, st: '' };
+  if (clr && pe.status === 'applied') return { value: '', st: 'ok', okMsg: '✓ اللينك اتحط — هيظهر في القايمة فوق' };   // خانة «هيبرة جديدة» بتفضى بعد التنفيذ
   if (/conflict|error/.test(pe.status)) return { value: cur, st: 'bad', msg: pe.msg || 'متسجلش', tried: pe.value };
   return { value: pe.value, st: pe.status === 'applied' ? 'ok' : 'wait' };
 }
-const docTag = s => s.st === 'bad' ? `<span class="emsg">⚠️ ${esc(s.msg)}</span>` : s.st === 'wait' ? '<span class="dst">⏳ بيتحفظ في ملف الدوكس…</span>' : s.st === 'ok' ? '<span class="dst ok">✓ اتحفظ</span>' : '';
+const docTag = s => s.st === 'bad' ? `<span class="emsg">⚠️ ${esc(s.msg)}</span>` : s.st === 'wait' ? '<span class="dst">⏳ بيتحفظ في ملف الدوكس…</span>' : s.st === 'ok' ? `<span class="dst ok">${s.okMsg || '✓ اتحفظ'}</span>` : '';
 function viewDoc() {
   const key = docKey(), sku = docSku(), D = DOCS[key] || DOCS.aly_doc;
   watchSheet(key); watchSheet(D.prod);
@@ -692,7 +693,7 @@ function viewDoc() {
     const type = d.v(r, d.I.type), key = d.v(r, d.I.key), hint = d.v(r, d.I.hint);
     if (type === 'عنوان') { h += `<h3 class="dh">${esc(key)}</h3>`; return; }
     if (type !== 'كتابة') { h += `<div class="df lk"><label>${esc(key)}</label><div class="dlock" data-dl="${r.r}">${esc(d.v(r, d.I.val)).replace(/\n/g, '<br>')}</div>${hint ? `<small>${esc(hint)}</small>` : ''}</div>`; return; }
-    const s = docState(d.t, r, d.I.val);
+    const s = docState(d.t, r, d.I.val, /^🔗 هيبرة جديدة/.test(key));
     h += `<div class="df"><label>${esc(key)}</label><textarea data-dr="${r.r}" rows="1" dir="auto" ${can ? '' : 'disabled'}>${esc(s.value)}</textarea><div class="dfoot">${hint ? `<small>${esc(hint)}</small>` : ''}<span data-ds="${r.r}">${docTag(s)}</span></div></div>`;
   });
   return h + '</div>';
@@ -703,14 +704,15 @@ function refreshDoc() {   // تحديث من غير ما نقطع الكتابة
   d.rows.forEach(r => {
     const lk = document.querySelector(`[data-dl="${r.r}"]`); if (lk) { lk.innerHTML = esc(d.v(r, d.I.val)).replace(/\n/g, '<br>'); return; }
     const ta = document.querySelector(`textarea[data-dr="${r.r}"]`), tg = document.querySelector(`[data-ds="${r.r}"]`); if (!ta) return;
-    const s = docState(d.t, r, d.I.val);
+    const s = docState(d.t, r, d.I.val, /^🔗 هيبرة جديدة/.test(d.v(r, d.I.key)));
     if (tg) tg.innerHTML = docTag(s);
     if (document.activeElement !== ta && s.st !== 'bad' && ta.value !== s.value && !ta.dataset.dirty) { ta.value = s.value; autoH(ta); }
   });
 }
 function docSave(ta) {
   const d = docRows(docSku()), r = d && d.rows.find(x => String(x.r) === ta.dataset.dr); if (!r) return toast('حدّثي الصفحة وجربي تاني');
-  const s = docState(d.t, r, d.I.val), value = ta.value.replace(/\s+$/, '');
+  const clr = /^🔗 هيبرة جديدة/.test(d.v(r, d.I.key)), s = docState(d.t, r, d.I.val, clr), value = ta.value.replace(/\s+$/, '');
+  if (clr && s.st === 'wait') return toast('استني الهيبرة اللي قبلها تتحط الأول');
   if (value === s.value.replace(/\s+$/, '') && s.st !== 'bad') return;
   saveEdit(docKey(), r, d.I.val, s.value, value).then(refreshDoc); refreshDoc();
 }

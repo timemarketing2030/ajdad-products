@@ -60,6 +60,7 @@ function appApply_(ss, q) {
     let why;
     try { why = appDocWrite_(sh, row, val); } catch (err) { why = 'مقدرتش أكتب في ملف الوصف: ' + err.message; }
     if (why) cell.setValue(old);
+    else if (String(sh.getRange(row, 3).getDisplayValue()).indexOf('🔗 هيبرة جديدة') === 0) cell.setValue('');   // اتنفذت ← الخانة تفضى للي بعدها
     return why;
   }
   // نفس اللي بيحصل لما يعدّل بإيده — والتنبيهات (toast) بنجمعها علشان ترجع للتطبيق
@@ -138,6 +139,7 @@ function appDocsPush_() {
   act.slice(0, 15).forEach(function (a) {
     let ts;
     try { ts = DriveApp.getFileById(a.id).getLastUpdated().getTime(); } catch (err) { return; }
+    if (cfg.seo) { try { const did = docIdOf_(sh.getRange(a.row, seoCols_(sh).DESC).getValue()); if (did) ts = ts + '|' + DriveApp.getFileById(did).getLastUpdated().getTime(); } catch (err) {} }   // ملف الوصف (الهيبرة) كمان
     const keep = old.filter(x => x[0] === a.sku);
     if ((seen[a.sku] === ts && keep.length) || Date.now() - t0 > 40000) { rows = rows.concat(keep); if (seen[a.sku]) now[a.sku] = seen[a.sku]; return; }
     try { rows = rows.concat(cfg.seo ? appSeoRows_(a.id, a.sku, a.name, sh, a.row) : appDocRows_(a.id, a.sku, a.name)); now[a.sku] = ts; changed = true; }
@@ -159,7 +161,7 @@ function appDocWrite_(sh, row, val) {
   const id = docIdOf_(urlsOf_(ps.getRange(3 + i, cfg.linkCol, 1, 1))[0]);
   if (!id) return 'الملف لسه متعملش';
   if (ps.getRange(3 + i, cfg.statusCol).getDisplayValue() === 'تم') return 'المنتج حالته «تم» — لو محتاجة تعدّلي افتحي ملف الدوكس';
-  if (cfg.seo) return appSeoWrite_(id, r, val);
+  if (cfg.seo) return appSeoWrite_(id, r, val, ps, 3 + i);
   const lock = LockService.getDocumentLock();
   try { lock.waitLock(20000); } catch (err) { return 'الملف مشغول — جربي تاني بعد دقيقة'; }
   try {
@@ -204,9 +206,51 @@ function appSeoRows_(docId, sku, name, sh, row) {
   let chk = [];
   try { chk = seoChecks_(body, kws); } catch (err) {}
   out.push([sku, 9, '📏 التشيك', chk.map(r => r[1]).join('\n'), 'لما كله يبقى ✅ ينفع يروح لعبدالله', 'قفل', name]);
+  // 🔗 هيبرة الوصف: ملف الوصف اللي عند كرستينا (بيوصل لما عليا تخلص)
+  let did = '';
+  try { did = docIdOf_(sh.getRange(row, seoCols_(sh).DESC).getValue()); } catch (err) {}
+  if (did) {
+    const db = DocumentApp.openById(did).getBody(), t = db.editAsText(), full = t.getText(), links = [];
+    const idx = t.getTextAttributeIndices();
+    idx.forEach(function (st, k) {
+      const u = t.getLinkUrl(st);
+      if (!u) return;
+      const en = k + 1 < idx.length ? idx[k + 1] : full.length;
+      const last = links[links.length - 1];
+      if (last && last.u === u && last.en === st) { last.en = en; last.w += full.slice(st, en); } else links.push({ u: u, en: en, w: full.slice(st, en) });
+    });
+    out.push([sku, 20, '🔗 هيبرة الوصف', '', '', 'عنوان', name]);
+    out.push([sku, 21, '📝 الوصف (من عليا)', full, 'ده النص اللي بتتحط فيه اللينكات', 'قفل', name]);
+    out.push([sku, 22, '🔗 اللينكات اللي اتحطت (' + links.length + ')', links.map(l => l.w.trim() + ' ← ' + l.u).join('\n') || 'لسه مفيش ولا لينك', 'لازم لينك واحد على الأقل قبل «تم النهائي»', 'قفل', name]);
+    out.push([sku, 23, '🔗 هيبرة جديدة', '', 'اكتبي الكلمة زي ما هي في الوصف، بعدها = وبعدها الرابط. مثال: دهن عود = https://ajdad2030.com/… (كل هيبرة في سطر)', 'كتابة', name]);
+  }
   return out;
 }
-function appSeoWrite_(id, r, val) {
+function appSeoWrite_(id, r, val, sh, row) {
+  if (Number(r[1]) === 23) {   // 🔗 هيبرة: «الكلمة = الرابط» ← لينك على أول مكان للكلمة مفيهوش لينك في ملف الوصف
+    const did = docIdOf_(sh.getRange(row, seoCols_(sh).DESC).getValue());
+    if (!did) return 'الوصف لسه موصلش من عليا';
+    const jobs = [];
+    const lines = String(val).split(/\n+/).map(x => x.trim()).filter(String);
+    for (let k = 0; k < lines.length; k++) {
+      const m = lines[k].match(/^(.+?)\s*(?:=|←)\s*(https?:\/\/\S+)$/);
+      if (!m) return 'السطر ده مش مفهوم: «' + lines[k].slice(0, 60) + '» — اكتبي: الكلمة = الرابط';
+      jobs.push([m[1].trim(), m[2]]);
+    }
+    if (!jobs.length) return 'اكتبي: الكلمة = الرابط';
+    const doc = DocumentApp.openById(did), body = doc.getBody();
+    for (let k = 0; k < jobs.length; k++) {
+      let hit = body.findText(escRe_(jobs[k][0])), done = false;
+      while (hit && !done) {
+        const tx = hit.getElement().asText(), a = hit.getStartOffset(), b = hit.getEndOffsetInclusive();
+        if (!tx.getLinkUrl(a)) { tx.setLinkUrl(a, b, jobs[k][1]); done = true; }
+        else hit = body.findText(escRe_(jobs[k][0]), hit);
+      }
+      if (!done) { doc.saveAndClose(); return 'مش لاقي «' + jobs[k][0] + '» في الوصف (أو كل أماكنها متهيبرة) — اكتبيها زي ما هي في النص بالظبط' + (k ? ' — اللي قبلها اتحط' : ''); }
+    }
+    doc.saveAndClose();
+    return '';
+  }
   const f = appSeoFields_()[Number(r[1]) - 1];
   if (!f || f[1] !== r[2]) return 'الخانة مش معروفة — حدّثي وجربي تاني';
   const doc = DocumentApp.openById(id), b = boxAfter_(doc.getBody(), f[0]);
