@@ -160,6 +160,7 @@ table.sheet{border-collapse:separate;border-spacing:0;font-size:12.5px;min-width
 .pm .st.ok{color:var(--ok);font-weight:700}.pm .st.wait{color:var(--gold);font-weight:700}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.chipk{font-size:12px;border:1px solid var(--line);border-radius:20px;padding:2px 9px;color:var(--muted)}.chipk.warn{color:var(--bad);border-color:var(--bad)}.chipk.ok{color:var(--ok);border-color:var(--ok)}
 .ain{display:inline-flex;gap:6px;flex:1;min-width:220px}.ain input{flex:1;min-width:0;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font:inherit;background:var(--card);color:var(--ink)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:0 12px}
 .dh{margin:18px 0 6px;font-size:15px;color:var(--gold)}.dh:first-child{margin-top:0}
 .df{margin:10px 0}.df label{display:block;font-weight:700;font-size:13.5px;margin-bottom:4px}.df textarea{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:10px;padding:9px 11px;font:inherit;line-height:1.7;background:var(--card);color:var(--ink);resize:none;overflow:hidden}.df textarea:focus{outline:2px solid var(--gold);border-color:transparent}
 .df small{color:var(--muted);font-size:12px}.dfoot{display:flex;justify-content:space-between;gap:10px;margin-top:3px}.dst{font-size:12px;color:var(--gold);white-space:nowrap}.dst.ok{color:var(--ok)}
@@ -244,7 +245,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '20';
+const APP_V = '21';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -701,23 +702,61 @@ function docSave(ta) {
 }
 /* ---------- ➕ طلب جديد (أبو علي) — بيتكتب في تاب «الطلبات والاستلام» زي ما بيكتبه بإيده ---------- */
 const nr = { open: false, name: '', path: '', notes: '' };
+const np = { open: false, code: '', name: '', weight: '', cost: '', before: '', after: '', ship: '', top: '', heart: '', base: '' };
 function newReqBlock() {
   watchSheet('abu_reqs');
   const pe = myEdits['abu_reqs|0|0'];
-  const paths = [...new Set((data.requests || []).map(r => String(r.path || '').trim()).filter(Boolean))].sort();
+  const paths = (data.cats && data.cats.length ? [...new Set(data.cats)] : [...new Set((data.requests || []).map(r => String(r.path || '').trim()).filter(Boolean))]).sort();   // كل الأقسام المفعّلة من تاب الأقسام
   let st = '';
   if (pe && /conflict|error/.test(pe.status)) st = `<span class="emsg">⚠️ ${esc(pe.msg || 'الطلب متسجلش')}</span>`;
   else if (pe && pe.status !== 'applied') st = '<span class="dst">⏳ الطلب بيتسجل في الشيت…</span>';
   else if (pe && pe.status === 'applied') st = '<span class="dst ok">✓ الطلب اتسجل — هيظهر في الطلبات وعند عبدالله وكرستينا خلال دقايق</span>';
-  if (!nr.open) return `<div style="margin-bottom:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="go" id="nrOpen">➕ طلب جديد</button>${st}</div>`;
+  const pp = myEdits['abu_price|0|0'];
+  let pst = '';
+  if (pp && /conflict|error/.test(pp.status)) pst = `<span class="emsg">⚠️ ${esc(pp.msg || 'المنتج متسجلش')}</span>`;
+  else if (pp && pp.status !== 'applied') pst = '<span class="dst">⏳ المنتج بيتسجل في التسعير…</span>';
+  else if (pp && pp.status === 'applied') pst = '<span class="dst ok">✓ المنتج اتسجل في التسعير — كارت «نزّله للفريق» هيظهر خلال دقايق</span>';
+  if (np.open) {
+    const open = (data.requests || []).filter(r => !/اتقفل|خلص/.test(r.stage || ''));
+    const rq = open.find(r => r.code === np.code), perf = rq && /^(العطور|مخمريات)/.test(rq.path || '');
+    const F = (id, label, ph, val, half) => `<div class="df${half ? ' half' : ''}"><label>${label}</label><textarea id="${id}" rows="1" dir="auto" placeholder="${ph}">${esc(val)}</textarea></div>`;
+    return `<div class="card" style="margin-bottom:14px" id="npForm"><h3 class="dh">💰 منتج جديد لطلب (تسعير)</h3>
+      <div class="df"><label>الطلب</label><select id="npCode" class="sq" style="width:100%"><option value="">اختار الطلب…</option>${open.map(r => `<option value="${esc(r.code)}" ${np.code === r.code ? 'selected' : ''}>${esc(r.code + ' — ' + r.name)}</option>`).join('')}</select></div>
+      ${F('npName', 'اسم المنتج', 'من اقتراحات عبدالله أو اكتبه', np.name)}
+      <div class="grid2">${F('npWeight', 'الوزن / الحجم', 'مثلاً: 100 مل', np.weight, 1)}${F('npCost', 'التكلفة', '0', np.cost, 1)}${F('npBefore', 'السعر قبل الخصم', '0', np.before, 1)}${F('npAfter', 'السعر بعد الخصم (على المتجر)', '0', np.after, 1)}</div>
+      <div class="df"><label>شحن مجاني؟</label><select id="npShip" class="sq"><option value="">—</option><option ${np.ship === 'نعم' ? 'selected' : ''}>نعم</option><option ${np.ship === 'لا' ? 'selected' : ''}>لا</option></select></div>
+      ${perf ? '<h3 class="dh">🌸 النوتات العطرية (لازم للعطور والمخمريات)</h3>' + F('npTop', 'الافتتاحية (المقدمة)', '', np.top) + F('npHeart', 'القلب', '', np.heart) + F('npBase', 'القاعدة', '', np.base) : ''}
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="go" id="npSave">سجّل المنتج في التسعير</button><button class="go soft" id="npCancel">إلغاء</button><small style="color:var(--muted)">الربح و«ناقص إيه» بيتحسبوا في الشيت زي العادة — وبعدها تضغط «🚀 نزّله للفريق» من الكارت.</small></div></div>`;
+  }
+  if (!nr.open) return `<div style="margin-bottom:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="go" id="nrOpen">➕ طلب جديد</button><button class="go soft" id="npOpen">💰 منتج جديد لطلب</button>${st}${pst}</div>`;
   return `<div class="card" style="margin-bottom:14px" id="nrForm"><h3 class="dh">➕ طلب جديد</h3>
     <div class="df"><label>ابحث عن… (المنتج أو العائلة)</label><textarea id="nrName" rows="1" dir="auto" placeholder="مثلاً: مخلط عود ملكي">${esc(nr.name)}</textarea></div>
-    <div class="df"><label>القسم</label><select id="nrPath" class="sq" style="width:100%"><option value="">اختار القسم…</option>${paths.map(x => `<option ${nr.path === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select><small>الأقسام اللي عليها طلبات قبل كده — قسم جديد خالص؟ ضيف الطلب من تاب «الطلبات والاستلام».</small></div>
+    <div class="df"><label>القسم</label><select id="nrPath" class="sq" style="width:100%"><option value="">اختار القسم…</option>${paths.map(x => `<option ${nr.path === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select><small>كل الأقسام المفعّلة في تاب «🗂️ الأقسام».</small></div>
     <div class="df"><label>ملاحظاتك (اختياري)</label><textarea id="nrNotes" rows="1" dir="auto">${esc(nr.notes)}</textarea></div>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="go" id="nrSave">سجّل الطلب</button><button class="go soft" id="nrCancel">إلغاء</button>${st}</div></div>`;
 }
 function bindNewReq() {
   const o = $('#nrOpen'); if (o) o.onclick = () => { nr.open = true; render(); };
+  const po = $('#npOpen'); if (po) po.onclick = () => { np.open = true; render(); };
+  const pf = $('#npForm');
+  if (pf) {
+    const g = id => { const el = $('#' + id); return el ? el.value : ''; };
+    const keepP = () => { np.name = g('npName'); np.weight = g('npWeight'); np.cost = g('npCost'); np.before = g('npBefore'); np.after = g('npAfter'); np.ship = g('npShip'); if ($('#npTop')) { np.top = g('npTop'); np.heart = g('npHeart'); np.base = g('npBase'); } };
+    pf.oninput = keepP;
+    pf.onchange = ev => { keepP(); if (ev.target.id === 'npCode') { np.code = ev.target.value; render(); } };
+    pf.querySelectorAll('textarea').forEach(ta => { autoH(ta); ta.addEventListener('input', () => autoH(ta)); });
+    $('#npCancel').onclick = () => { np.open = false; render(); };
+    $('#npSave').onclick = async () => {
+      keepP();
+      if (!np.code) return toast('اختار الطلب');
+      if (!np.name.trim()) return toast('اكتب اسم المنتج');
+      const value = JSON.stringify({ code: np.code, name: np.name.trim(), weight: np.weight, cost: np.cost, before: np.before, after: np.after, ship: np.ship, top: np.top, heart: np.heart, base: np.base });
+      myEdits['abu_price|0|0'] = { value, status: 'pending' };
+      Object.assign(np, { open: false, name: '', weight: '', cost: '', before: '', after: '', top: '', heart: '', base: '' }); render();
+      try { await addDoc(collection(db, 'edits'), { tab: 'abu_price', row: 0, col: 0, old: '', value, sig: '[]', by: me.email, at: new Date().toISOString(), status: 'pending' }); }
+      catch (e) { myEdits['abu_price|0|0'] = { value, status: 'error', msg: 'مقدرتش أبعت المنتج: ' + (e.code || e.message) }; render(); }
+    };
+  }
   const f = $('#nrForm'); if (!f) return;
   const keep = () => { nr.name = $('#nrName').value; nr.path = $('#nrPath').value; nr.notes = $('#nrNotes').value; };
   f.oninput = keep; f.onchange = keep;
