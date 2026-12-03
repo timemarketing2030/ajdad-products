@@ -244,7 +244,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '17';
+const APP_V = '18';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -259,8 +259,8 @@ function tasksFor(role) {
   const req = (r, title, link, tone) => T.push({ kind: 'req', title, name: r.name, meta: r.code + ' • ' + r.path, link, tone });
   const prod = (p, title, link, tone) => T.push({ kind: 'prod', title, name: p.name, meta: p.sku + (p.cat ? ' • ' + p.cat : ''), link, tone });
   if (role === 'abuali') {
-    R.filter(r => /دورك/.test(r.stage)).forEach(r => req(r, 'سعّر اقتراحات عبدالله وضيف المنتجات', r.links.abu || r.links.price));
-    R.filter(r => /اختار القسم/.test(r.stage)).forEach(r => req(r, 'اختار القسم الرئيسي والفرعي للطلب', r.links.abu, 'bad'));
+    R.filter(r => /دورك/.test(r.stage)).forEach(r => T.push({ kind: 'req', title: 'سعّر اقتراحات عبدالله وضيف المنتجات', name: r.name, meta: r.code + ' • ' + r.path, find: r.code, ftab: 'abu_price', flabel: 'افتح في التسعير' }));
+    R.filter(r => /اختار القسم/.test(r.stage)).forEach(r => T.push({ kind: 'req', title: 'اختار القسم الرئيسي والفرعي للطلب', name: r.name, meta: r.code + ' • ' + r.path, find: r.code, ftab: 'abu_reqs', flabel: 'افتح في الطلبات', tone: 'bad' }));
     P.filter(p => /جاهز/.test(p.ready) && !/⏳/.test(p.ready)).forEach(p => prod(p, 'الفريق خلّص — اعتمد المنتج', p.links.price));
   }
   if (role === 'abuali') {
