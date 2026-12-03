@@ -80,6 +80,7 @@ function appApply_(ss, q) {
  * جدول «اكتبي هنا» في ملف وصف كل منتج شغال ← تاب مخفي «_وصف_التطبيق» (صف لكل بند) ← التطبيق بيعرضه فورم.
  * اللي عليا تكتبه في التطبيق بيرجع يتكتب في نفس خانة الدوكس — الدوكس هو الأصل، وكل حاجة تانية (الوصف الجاهز، التشيك) زي ما هي. */
 const APP_DOCS = '_وصف_التطبيق';
+const APP_DOCS_DEMO = ['Prf_001'];   // منتج خلصان بيتعرض في التطبيق كمعاينة لشكل المحرر (إسلام بس، ومن غير كتابة)
 const APP_DOCS_HEAD = ['🔒 SKU', '🔒 صف الـ SKU', '🔒 البند', '✏️ الكلام', '🔒 الإرشاد', '🔒 نوع', '🔒 اسم المنتج'];
 function appDocsSheet_(ss) {
   let sh = ss.getSheetByName(APP_DOCS);
@@ -123,7 +124,8 @@ function appDocsPush_() {
   const act = [];
   data.forEach(function (r, i) {
     const id = docIdOf_(urls[i]);
-    if (!id || r[cfg.statusCol - 1] === 'تم' || /^(↳|✔️)/.test(r[cfg.turnCol - 1])) return;
+    const demo = APP_DOCS_DEMO.indexOf(String(r[0]).trim()) !== -1;   // 👁 معاينة (للقراءة بس)
+    if (!id || (!demo && (r[cfg.statusCol - 1] === 'تم' || /^(↳|✔️)/.test(r[cfg.turnCol - 1])))) return;
     act.push({ sku: String(r[0]).trim(), name: r[1], id: id });
   });
   const props = PropertiesService.getDocumentProperties();
@@ -156,6 +158,7 @@ function appDocWrite_(sh, row, val) {
   if (i === -1) return 'المنتج مش موجود في الشيت';
   const id = docIdOf_(urlsOf_(ps.getRange(3 + i, cfg.linkCol, 1, 1))[0]);
   if (!id) return 'ملف الوصف لسه متعملش';
+  if (ps.getRange(3 + i, cfg.statusCol).getDisplayValue() === 'تم') return 'المنتج حالته «تم» — لو محتاجة تعدّلي افتحي ملف الدوكس';
   const lock = LockService.getDocumentLock();
   try { lock.waitLock(20000); } catch (err) { return 'الملف مشغول — جربي تاني بعد دقيقة'; }
   try {

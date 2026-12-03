@@ -243,7 +243,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '14';
+const APP_V = '15';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -600,6 +600,12 @@ function viewMine(role, T) {
     return `<h1>أهلاً ${esc(me.name)} 👋</h1><p class="sub">${esc(ROLES[role])} — على الفريق دلوقتي ${tot} حاجة. اختار حد من «شوف التطبيق بعين» أو افتح تاب «الفريق».</p>` + statsBlock();
   }
   let h = `<h1>${viewAs ? 'مطلوب من ' + esc(who) : 'أهلاً ' + esc(who) + ' 👋'}</h1><p class="sub">${esc(ROLES[role] || '')}${T.length ? ' — عليك ' + T.length + ' حاجة' : ''}</p>`;
+  if (me.role === 'admin' && role === 'aliaa') {   // 👁 إسلام: معاينة شكل محرر الوصف على منتج خلصان (للقراءة بس)
+    watchSheet('aly_doc');
+    const dt = sheets.aly_doc, i0 = dt ? dt.head.findIndex(x => /^🔒 SKU/.test(x)) : -1, busy = T.map(x => x.doc).filter(Boolean);
+    const demo = dt && [...new Set(dt.rows.map(r => String((Array.isArray(r.c[i0]) ? r.c[i0][0] : r.c[i0]) ?? '').trim()))].filter(x => x && !busy.includes(x))[0];
+    if (demo) h += `<div class="card task col" style="margin-bottom:14px"><div class="what"><div class="t">👁 معاينة محرر الوصف</div><div class="m">ده اللي عليا هتشوفه لما تضغط «اكتبي الوصف هنا» — على منتج خلصان (${esc(demo)})، للقراءة بس</div></div><div class="acts"><button class="go" data-doc="${esc(demo)}">افتح المعاينة</button></div></div>`;
+  }
   if (!T.length) return h + '<div class="card empty"><div class="big">👌</div>مفيش عليك حاجة دلوقتي — أول ما يجيلك شغل هيظهر هنا</div>';
   const groups = {};
   T.forEach(t => (groups[t.title] = groups[t.title] || []).push(t));
@@ -652,7 +658,9 @@ function viewDoc(sku) {
     <p class="sub">نفس جدول «اكتبي هنا» اللي في ملف الوصف. اكتبي في الخانة واخرجي منها — بتتحفظ لوحدها في ملف الدوكس خلال دقيقة أو اتنين، والتشيك بيتحدّث بعدها.</p>`;
   if (!d) return h + '<div class="spin"></div>';
   if (!d.rows.length) return h + '<div class="card empty"><div class="big">⏳</div>الملف لسه بيتجهّز للتطبيق — بيظهر هنا خلال دقايق من إنشاء ملف الوصف. (المنتج اللي حالته «تم» مش بيظهر هنا)</div>';
-  const can = me.role === 'admin' || (!viewAs && (d.t.roles || []).includes(me.role));
+  const pr = sheets.aly_prod, isDone = pr && pr.rows.some(r => { const g = re => { const i = pr.head.findIndex(x => re.test(x)), c = r.c[i]; return String((Array.isArray(c) ? c[0] : c) ?? '').trim(); }; return g(/SKU/) === sku && g(/^✏️ الحالة/) === 'تم'; });
+  const can = !isDone && (me.role === 'admin' || (!viewAs && (d.t.roles || []).includes(me.role)));
+  if (isDone) h += '<div class="card" style="margin-bottom:12px;border-color:var(--gold)">👁 معاينة للقراءة بس — المنتج ده حالته «تم». المنتج اللي لسه شغال بيتكتب فيه عادي.</div>';
   h += '<div class="card" id="docform">';
   d.rows.forEach(r => {
     const type = d.v(r, d.I.type), key = d.v(r, d.I.key), hint = d.v(r, d.I.hint);
