@@ -35,7 +35,7 @@ function appApply_(ss, q) {
   const sh = ss.getSheets().filter(s => s.getSheetId() === gid)[0];
   if (!sh) return 'التاب مش موجود';
   const head = sh.getRange(2, 1, 1, sh.getLastColumn()).getDisplayValues()[0];
-  if (!/^✏️/.test(String(head[col - 1] || ''))) return 'الخانة دي مش للتعديل';
+  if (!/^(✏️|✅ الحالة)/.test(String(head[col - 1] || ''))) return 'الخانة دي مش للتعديل';
   const keys = head.map((h, i) => /كود الطلب|SKU/.test(h) && /^🔒/.test(h) ? i : -1).filter(i => i >= 0);
   const sig = JSON.parse(q[8] || '[]');
   const match = r => keys.every((k, j) => String(r[k]).trim() === String(sig[j] == null ? '' : sig[j]).trim());
