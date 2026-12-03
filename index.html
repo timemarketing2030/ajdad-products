@@ -244,7 +244,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '18';
+const APP_V = '19';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -445,6 +445,7 @@ function render() {
   const sd = $('#sd'); if (sd) sd.onchange = e => { sv.done = e.target.checked; paintSheet(); };
   if (tab.startsWith('s:')) paintSheet();
   document.querySelectorAll('[data-doc]').forEach(b => b.onclick = () => { tab = 'd:' + (b.dataset.dkey || 'aly_doc') + ':' + b.dataset.doc; render(); scrollTo(0, 0); });
+  bindNewReq();
   const bk = $('#docback'); if (bk) bk.onclick = () => { tab = 'mine'; render(); };
   document.querySelectorAll('#docform textarea').forEach(ta => { autoH(ta); ta.oninput = () => autoH(ta); ta.onchange = () => docSave(ta); });
   document.querySelectorAll('.member').forEach(el => el.onclick = () => { viewAs = el.dataset.r; tab = 'mine'; render(); scrollTo(0, 0); });
@@ -606,6 +607,7 @@ function viewMine(role, T) {
     return `<h1>أهلاً ${esc(me.name)} 👋</h1><p class="sub">${esc(ROLES[role])} — على الفريق دلوقتي ${tot} حاجة. اختار حد من «شوف التطبيق بعين» أو افتح تاب «الفريق».</p>` + statsBlock();
   }
   let h = `<h1>${viewAs ? 'مطلوب من ' + esc(who) : 'أهلاً ' + esc(who) + ' 👋'}</h1><p class="sub">${esc(ROLES[role] || '')}${T.length ? ' — عليك ' + T.length + ' حاجة' : ''}</p>`;
+  if (role === 'abuali') h += newReqBlock();
   if (me.role === 'admin' && role === 'aliaa') {   // 👁 إسلام: معاينة شكل محرر الوصف على منتج خلصان (للقراءة بس)
     watchSheet('aly_doc');
     const dt = sheets.aly_doc, i0 = dt ? dt.head.findIndex(x => /^🔒 SKU/.test(x)) : -1, busy = T.map(x => x.doc).filter(Boolean);
@@ -696,6 +698,42 @@ function docSave(ta) {
   const s = docState(d.t, r, d.I.val), value = ta.value.replace(/\s+$/, '');
   if (value === s.value.replace(/\s+$/, '') && s.st !== 'bad') return;
   saveEdit(docKey(), r, d.I.val, s.value, value).then(refreshDoc); refreshDoc();
+}
+/* ---------- ➕ طلب جديد (أبو علي) — بيتكتب في تاب «الطلبات والاستلام» زي ما بيكتبه بإيده ---------- */
+const nr = { open: false, name: '', path: '', notes: '' };
+function newReqBlock() {
+  watchSheet('abu_reqs');
+  const pe = myEdits['abu_reqs|0|0'];
+  const paths = [...new Set((data.requests || []).map(r => String(r.path || '').trim()).filter(Boolean))].sort();
+  let st = '';
+  if (pe && /conflict|error/.test(pe.status)) st = `<span class="emsg">⚠️ ${esc(pe.msg || 'الطلب متسجلش')}</span>`;
+  else if (pe && pe.status !== 'applied') st = '<span class="dst">⏳ الطلب بيتسجل في الشيت…</span>';
+  else if (pe && pe.status === 'applied') st = '<span class="dst ok">✓ الطلب اتسجل — هيظهر في الطلبات وعند عبدالله وكرستينا خلال دقايق</span>';
+  if (!nr.open) return `<div style="margin-bottom:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="go" id="nrOpen">➕ طلب جديد</button>${st}</div>`;
+  return `<div class="card" style="margin-bottom:14px" id="nrForm"><h3 class="dh">➕ طلب جديد</h3>
+    <div class="df"><label>ابحث عن… (المنتج أو العائلة)</label><textarea id="nrName" rows="1" dir="auto" placeholder="مثلاً: مخلط عود ملكي">${esc(nr.name)}</textarea></div>
+    <div class="df"><label>القسم</label><select id="nrPath" class="sq" style="width:100%"><option value="">اختار القسم…</option>${paths.map(x => `<option ${nr.path === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select><small>الأقسام اللي عليها طلبات قبل كده — قسم جديد خالص؟ ضيف الطلب من تاب «الطلبات والاستلام».</small></div>
+    <div class="df"><label>ملاحظاتك (اختياري)</label><textarea id="nrNotes" rows="1" dir="auto">${esc(nr.notes)}</textarea></div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="go" id="nrSave">سجّل الطلب</button><button class="go soft" id="nrCancel">إلغاء</button>${st}</div></div>`;
+}
+function bindNewReq() {
+  const o = $('#nrOpen'); if (o) o.onclick = () => { nr.open = true; render(); };
+  const f = $('#nrForm'); if (!f) return;
+  const keep = () => { nr.name = $('#nrName').value; nr.path = $('#nrPath').value; nr.notes = $('#nrNotes').value; };
+  f.oninput = keep; f.onchange = keep;
+  f.querySelectorAll('textarea').forEach(ta => { autoH(ta); ta.addEventListener('input', () => autoH(ta)); });
+  $('#nrCancel').onclick = () => { nr.open = false; render(); };
+  $('#nrSave').onclick = async () => {
+    keep();
+    if (!nr.name.trim()) return toast('اكتب اسم الطلب');
+    if (!nr.path) return toast('اختار القسم');
+    const [main, sub, sub2] = nr.path.split('›').map(x => x.trim());
+    const value = JSON.stringify({ name: nr.name.trim(), main: main || '', sub: sub || '', sub2: sub2 || '', notes: nr.notes.trim() });
+    myEdits['abu_reqs|0|0'] = { value, status: 'pending' };
+    nr.open = false; nr.name = nr.notes = ''; render();
+    try { await addDoc(collection(db, 'edits'), { tab: 'abu_reqs', row: 0, col: 0, old: '', value, sig: '[]', by: me.email, at: new Date().toISOString(), status: 'pending' }); }
+    catch (e) { myEdits['abu_reqs|0|0'] = { value, status: 'error', msg: 'مقدرتش أبعت الطلب: ' + (e.code || e.message) }; render(); }
+  };
 }
 function statsBlock() {
   const R = data.requests, P = data.products;
