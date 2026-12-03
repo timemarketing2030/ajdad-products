@@ -295,7 +295,7 @@ function render() {
   const mine = tasksFor(role);
   const T = [['mine', 'مطلوب مني', BOSS(role) ? null : mine.length], ['reqs', 'الطلبات'], ['prods', 'المنتجات']];
   if (boss) T.push(['team', 'الفريق']);
-  if (boss) T.push(['salla', '🛒 الرفع على سلة']);
+  if (me.role === 'admin' && !viewAs) T.push(['salla', '🛒 الرفع على سلة']);   // لإسلام بس
   sheetTabsFor(role).forEach(t => T.push(['s:' + t.key, '📄 ' + t.title]));
   $('#tabs').innerHTML = T.map(([k, l, n]) => `<button data-t="${k}" class="${tab === k ? 'on' : ''}">${l}${n ? `<span class="n">${n}</span>` : ''}</button>`).join('');
   let h = '';
@@ -305,7 +305,7 @@ function render() {
   else if (tab === 'reqs') h += viewReqs();
   else if (tab === 'prods') h += viewProds();
   else if (tab === 'team') h += viewTeam();
-  else if (tab === 'salla') h += viewSalla();
+  else if (tab === 'salla') h += me.role === 'admin' && !viewAs ? viewSalla() : '';
   else if (tab.startsWith('s:')) h += viewSheet(tab.slice(2));
   h += `<div class="foot">${updated ? 'آخر تحديث من الشيتات: ' + new Date(updated).toLocaleString('ar-EG', { hour: 'numeric', minute: '2-digit', day: 'numeric', month: 'short' }) + ' — بيتحدّث كل 5 دقايق' : ''}</div>`;
   $('#view').innerHTML = h;
