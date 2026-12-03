@@ -247,7 +247,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '24';
+const APP_V = '25';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -450,6 +450,8 @@ function render() {
   if (tab.startsWith('s:')) paintSheet();
   document.querySelectorAll('[data-doc]').forEach(b => b.onclick = () => { tab = 'd:' + (b.dataset.dkey || 'aly_doc') + ':' + b.dataset.doc; render(); scrollTo(0, 0); });
   bindNewReq();
+  const nb = $('#ntfOn'); if (nb) nb.onclick = () => Notification.requestPermission().then(() => { render(); if (Notification.permission === 'granted') toast('الإشعارات اتفعّلت ✓ — سيب التطبيق مفتوح في تاب'); });
+  clearTimeout(window.__ntf); window.__ntf = setTimeout(notifyCheck, 800);
   document.querySelectorAll('input[data-up]').forEach(inp => inp.onchange = () => { const fs = [...inp.files]; if (fs.length) uploadImages(inp.dataset.up, fs); });
   if (document.querySelector('input[data-up]')) watchUps();
   const bk = $('#docback'); if (bk) bk.onclick = () => { tab = 'mine'; render(); };
@@ -468,7 +470,8 @@ function watchSheet(key) {
     if (!s.exists()) return;
     try { sheets[key] = JSON.parse(s.data().json); sheets[key].key = key; sheets[key].updated = s.data().updated; } catch (e) { return; }
     if (tab === 's:' + key || tab === 'mine') render();
-    else if (tab.startsWith('d:') && key === docKey()) { if ($('#docform')) refreshDoc(); else render(); }
+    clearTimeout(window.__ntf); window.__ntf = setTimeout(notifyCheck, 800);
+    if (tab.startsWith('d:') && key === docKey()) { if ($('#docform')) refreshDoc(); else render(); }
   });
 }
 function viewSheet(key) {
@@ -618,6 +621,7 @@ function viewMine(role, T) {
     return `<h1>أهلاً ${esc(me.name)} 👋</h1><p class="sub">${esc(ROLES[role])} — على الفريق دلوقتي ${tot} حاجة. اختار حد من «شوف التطبيق بعين» أو افتح تاب «الفريق».</p>` + statsBlock();
   }
   let h = `<h1>${viewAs ? 'مطلوب من ' + esc(who) : 'أهلاً ' + esc(who) + ' 👋'}</h1><p class="sub">${esc(ROLES[role] || '')}${T.length ? ' — عليك ' + T.length + ' حاجة' : ''}</p>`;
+  h += notifyBtn();
   if (role === 'abuali') h += newReqBlock();
   if (me.role === 'admin' && role === 'aliaa') {   // 👁 إسلام: معاينة شكل محرر الوصف على منتج خلصان (للقراءة بس)
     watchSheet('aly_doc');
@@ -813,6 +817,21 @@ async function uploadImages(sku, files) {
   }
   u.busy = false; render();
 }
+/* ---------- 🔔 إشعار لما ييجي عليك شغل جديد (والتطبيق مفتوح حتى لو في تاب تاني) ---------- */
+const BASE_TITLE = document.title;
+function notifyCheck() {
+  if (!me || !data.products) return;
+  let T = []; try { T = BOSS(me.role) && me.role !== 'admin' ? [] : tasksFor(me.role === 'admin' ? 'admin' : me.role); } catch (e) { return; }
+  document.title = (T.length ? '(' + T.length + ') ' : '') + BASE_TITLE;
+  const keys = T.map(t => t.title + '|' + t.name), K = 'seenTasks:' + me.email;
+  let old = null; try { old = JSON.parse(localStorage.getItem(K)); } catch (e) {}
+  try { localStorage.setItem(K, JSON.stringify(keys)); } catch (e) {}
+  if (!Array.isArray(old)) return;   // أول مرة: من غير إشعار
+  const fresh = T.filter(t => !old.includes(t.title + '|' + t.name));
+  if (!fresh.length || !('Notification' in window) || Notification.permission !== 'granted') return;
+  try { const n = new Notification('أرض الأجداد — عليك ' + (fresh.length === 1 ? 'حاجة جديدة' : fresh.length + ' حاجات جديدة'), { body: fresh.slice(0, 3).map(t => t.title + ' — ' + t.name).join('\n'), tag: 'ajdad-tasks' }); n.onclick = () => { window.focus(); tab = 'mine'; render(); n.close(); }; } catch (e) {}
+}
+const notifyBtn = () => ('Notification' in window) && Notification.permission === 'default' && !viewAs ? '<button class="go soft" id="ntfOn" style="margin-bottom:12px">🔔 فعّل الإشعارات — يوصلك تنبيه لما ييجي عليك شغل</button>' : '';
 function statsBlock() {
   const R = data.requests, P = data.products;
   const st = [[R.length, 'طلب'], [R.filter(r => /اتعمل منه/.test(r.stage)).length, 'طلب اتعمل منه منتجات'], [P.length, 'منتج في السيستم'],
