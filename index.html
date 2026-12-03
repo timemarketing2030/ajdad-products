@@ -244,12 +244,19 @@ function tasksFor(role) {
       const iTodo = col(/المطلوب منك/), iName = col(/^✏️ اسم المنتج/), iFull = col(/^🔒 اسم المنتج/), iW = col(/الوزن/), iCode = col(/كود الطلب/), iSku = col(/SKU/), iStage = col(/جاهز للمرحلة الأولى/), iAppr = col(/الاعتماد النهائي/), iProfit = col(/صافي الربح/);
       // الشيت نفسه بقى فيه اللي «جاهز للاعتماد» ← نشيل المكرر اللي جاي من المتابعة
       for (let k = T.length - 1; k >= 0; k--) if (T[k].title === 'الفريق خلّص — اعتمد المنتج') T.splice(k, 1);
+      // الطلب اللي اتضافله منتجات في التسعير خلاص ← ميتكررش في «سعّر الاقتراحات»
+      const iType = t.head.length, hasItems = {};
+      t.rows.forEach(r => { if (/^(①|②|🆕|⚠️|⛔|⏳|✅ اتسلّم|🔁)/.test(val(r, iTodo)) && !r.c.some(x => /^➕ اضغط/.test(String(Array.isArray(x) ? x[0] : x)))) hasItems[val(r, iCode)] = 1; });
+      for (let k = T.length - 1; k >= 0; k--) if (T[k].kind === 'req' && /سعّر/.test(T[k].title) && hasItems[String(T[k].meta).split(' • ')[0]]) T.splice(k, 1);
+      const iN = [col(/الافتتاحية/), col(/🌸 القلب/), col(/🌸 القاعدة/)];
+      const needNotes = r => { const rq = R.find(x => x.code === val(r, iCode)); return rq && /^(العطور|مخمريات)/.test(rq.path || '') && iN.some(i => i >= 0 && !val(r, i).trim()); };
       t.rows.forEach(r => {
         const todo = val(r, iTodo);
         if (!/^(①|②|🆕|⚠️ ناقص|⛔ نزل وناقص)/.test(todo) || /^(📦|➕)/.test(val(r, iW)) || r.c.some(x => /^➕ اضغط/.test(String(Array.isArray(x) ? x[0] : x)))) return;
         const name = val(r, iFull) || (val(r, iName).includes(val(r, iW)) ? val(r, iName) : val(r, iName) + ' ' + val(r, iW)).trim() || '—', profit = parseFloat(val(r, iProfit));
         const base = { kind: 'prod', name, meta: [val(r, iSku), val(r, iCode), isNaN(profit) ? '' : 'ربح ' + profit].filter(Boolean).join(' • '), warn: profit < 0 ? '⚠️ الربح بالسالب' : '', find: val(r, iSku) || val(r, iCode) };
-        if (/^①/.test(todo)) T.push({ ...base, title: '🚀 نزّل المنتج للفريق (جاهز للمرحلة الأولى)', acts: [{ label: '🚀 نزّله للفريق', tab: 'abu_price', row: r.r, i: iStage, value: 'TRUE' }] });
+        if (/^①/.test(todo) && needNotes(r)) T.push({ ...base, title: '✏️ كمّل بيانات المنتج في التسعير', note: '🌸 النوتات العطرية (الافتتاحية / القلب / القاعدة) — من غيرها المنتج مش هينزل للفريق', tone: 'bad' });
+        else if (/^①/.test(todo)) T.push({ ...base, title: '🚀 نزّل المنتج للفريق (جاهز للمرحلة الأولى)', acts: [{ label: '🚀 نزّله للفريق', tab: 'abu_price', row: r.r, i: iStage, value: 'TRUE' }] });
         else if (/^②/.test(todo)) T.push({ ...base, rev: (data.products.find(p => p.sku === val(r, iSku)) || {}).links, title: '✅ الفريق خلّص — راجع واعتمد', acts: [{ label: '✅ معتمد', tab: 'abu_price', row: r.r, i: iAppr, value: 'معتمد' }, { label: '🔁 مطلوب تعديل', tab: 'abu_price', row: r.r, i: iAppr, value: 'مطلوب تعديل', soft: 1 }, { label: '⛔ مرفوض', tab: 'abu_price', row: r.r, i: iAppr, value: 'مرفوض', soft: 1, ask: 'ترفض المنتج ده؟' }] });
         else T.push({ ...base, title: '✏️ كمّل بيانات المنتج في التسعير', note: todo.replace(/^\S+\s*/, '').replace(/^(نزل و)?ناقص:\s*/, ''), tone: 'bad' });
       });
