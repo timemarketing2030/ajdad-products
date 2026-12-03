@@ -635,6 +635,8 @@ function viewTeam() {
 }
 /* ---------- ✨ المنتجات اللي خلصت — معرض بالصور ---------- */
 function viewDone() {
+  // 🖼️ صور المنتجات اللي لسه مترفعتش على سلة (من فولدر الصور على الدرايف) — بتتحمّل أول ما التاب يتفتح
+  if (!unsubThumbs) unsubThumbs = onSnapshot(collection(db, 'thumbs'), s => { const m = {}; s.docs.forEach(d => { const x = d.data(); m[x.sku || d.id] = x; }); thumbs = m; if (tab === 'done') render(); }, () => {});
   const L = data.products.filter(p => /معتمد/.test(p.approve) || salla[p.sku]);
   const live = L.filter(p => salla[p.sku] && salla[p.sku].status === 'منشور').length;
   let h = `<h1>✨ المنتجات اللي خلصت</h1><p class="sub">${L.length} منتج خلّص كل المراحل${live ? ' — ' + live + ' منهم على المتجر دلوقتي' : ''}</p>`;
@@ -782,8 +784,7 @@ onAuthStateChanged(auth, async u => {
   tab = BOSS(me.role) ? 'team' : 'mine';
   render();
   watchMyEdits();
-  if (unsubThumbs) unsubThumbs();
-  unsubThumbs = onSnapshot(collection(db, 'thumbs'), s => { const m = {}; s.docs.forEach(d => { const x = d.data(); m[x.sku || d.id] = x; }); thumbs = m; if (tab === 'done') render(); }, () => {});
+  if (unsubThumbs) { unsubThumbs(); unsubThumbs = null; }
   if (unsubIdx) unsubIdx();
   unsubIdx = onSnapshot(doc(db, 'board', 'tabs'), s => { if (!s.exists()) return; try { tabIndex = JSON.parse(s.data().json); } catch (e) { return; } render(); });
   unsub = onSnapshot(doc(db, 'board', 'products'), s => {
