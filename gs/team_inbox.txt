@@ -108,7 +108,8 @@ function appDocRows_(docId, sku, name) {
     const hint = row.getNumCells() > 2 ? row.getCell(2).getText().trim() : '';
     const locked = /^🔒/.test(key) || /^🔒/.test(val.trim()) || /^(🔑|📏)/.test(key);
     if (!key) key = last ? '↳ ' + last : ''; else last = key;
-    out.push([sku, r, key, val, hint, locked ? 'قفل' : 'كتابة', name]);
+    const title = /^(📌|📋|[0-9]\uFE0F?\u20E3)/.test(key) && !val.trim();   // عنوان قسم جوه الجدول
+    out.push([sku, r, key, val, hint, title ? 'عنوان' : locked ? 'قفل' : 'كتابة', name]);
   }
   return out;
 }
