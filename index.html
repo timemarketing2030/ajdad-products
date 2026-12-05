@@ -168,6 +168,10 @@ table.sheet{border-collapse:separate;border-spacing:0;font-size:12.5px;min-width
 .hx{margin-inline-start:auto;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:2px 9px;cursor:pointer}
 .sec .bulk{margin-inline-start:auto;padding:7px 14px;font-size:13.5px}
 .dropz{flex-basis:100%;display:flex;flex-direction:column;align-items:center;gap:4px;padding:16px 10px;border:2px dashed var(--gold);border-radius:14px;background:var(--gold-soft);cursor:pointer;text-align:center}.dropz b{font-size:15px}.dropz span{font-size:12.5px;color:var(--muted)}.dropz.over{background:rgba(255,200,87,.35)}
+.sgp{flex-basis:100%;border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--bg)}
+.sgi{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:5px 0;border-bottom:1px dashed var(--line);font-size:13.5px}.sgi a{font-size:12px;color:var(--muted)}.sgi.pend b{color:var(--gold)}
+.sgf{display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:6px;margin:8px 0}.sgf input{min-width:0;border:1px solid var(--line);border-radius:9px;padding:8px 9px;font:inherit;font-size:13.5px;background:var(--card);color:var(--ink)}
+@media (max-width:560px){.sgf{grid-template-columns:1fr}}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:0 12px}
 .dh{margin:18px 0 6px;font-size:15px;color:var(--gold)}.dh:first-child{margin-top:0}
 .df{margin:10px 0}.df label{display:block;font-weight:700;font-size:13.5px;margin-bottom:4px}.df textarea{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:10px;padding:9px 11px;font:inherit;line-height:1.7;background:var(--card);color:var(--ink);resize:none;overflow:hidden}.df textarea:focus{outline:2px solid var(--gold);border-color:transparent}
@@ -285,7 +289,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '42';
+const APP_V = '43';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -342,7 +346,20 @@ function tasksFor(role) {
   const dropProd = () => { for (let k = T.length - 1; k >= 0; k--) if (T[k].kind === 'prod') T.splice(k, 1); };
   const hint = todo => todo.replace(/^(✅|🔁|⚠️|🔗|📝)\s*(دورك:?)?\s*/, '');
   if (role === 'abdullah') {
-    R.filter(r => !done(r.abd)).forEach(r => T.push({ kind: 'req', title: /شغال|جاري/.test(r.abd) ? '🔎 كمّل البحث عن عروض' : '🔎 ابدأ البحث عن عروض واقتراحات', name: r.name, meta: r.code + ' • ' + r.path, find: r.code, ftab: 'abd_reqs', flabel: 'افتح في الطلبات', tone: /شغال|جاري/.test(r.abd) ? 'wait' : '' }));
+    const q = S('abd_reqs');
+    R.filter(r => !done(r.abd)).forEach(r => {
+      const t = { kind: 'req', title: /شغال|جاري/.test(r.abd) ? '🔎 كمّل البحث عن عروض' : '🔎 ابدأ البحث عن عروض واقتراحات', name: r.name, meta: r.code + ' • ' + r.path, find: r.code, ftab: 'abd_reqs', flabel: 'افتح في الطلبات', tone: /شغال|جاري/.test(r.abd) ? 'wait' : '', sugg: r.code };
+      if (q) {
+        const iC = q.col(/كود الطلب/), iCat = q.col(/القسم/), iSt = q.col(/الحالة/), iD = q.col(/مقترحات على الوصف/), iS = q.col(/مقترحات على السيو/);
+        const head = q.t.rows.find(x => q.val(x, iC) === r.code && q.val(x, iCat) !== '↳' && !/^📁/.test(q.val(x, 0)));
+        if (head) t.acts = [
+          q.act(head, iD, '💬 حفظ', '', { input: q.val(head, iD) ? 'مقترحك على الوصف: ' + q.val(head, iD).slice(0, 40) : '💬 مقترح على الوصف (بيظهر لعليا) — اختياري', soft: 1 }),
+          q.act(head, iS, '💬 حفظ', '', { input: q.val(head, iS) ? 'مقترحك على السيو: ' + q.val(head, iS).slice(0, 40) : '💬 مقترح على السيو (بيظهر لكرستينا) — اختياري', soft: 1 }),
+          q.act(head, iSt, '✅ خلصت الطلب — تم', 'تم', { ask: 'تقفل الطلب «' + r.name + '»؟ الاقتراحات هتنزل لأبو علي في التسعير.' })
+        ].filter(a => a.i >= 0);
+      }
+      T.push(t);
+    });
     const s = S('abd_seo');
     if (!s) P.filter(p => (p.seoSt === 'جاهز لمراجعة عبدالله' && p.review !== 'موافق') || (p.seoSt === 'تم' && !p.review)).forEach(p => prod(p, 'راجع سيو كرستينا', data.files.abd, 'wait'));
     else {
@@ -507,7 +524,7 @@ function render() {
   const sd = $('#sd'); if (sd) sd.onchange = e => { sv.done = e.target.checked; paintSheet(); };
   if (tab.startsWith('s:')) paintSheet();
   document.querySelectorAll('[data-doc]').forEach(b => b.onclick = () => { tab = 'd:' + (b.dataset.dkey || 'aly_doc') + ':' + b.dataset.doc; render(); scrollTo(0, 0); });
-  bindNewReq();
+  bindNewReq(); bindSugg();
   document.querySelectorAll('[data-jump]').forEach(el => el.onclick = () => { const t = document.getElementById(el.dataset.jump); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
   const nb = $('#ntfOn'); if (nb) nb.onclick = () => Notification.requestPermission().then(() => { render(); if (Notification.permission === 'granted') toast('الإشعارات اتفعّلت ✓ — سيب التطبيق مفتوح في تاب'); });
   clearTimeout(window.__ntf); window.__ntf = setTimeout(notifyCheck, 800);
@@ -615,7 +632,7 @@ function paintSheet() {
     if (q && !flat.includes(q)) return;
     shown++;
     const canRow = canEdit && !/^📁/.test(first);
-    const isHead = r.c.some(x => /^(📦|➕ اضغط)/.test(String(Array.isArray(x) ? x[0] : x)));   // صف الطلب نفسه
+    const isHead = key === 'abu_price' && r.c.some(x => /^(📦|➕ اضغط)/.test(String(Array.isArray(x) ? x[0] : x)));   // صف الطلب نفسه في التسعير (عند عبدالله وكرستينا صف الطلب بيتعدّل عادي)
     let skip = 0;
     const hasTog = r.c.some(x => /^⇅/.test(String(Array.isArray(x) ? x[0] : x)));   // الصف فيه زرار افتح/اقفل ← مفيش داعي لـ ▸ جنب الكود
     h += `<tr class="${r.h ? 'closed' : ''}">` + r.c.map((c, i) => {
@@ -695,7 +712,7 @@ function watchMyEdits() {
   unsubEdits = onSnapshot(query(collection(db, 'edits'), where('by', '==', me.email)), s => {
     const m = {};
     s.docs.map(d => d.data()).filter(d => Date.parse(d.at) > since).sort((a, b) => a.at < b.at ? -1 : 1)
-      .forEach(d => { m[d.tab + '|' + d.row + '|' + d.col] = { value: d.value, status: d.status, msg: d.msg || '' }; });
+      .forEach(d => { let c = d.col; if (d.tab === 'abd_reqs' && Number(d.row) === 0) { try { c = JSON.parse(d.sig || '[]')[0] || 0; } catch (e) {} } m[d.tab + '|' + d.row + '|' + c] = { value: d.value, status: d.status, msg: d.msg || '' }; });   // اقتراحات عبدالله: مفتاح لكل طلب
     myEdits = m;
     if (tab.startsWith('s:')) paintSheet(); else if (tab === 'mine') render(); else if (tab.startsWith('d:')) refreshDoc();
   }, () => {});
@@ -761,6 +778,7 @@ function viewMine(role, T) {
       h += `<div class="card task${t.acts || t.find ? ' col' : ''}${t.tone ? ' tone-' + t.tone : ''}"><div class="what"><div class="t">${esc(t.name || '—')}</div><div class="m">${esc(t.meta)}${t.warn ? ` <span style="color:var(--bad)">${esc(t.warn)}</span>` : ''}</div>${t.note ? `<div class="m" style="color:var(--bad)">ناقص: ${esc(t.note)}</div>` : ''}${t.hint && !t.title.includes(t.hint) ? `<div class="m hint">${esc(t.hint)}</div>` : ''}</div><div class="acts">`
         + (t.links && t.links.some(l => l[0]) ? `<span class="links" style="margin:0;flex-basis:100%">${t.links.map(l => link(l[0], l[1])).join('')}</span>` : '')
         + (t.rev ? `<span class="links" style="margin:0;flex-basis:100%">${link(t.rev.final, '📋 الصفحة الجاهزة')}${link(t.rev.descDoc, '✍️ الوصف')}${link(t.rev.seoDoc, '🔎 السيو')}${link(t.rev.images, '📸 الصور')}${link(t.rev.store, '🏪 على المتجر')}</span>` : '')
+        + (t.sugg ? suggPanel(t.sugg) : '')
         + (t.up ? `<label class="dropz" data-drop="${esc(t.up)}"><input type="file" accept="image/*" multiple hidden data-up="${esc(t.up)}"><b>⬆️ اسحب الصور هنا أو اضغط تختارها</b><span>${(thumbs[t.up] || {}).n ? '📸 في الفولدر دلوقتي: ' + thumbs[t.up].n + ' صورة' : 'بتترفع على فولدر المنتج على الدرايف'}</span></label><span class="dst" style="flex-basis:100%;white-space:normal">${esc(upText(t.up))}</span>` : '') + (t.doc ? `<button class="go" data-doc="${esc(t.doc)}" data-dkey="${t.dkey || 'aly_doc'}">${t.docBtn || DOCS[t.dkey || 'aly_doc'].btn}</button>` : '') + acts + (t.find ? `<button class="go soft" data-find="${esc(t.find)}" data-ftab="${esc(t.ftab || 'abu_price')}">${esc(t.flabel || 'افتح في التسعير')}</button>` : '')
         + (t.link ? `<a class="go${t.acts ? ' soft' : ''}" href="${esc(t.link)}" target="_blank" rel="noopener">افتح ↗</a>` : '') + '</div></div>';
     });
@@ -1030,6 +1048,39 @@ function notifyCheck() {
   try { const n = new Notification('أرض الأجداد — عليك ' + (fresh.length === 1 ? 'حاجة جديدة' : fresh.length + ' حاجات جديدة'), { body: fresh.slice(0, 3).map(t => t.title + ' — ' + t.name).join('\n'), tag: 'ajdad-tasks' }); n.onclick = () => { window.focus(); tab = 'mine'; render(); n.close(); }; } catch (e) {}
 }
 const notifyBtn = () => ('Notification' in window) && Notification.permission === 'default' && !viewAs ? '<button class="go soft" id="ntfOn" style="margin-bottom:12px">🔔 فعّل الإشعارات — يوصلك تنبيه لما ييجي عليك شغل</button>' : '';
+/* ---------- 💡 اقتراحات عبدالله: يكتبها في الكارت ويحفظها مرة واحدة (البوابة بتكتبها في صفوف الطلب في شيته) ---------- */
+const sg = {};   // كود الطلب ← اقتراحات لسه متحفظتش
+function suggList(code) {
+  const t = sheets.abd_reqs; if (!t) return null;
+  const col = re => t.head.findIndex(h => re.test(h)), v = (r, i) => i < 0 ? '' : String((Array.isArray(r.c[i]) ? r.c[i][0] : r.c[i]) ?? '').trim();
+  const u = (r, i) => { if (i < 0) return ''; const c = r.c[i]; return Array.isArray(c) ? (c[1] || c[0] || '') : String(c ?? '').trim(); };
+  const iC = col(/كود الطلب/), iCat = col(/القسم/), iO = col(/اسم العرض/), iL = col(/لينك العرض/), iN = col(/الاسم المقترح/);
+  return t.rows.filter(r => v(r, iC) === code && v(r, iCat) === '↳' && (v(r, iO) || v(r, iL) || v(r, iN))).map(r => ({ o: v(r, iO), l: u(r, iL), n: v(r, iN) }));
+}
+function suggPanel(code) {
+  const L = suggList(code), Q = sg[code] || [], pe = myEdits['abd_reqs|0|' + code];
+  const st = pe ? (/conflict|error/.test(pe.status) ? `<span class="emsg">⚠️ ${esc(pe.msg || 'متسجلش')}</span>` : pe.status === 'applied' ? '<span class="dst ok">✓ الاقتراحات اتسجلت في الشيت</span>' : '<span class="dst">⏳ بتتسجل في الشيت…</span>') : '';
+  const row = (x, i, q) => `<div class="sgi${q ? ' pend' : ''}"><b>${esc(x.n || x.o || '—')}</b>${x.o && x.n ? `<span class="k">${esc(x.o)}</span>` : ''}${x.l ? `<a href="${esc(/^https?:/.test(x.l) ? x.l : 'https://' + x.l)}" target="_blank" rel="noopener" dir="ltr">${esc(x.l.replace(/^https?:\/\/(www\.)?/, '').slice(0, 34))}</a>` : ''}${q ? `<button class="hx" data-sgx="${esc(code)}|${i}">✖</button>` : ''}</div>`;
+  return `<div class="sgp" data-sgc="${esc(code)}"><div class="k" style="margin-bottom:4px">💡 الاقتراحات (${(L || []).length}${Q.length ? ' + ' + Q.length + ' لسه متحفظتش' : ''})</div>
+    ${(L || []).map((x, i) => row(x, i, false)).join('')}${Q.map((x, i) => row(x, i, true)).join('')}
+    <div class="sgf"><input data-sgf="o" placeholder="اسم العرض (زي ما هو معروض)" dir="auto"><input data-sgf="l" placeholder="لينك العرض" dir="ltr"><input data-sgf="n" placeholder="الاسم المقترح (حسب السيو)" dir="auto"><button class="go soft" data-sgadd="${esc(code)}">➕ ضيف</button></div>
+    ${Q.length ? `<button class="go" data-sgsave="${esc(code)}" ${pe && pe.status === 'pending' ? 'disabled' : ''}>💾 احفظ ${Q.length === 1 ? 'الاقتراح' : Q.length + ' اقتراحات'}</button>` : ''} ${st}</div>`;
+}
+function bindSugg() {
+  document.querySelectorAll('[data-sgadd]').forEach(b => b.onclick = () => {
+    const box = b.closest('.sgp'), g = k => (box.querySelector(`[data-sgf="${k}"]`).value || '').trim(), x = { o: g('o'), l: g('l'), n: g('n') };
+    if (!x.o && !x.n) return toast('اكتب اسم العرض أو الاسم المقترح');
+    (sg[b.dataset.sgadd] = sg[b.dataset.sgadd] || []).push(x); render();
+  });
+  document.querySelectorAll('[data-sgx]').forEach(b => b.onclick = () => { const [c, i] = b.dataset.sgx.split('|'); (sg[c] || []).splice(Number(i), 1); render(); });
+  document.querySelectorAll('[data-sgsave]').forEach(b => b.onclick = async () => {
+    const code = b.dataset.sgsave, Q = sg[code] || []; if (!Q.length) return;
+    const value = JSON.stringify({ code, items: Q.map(x => ({ offer: x.o, link: x.l, name: x.n })) }), k = 'abd_reqs|0|' + code;
+    myEdits[k] = { value, status: 'pending' }; sg[code] = []; render();
+    try { await addDoc(collection(db, 'edits'), { tab: 'abd_reqs', row: 0, col: 0, old: '', value, sig: JSON.stringify([code]), by: me.email, at: new Date().toISOString(), status: 'pending' }); }
+    catch (e) { myEdits[k] = { value, status: 'error', msg: 'مقدرتش أبعت: ' + (e.code || e.message) }; sg[code] = Q; render(); }
+  });
+}
 function statsBlock() {
   const R = data.requests, P = data.products;
   const st = [[R.length, 'طلب'], [R.filter(r => /اتعمل منه/.test(r.stage)).length, 'طلب اتعمل منه منتجات'], [P.length, 'منتج في السيستم'],

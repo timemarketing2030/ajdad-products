@@ -1,0 +1,45 @@
+/* =====================================================================
+ * 💡 اقتراحات عبدالله من التطبيق ← صفوف الطلب في شيته (نفس البلوك: الصفوف الفاضية الأول، وبعدها صف جديد جوه البلوك)
+ * + ملخص «📦 N اقتراح» في صف الطلب، وقفل الطلب لما يبقى «تم» — نفس اللي كوده بيعمله لما يكتب بإيده
+ * ===================================================================== */
+var ABD_C_ = { CODE: 1, REQ: 2, CAT: 3, OFFER: 5, LINK: 6, NAME: 7, TYPE: 9, STATUS: 13 };
+function abdBlock_(sh, code) {
+  var last = sh.getLastRow(), v = sh.getRange(1, 1, last, 13).getValues(), head = -1, items = [];
+  for (var i = 2; i < v.length; i++) {
+    if (head < 0) { if (String(v[i][0]).trim() === code && v[i][ABD_C_.TYPE - 1] === 'طلب') head = i + 1; continue; }
+    if (v[i][ABD_C_.TYPE - 1] !== 'اقتراح') break;
+    items.push({ r: i + 1, o: String(v[i][4]).trim(), l: String(v[i][5]).trim(), n: String(v[i][6]).trim() });
+  }
+  return { head: head, items: items };
+}
+function abdAddSugg_(val) {
+  var d = JSON.parse(val), code = String(d.code || '').trim(), L = (d.items || []).filter(function (x) { return x && (x.offer || x.name); });
+  if (!/^REQ-\d+$/.test(code) || !L.length) return 'بيانات الاقتراحات مش مفهومة';
+  var sh = SpreadsheetApp.openById(PORTAL_FILES_.ABD).getSheetByName('الطلبات'), lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return 'الشيت مشغول — جرب تاني بعد دقيقة';
+  try {
+    var B = abdBlock_(sh, code);
+    if (B.head < 0) return 'الطلب ' + code + ' مش موجود في شيت عبدالله';
+    if (!B.items.length) return 'الطلب ملوش صفوف اقتراحات في الشيت — ضيف صف من الشيت (➕) الأول';
+    L.forEach(function (x) {
+      B = abdBlock_(sh, code);
+      var free = B.items.filter(function (it) { return !it.o && !it.l && !it.n; })[0], r;
+      if (free) r = free.r;
+      else {   // صف جديد جوه البلوك (قبل آخر صف) ← بيفضل جوه الجروب، وبنفس شكل صفوف الاقتراحات
+        var lastIt = B.items[B.items.length - 1].r;
+        sh.insertRowBefore(lastIt); r = lastIt;
+        sh.getRange(lastIt + 1, 1, 1, 13).copyTo(sh.getRange(r, 1, 1, 13), SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false);
+        sh.getRange(r, 1, 1, 10).setValues([[code, '', '↳', '', '', '', '', '', 'اقتراح', '']]);
+      }
+      sh.getRange(r, ABD_C_.OFFER, 1, 3).setValues([[String(x.offer || ''), String(x.link || ''), String(x.name || '')]]);
+    });
+    abdSummary_(sh, code, false);
+  } finally { lock.releaseLock(); }
+  return '';
+}
+function abdSummary_(sh, code, close) {
+  var B = abdBlock_(sh, code); if (B.head < 0) return;
+  var names = B.items.filter(function (it) { return it.o || it.n; }).map(function (it) { return it.n || it.o; });
+  sh.getRange(B.head, ABD_C_.LINK).setValue(names.length ? '📦 ' + names.length + ' اقتراح: ' + names.join(' • ') : '📦 لسه مفيش اقتراحات — املا الصفوف اللي تحت');
+  if (close && B.items.length) { try { var g = sh.getRowGroup(B.head + 1, sh.getRowGroupDepth(B.head) + 1); if (g) g.collapse(); } catch (err) {} }
+}
