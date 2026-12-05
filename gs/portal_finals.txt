@@ -1,0 +1,140 @@
+/* =====================================================================
+ * ✅ صفحة «الاعتماد» عند أبو علي في التطبيق
+ *  - لكل منتج الفريق خلّصه ومستني الاعتماد: الملف النهائي (البيانات + الوصف + الوسوم + السيو) ← tabs/abu_final
+ *  - كل صور المنتج (مصغّرة) ← thumbs/gal_<SKU>
+ *  - تعديل أبو علي على الملف النهائي بيتكتب في الدوكس نفسه (finWrite_) — محتاج صلاحية الدوكس للمشروع
+ * ===================================================================== */
+var FIN_SEC_ = { '1': 'data', '2': 'desc', '3': 'tags', '4': 'seo', '5': 'extra' };
+var FIN_LABELS_ = {   // اسم الخانة في الملف ← مفتاحها في التطبيق
+  'اسم المنتج': 'name', 'السعر': 'price', 'سعر التكلفة': 'cost', 'السعر المخفض': 'sale', 'رمز التخزين (SKU)': 'sku', 'العنوان الفرعي (35 حرف بالكتير)': 'subtitle', 'شحن مجاني؟': 'ship',
+  'عنوان صفحة المنتج (Page Title)': 'title', 'رابط صفحة المنتج (SEO Page URL)': 'url', 'وصف صفحة المنتج (Page Description)': 'mdesc', 'Alt الصور': 'alt', 'السكيما (Schema)': 'schema'
+};
+function finDocId_(u) { var m = String(u || '').match(/[?&]id=([\w-]{20,})|\/d\/([\w-]{20,})/); return m ? (m[1] || m[2]) : ''; }
+function finText_(h) {
+  return String(h).replace(/<br\s*\/?>/g, '\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/[ \t]+\n/g, '\n').trim();
+}
+/** بيقرا الملف النهائي (HTML من الدرايف) ويطلّع الخانات + فقرات الوصف (بالتنسيق واللينكات) */
+function finParse_(html) {
+  var css = {};
+  (html.match(/<style[^>]*>([\s\S]*?)<\/style>/) || ['', ''])[1].replace(/\.(c\d+)\{([^}]*)\}/g, function (_, c, b) { css[c] = b; return ''; });
+  var body = html.replace(/^[\s\S]*?<body[^>]*>/, '').replace(/<\/body>[\s\S]*$/, '');
+  var F = {}, desc = [], sec = '', label = '', m, re = /<table[\s\S]*?<\/table>|<p[^>]*>[\s\S]*?<\/p>|<h\d[^>]*>[\s\S]*?<\/h\d>/g;
+  while ((m = re.exec(body))) {
+    var b = m[0];
+    if (/^<table/.test(b)) {
+      var rows = b.match(/<tr[\s\S]*?<\/tr>/g) || [];
+      if (sec === 'data') rows.forEach(function (tr) { var td = tr.match(/<td[\s\S]*?<\/td>/g) || []; if (td.length >= 2) { var k = FIN_LABELS_[finText_(td[0])]; if (k) F[k] = finText_(td[1]); } });
+      else if (sec === 'desc' && !desc.length) {
+        (b.match(/<(p|li)[^>]*>[\s\S]*?<\/(p|li)>/g) || []).forEach(function (p) {
+          var t = finText_(p), cls = (p.match(/class="([^"]*)"/g) || []).join(' '), st = '';
+          (cls.match(/c\d+/g) || []).forEach(function (c) { st += css[c] || ''; });
+          var links = []; p.replace(/<a [^>]*href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/g, function (_, u, x) { u = u.replace(/&amp;/g, '&'); var q = u.match(/[?&]q=([^&]+)/); links.push({ w: finText_(x), u: q && /google\.com\/url/.test(u) ? decodeURIComponent(q[1]) : u }); return ''; });
+          desc.push({ t: t, b: /font-weight:\s*700/.test(st) ? 1 : 0, c: ((st.match(/(?:^|;)color:\s*(#[0-9a-fA-F]{3,6})/) || [])[1]) || '', li: /^<li/.test(p) ? 1 : 0, l: links });
+        });
+      }
+      else if (sec === 'tags' && F.tags == null) F.tags = finText_(b);
+      else { var k = FIN_LABELS_[label]; if (k && F[k] == null) F[k] = finText_(b); }
+      label = '';
+      continue;
+    }
+    var t = finText_(b);
+    if (!t) continue;
+    var s = t.match(/^([1-5])️⃣/);
+    if (s) { sec = FIN_SEC_[s[1]]; label = ''; continue; }
+    label = t;
+  }
+  return { f: F, desc: desc };
+}
+function finFetch_(id, mime) {
+  var r = UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files/' + id + '/export?mimeType=' + encodeURIComponent(mime), { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true });
+  if (r.getResponseCode() !== 200) throw new Error('export ' + r.getResponseCode());
+  return r.getContentText();
+}
+/** صور المنتج كلها (مصغّرة) — للمنتجات اللي مستنية الاعتماد بس */
+function finGallery_(p, seen) {
+  var m = String(p.links && p.links.images || '').match(/folders\/([\w-]+)/);
+  if (!m) return;
+  var files = []; thumbFiles_(DriveApp.getFolderById(m[1]), 2, files);
+  files.sort(function (x, y) { return x.name < y.name ? -1 : 1; });
+  var sig = files.length + '|' + files.map(function (f) { return f.id; }).join(',').length + '|' + (files[0] ? files[0].id : '');
+  if (seen['gal:' + p.sku] === sig) return;
+  var tok = ScriptApp.getOAuthToken(), imgs = [], size = 0;
+  files.slice(0, 16).forEach(function (f) {
+    if (size > 850000) return;
+    try {
+      var r = UrlFetchApp.fetch('https://drive.google.com/thumbnail?id=' + f.id + '&sz=w360', { headers: { Authorization: 'Bearer ' + tok }, muteHttpExceptions: true });
+      if (r.getResponseCode() !== 200 || !/^image\//.test(String(r.getHeaders()['Content-Type'] || ''))) return;
+      var b64 = Utilities.base64Encode(r.getBlob().getBytes()); if (b64.length > 160000) return;
+      size += b64.length; imgs.push({ id: f.id, n: f.name, src: 'data:' + (r.getBlob().getContentType() || 'image/jpeg') + ';base64,' + b64 });
+    } catch (err) {}
+  });
+  portalPut_('thumbs/' + encodeURIComponent('gal_' + p.sku), { sku: 'gal:' + p.sku, gal: JSON.stringify(imgs), n: files.length, folder: m[1], at: new Date().toISOString() });
+  seen['gal:' + p.sku] = sig;
+}
+/** كل 5 دقايق مع المزامنة: المنتجات اللي مستنية اعتماد أبو علي ← ملفها النهائي وصورها في التطبيق */
+function portalFinals_(products) {
+  var P = PropertiesService.getScriptProperties(), seen = JSON.parse(P.getProperty('FINALS_SIG') || '{}'), T0 = Date.now();
+  var wait = products.filter(function (p) { return /جاهز/.test(p.ready) && !/⏳/.test(p.ready) && !/معتمد|مرفوض/.test(p.approve) && finDocId_(p.links && p.links.final); });
+  var prev = {}; try { prev = JSON.parse(portalGetJson_('tabs/abu_final') || '{}').items || {}; } catch (e) { prev = {}; }
+  var items = {}, changed = false;
+  wait.forEach(function (p) {
+    var id = finDocId_(p.links.final), ts = '';
+    try { ts = String(DriveApp.getFileById(id).getLastUpdated().getTime()); } catch (err) { return; }
+    if (prev[p.sku] && seen[p.sku] === ts) items[p.sku] = prev[p.sku];
+    else if (Date.now() - T0 < 60000) {
+      try { var x = finParse_(finFetch_(id, 'text/html')); items[p.sku] = { sku: p.sku, name: p.name, cat: p.cat, doc: id, f: x.f, desc: x.desc, at: new Date().toISOString() }; seen[p.sku] = ts; changed = true; }
+      catch (err) { Logger.log('final ' + p.sku + ': ' + err); if (prev[p.sku]) items[p.sku] = prev[p.sku]; }
+    } else if (prev[p.sku]) items[p.sku] = prev[p.sku];
+    if (Date.now() - T0 < 120000) { try { finGallery_(p, seen); } catch (err) { Logger.log('gal ' + p.sku + ': ' + err); } }
+  });
+  if (Object.keys(prev).join() !== Object.keys(items).join()) changed = true;
+  if (changed) portalPut_('tabs/abu_final', { json: JSON.stringify({ key: 'abu_final', roles: ['abuali'], items: items }), updated: new Date().toISOString() });
+  P.setProperty('FINALS_SIG', JSON.stringify(seen));
+}
+function portalGetJson_(path) {
+  var r = UrlFetchApp.fetch(PORTAL_BASE_ + path, { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true });
+  if (r.getResponseCode() !== 200) return '';
+  var d = JSON.parse(r.getContentText()); return d.fields && d.fields.json ? d.fields.json.stringValue : '';
+}
+
+/* ---- ✏️ تعديل أبو علي على الملف النهائي (من صفحة الاعتماد) ----
+ * value = {sku, k: 'title'|'url'|'mdesc'|'tags'|'alt'|'schema'|'subtitle'|'name', v} أو {sku, k:'desc', i: رقم الفقرة, old, v} */
+function finWrite_(val) {
+  var d = JSON.parse(val), it = (JSON.parse(portalGetJson_('tabs/abu_final') || '{}').items || {})[d.sku];
+  if (!it || !it.doc) return 'الملف النهائي للمنتج ده مش موجود — حدّث الصفحة';
+  var doc; try { doc = DocumentApp.openById(it.doc); } catch (err) { return 'محتاج صلاحية الدوكس للمشروع — إسلام يفعّلها مرة واحدة'; }
+  var body = doc.getBody(), n = body.getNumChildren(), sec = '', label = '', target = null;
+  var lab = Object.keys(FIN_LABELS_).filter(function (k) { return FIN_LABELS_[k] === d.k; })[0];
+  for (var i = 0; i < n && !target; i++) {
+    var el = body.getChild(i), ty = el.getType();
+    if (ty === DocumentApp.ElementType.PARAGRAPH || ty === DocumentApp.ElementType.LIST_ITEM) {
+      var t = el.asText().getText().trim(); if (!t) continue;
+      var s = t.match(/^([1-5])️⃣/); if (s) { sec = FIN_SEC_[s[1]]; label = ''; continue; }
+      label = t; continue;
+    }
+    if (ty !== DocumentApp.ElementType.TABLE) continue;
+    var tb = el.asTable();
+    if (sec === 'data' && lab) { for (var r = 0; r < tb.getNumRows(); r++) if (tb.getRow(r).getNumCells() >= 2 && tb.getCell(r, 0).getText().trim() === lab) { target = tb.getCell(r, 1); break; } }
+    else if (sec === 'desc' && d.k === 'desc') target = tb.getCell(0, 0);
+    else if (sec === 'tags' && d.k === 'tags') target = tb.getCell(0, 0);
+    else if (lab && label === lab) target = tb.getCell(0, 0);
+    label = '';
+  }
+  if (!target) return 'مش لاقي الخانة دي في الملف النهائي';
+  if (d.k !== 'desc') {
+    target.setText(String(d.v));
+    for (var k = 0; k < target.getNumChildren(); k++) { var c = target.getChild(k); if (c.getType() === DocumentApp.ElementType.PARAGRAPH) c.asParagraph().setLeftToRight(/^(url|schema)$/.test(d.k)); }
+    doc.saveAndClose(); return '';
+  }
+  // فقرة من الوصف: بتتبدّل لوحدها — التنسيق بيفضل، واللينكات اللي في الفقرة دي بس هي اللي بتتشال لو اتغيّرت
+  var ps = []; for (var j = 0; j < target.getNumChildren(); j++) { var e2 = target.getChild(j); if (e2.getType() === DocumentApp.ElementType.PARAGRAPH || e2.getType() === DocumentApp.ElementType.LIST_ITEM) ps.push(e2); }
+  var p = ps[Number(d.i)]; if (!p) return 'ترتيب الوصف اتغيّر — حدّث الصفحة';
+  var tx = p.asText(), cur = tx.getText();
+  if (cur.trim() !== String(d.old || '').trim()) return 'الفقرة دي اتغيّرت في الملف — حدّث الصفحة وشوفها تاني';
+  var nv = String(d.v).replace(/\n+/g, ' ');
+  if (!nv.trim()) { if (ps.length > 1) p.removeFromParent(); else tx.setText(''); doc.saveAndClose(); return ''; }
+  var L = cur.length;
+  if (L) { tx.insertText(L, nv); tx.setLinkUrl(L, L + nv.length - 1, null); tx.deleteText(0, L - 1); } else tx.setText(nv);
+  doc.saveAndClose();
+  return '';
+}
