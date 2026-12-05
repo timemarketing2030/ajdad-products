@@ -10,8 +10,12 @@ var FIN_LABELS_ = {   // اسم الخانة في الملف ← مفتاحها 
   'عنوان صفحة المنتج (Page Title)': 'title', 'رابط صفحة المنتج (SEO Page URL)': 'url', 'وصف صفحة المنتج (Page Description)': 'mdesc', 'Alt الصور': 'alt', 'السكيما (Schema)': 'schema'
 };
 function finDocId_(u) { var m = String(u || '').match(/[?&]id=([\w-]{20,})|\/d\/([\w-]{20,})/); return m ? (m[1] || m[2]) : ''; }
+var FIN_ENT_ = { nbsp: ' ', quot: '"', apos: "'", lt: '<', gt: '>', bull: '•', mdash: '—', ndash: '–', larr: '←', rarr: '→', hellip: '…', laquo: '«', raquo: '»', rlm: '', lrm: '' };
 function finText_(h) {
-  return String(h).replace(/<br\s*\/?>/g, '\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/[ \t]+\n/g, '\n').trim();
+  return String(h).replace(/<\/(p|li|h\d|tr)>/g, '\n').replace(/<br\s*\/?>/g, '\n').replace(/<[^>]+>/g, '')
+    .replace(/&#(\d+);/g, function (_, n) { return String.fromCodePoint(+n); }).replace(/&#x([0-9a-f]+);/gi, function (_, n) { return String.fromCodePoint(parseInt(n, 16)); })
+    .replace(/&([a-z]+);/g, function (m, n) { return n === 'amp' ? '&' : (FIN_ENT_[n] != null ? FIN_ENT_[n] : m); })
+    .replace(/[ \t]+\n/g, '\n').replace(/\n{2,}/g, '\n').trim();
 }
 /** بيقرا الملف النهائي (HTML من الدرايف) ويطلّع الخانات + فقرات الوصف (بالتنسيق واللينكات) */
 function finParse_(html) {
