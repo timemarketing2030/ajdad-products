@@ -305,7 +305,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '59';
+const APP_V = '60';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -1053,7 +1053,7 @@ let ruleEd = false;
 function ruleVals() {
   watchSheet('abu_rule'); const t = sheets.abu_rule; if (!t) return null;
   const num = x => parseFloat(String(x ?? '').replace(/[^\d.\-]/g, '')) || 0, R = {};
-  t.rows.forEach(r => { const k = String(r.c[0] ?? ''), v = Array.isArray(r.c[1]) ? r.c[1][0] : r.c[1]; if (/الشحن/.test(k)) R.ship = { r, v: num(v) }; else if (/عمولة/.test(k)) R.pay = { r, v: num(v) }; else if (/التسويق/.test(k)) R.mkt = { r, v: num(v) }; });
+  t.rows.forEach(r => { const k = String(r.c[0] ?? ''), v = Array.isArray(r.c[1]) ? r.c[1][0] : r.c[1]; if (/صافي الربح/.test(k) || String(v ?? '').trim() === '') return; if (/الشحن/.test(k) && !R.ship) R.ship = { r, v: num(v) }; else if (/عمولة/.test(k) && !R.pay) R.pay = { r, v: num(v) }; else if (/التسويق/.test(k) && !R.mkt) R.mkt = { r, v: num(v) }; });
   return R.ship && R.pay && R.mkt ? R : null;
 }
 function profitOf(cost, after, ship, R) { cost = parseFloat(cost); after = parseFloat(after); if (!R || isNaN(cost) || isNaN(after)) return null; const p = after / 1.15 - cost - (ship === 'نعم' ? R.ship.v : 0) - after * R.pay.v / 100 - after / 1.15 * R.mkt.v / 100; return { p: Math.round(p * 100) / 100, pct: after ? Math.round(p / (after / 1.15) * 100) : 0 }; }
