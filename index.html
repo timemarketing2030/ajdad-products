@@ -304,7 +304,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '49';
+const APP_V = '50';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -500,7 +500,7 @@ function render() {
     T = [['progress', '📊 الإنجاز'], ['team', '👥 الفريق'], ['reqs', 'كل الطلبات'], ['prods', 'كل المنتجات'], ['done', '✨ اللي خلصت']].concat(sheetsT);
     if (me.role === 'admin' && !viewAs) T.splice(1, 0, ['approve', '✅ الاعتماد', apvList().length]), T.push(['salla', '🛒 الرفع على سلة']);   // لإسلام بس
   } else {   // الفريق: شغلي الأول، وبعده شيتاتي، وبعدها الصورة الكاملة
-    T = [['mine', 'مطلوب مني', mine.length]].concat(role === 'abuali' ? [['approve', '✅ الاعتماد', apvList().length]] : [], sheetsT, [['reqs', 'كل الطلبات'], ['prods', role === 'abuali' ? 'كل المنتجات' : '📦 منتجاتي'], ['done', '✨ اللي خلصت']]);
+    T = [['mine', 'مطلوب مني', mine.length]].concat(role === 'abuali' ? [['approve', '✅ الاعتماد', apvList().length]] : [], sheetsT, (MYDONE[role] ? [['edit', '✏️ قبل الاعتماد', editList(role).length]] : []), [['reqs', 'كل الطلبات']], role === 'abuali' ? [['prods', 'كل المنتجات']] : [], [['done', '✨ اللي خلصت']]);
   }
   if (!T.some(x => x[0] === tab) && !/^[dr]:/.test(tab)) tab = T[0][0];   // التاب مش موجود للدور ده ← أول تاب
   $('#tabs').innerHTML = T.map(([k, l, n]) => `<button data-t="${k}" class="${tab === k ? 'on' : ''}">${l}${n ? `<span class="n">${n}</span>` : ''}</button>`).join('');
@@ -511,6 +511,7 @@ function render() {
   else if (tab === 'reqs') h += viewReqs();
   else if (tab === 'prods') h += viewProds(role);
   else if (tab === 'approve') h += viewApprove();
+  else if (tab === 'edit') h += viewEditable(role);
   else if (tab === 'done') h += viewDone();
   else if (tab === 'team') h += viewTeam();
   else if (tab === 'progress') h += viewProgress();
@@ -561,7 +562,7 @@ function render() {
   const bk = $('#docback'); if (bk) bk.onclick = () => { tab = 'mine'; render(); };
   document.querySelectorAll('[data-rv]').forEach(b => b.onclick = () => { tab = 'r:' + b.dataset.rv; render(); scrollTo(0, 0); });
   document.querySelectorAll('[data-apv]').forEach(b => b.onclick = () => openApv(b.dataset.apv));
-  bindReview(); bindApprove(); if (tab === 'approve') bindCommon($('#view'));
+  bindReview(); bindApprove(); if (tab === 'approve' || tab === 'edit') bindCommon($('#view'));
   hyperBind();
   document.querySelectorAll('#docform textarea, #hyp textarea').forEach(ta => { autoH(ta); ta.oninput = () => autoH(ta); ta.onchange = () => docSave(ta); });
   document.querySelectorAll('.member').forEach(el => el.onclick = () => { viewAs = el.dataset.r; tab = 'mine'; render(); scrollTo(0, 0); });
@@ -1351,12 +1352,37 @@ function viewReqs() {
 const FIXWHO = { aliaa: 'عليا', christina: 'كرستينا', designer: 'أحمد', rehab: 'رحاب', abdullah: 'عبدالله' };
 function fixParse(note) { const m = String(note || '').match(/^↩️\s*([^:]+):\s*([\s\S]*)$/); return m ? { who: m[1].split(/\s*[+،,]\s*/).map(x => x.trim()).filter(Boolean), text: m[2].trim() } : { who: [], text: String(note || '').trim() }; }
 const apvWho = {};
+/* ✏️ قبل الاعتماد: المنتجات اللي كل واحد خلّص جزءه فيها ولسه أبو علي ما اعتمدهاش — يعدّل جزءه بس (أبو علي وإسلام برّه القصة دي) */
+const MYDONE = {
+  aliaa: [p => p.descSt === 'تم', '✍️ الوصف'], christina: [p => p.seoSt === 'تم', '🔎 السيو'], abdullah: [p => p.review === 'موافق', '👀 مراجعة السيو'],
+  designer: [p => p.imgSt === 'تم', '📸 الصور'], rehab: [p => p.dinSt === 'تم', '🏪 المتجر']
+};
+function editList(role) { const d = MYDONE[role]; return d && data ? (data.products || []).filter(p => !/معتمد|مرفوض/.test(p.approve) && d[0](p)) : []; }
+function editBtn(p, role) {
+  if (role === 'aliaa') return link(p.links.descDoc, '✍️ عدّلي الوصف') || '';
+  if (role === 'christina') return link(p.links.seoDoc, '🔎 عدّلي السيو') || '';
+  if (role === 'abdullah') return `<button class="go" data-rv="${esc(p.sku)}">👀 عدّل المراجعة</button>`;
+  if (role === 'designer') return `<label class="go" style="cursor:pointer"><input type="file" accept="image/*" multiple hidden data-up="${esc(p.sku)}">📸 ضيف / بدّل صور</label>${link(p.links.images, '📁 الفولدر')}`;
+  if (role === 'rehab') return `<button class="go" data-find="${esc(p.sku)}" data-ftab="din_prod">🏪 عدّلي في المنتجات</button>`;
+  return '';
+}
+function viewEditable(role) {
+  const L = editList(role), what = MYDONE[role][1];
+  let h = `<h1>✏️ قبل الاعتماد</h1><p class="sub">المنتجات اللي خلّصت ${what} بتاعها ولسه أبو علي ما اعتمدهاش. لو لاحظت حاجة عايزة تتصلّح في جزءك، عدّلها من هنا قبل ما تتعمد — بعد الاعتماد بتتقفل.</p>`;
+  if (!L.length) return h + '<div class="card empty"><div class="big">👌</div>مفيش منتجات خلّصت جزءك ومستنية اعتماد دلوقتي</div>';
+  h += '<div class="card" style="padding:4px 14px">';
+  L.forEach(p => {
+    const wait = /جاهز/.test(p.ready) && !/⏳/.test(p.ready);
+    h += `<div class="row" style="padding:10px 0;border-bottom:1px solid var(--line);gap:10px;flex-wrap:wrap"><div style="flex:1 1 220px"><b>${esc(p.name)}</b><div class="k">${esc(p.sku)} • ${esc(p.cat || '')} • ${wait ? '⏳ عند أبو علي للاعتماد' : '🔄 الفريق لسه شغال عليه'}</div></div><div class="acts">${editBtn(p, role)}</div></div>`;
+  });
+  return h + '</div>';
+}
 /* 📦 منتجاتي: كل واحد بيشوف المنتجات اللي عدّت عليه — علشان لو هيعدّل حاجة قبل اعتماد أبو علي */
 const MYP = {
   aliaa: p => !!(p.links.descDoc || p.descSt), christina: p => !!(p.links.seoDoc || p.seoSt), abdullah: p => !!(p.seoSt || p.review),
   designer: p => !!p.links.images, rehab: p => !!(p.dinSt || p.decision || p.exists)
 };
-function prodsOf(role) { const f = MYP[role]; return f ? data.products.filter(f) : data.products; }
+function prodsOf(role) { return data.products; }
 function myBtns(p, role) {
   const ok = /معتمد/.test(p.approve), b = [];
   if (role === 'aliaa') b.push(p.descSt === 'تم' ? link(p.links.descDoc, '✍️ عدّلي في ملف الوصف ↗') : `<button class="go" data-doc="${esc(p.sku)}" data-dkey="aly_doc">✍️ الوصف هنا</button>`);
@@ -1365,10 +1391,10 @@ function myBtns(p, role) {
   if (role === 'designer') b.push(`<label class="go" style="cursor:pointer"><input type="file" accept="image/*" multiple hidden data-up="${esc(p.sku)}">📸 ارفع صور</label>`);
   if (role === 'rehab') b.push(`<button class="go soft" data-find="${esc(p.sku)}" data-ftab="din_prod">🏪 افتحي في المنتجات</button>`);
   if (role === 'abuali' && /جاهز/.test(p.ready) && !/⏳/.test(p.ready) && !/معتمد|مرفوض/.test(p.approve)) b.push(`<button class="go" data-apv="${esc(p.sku)}">✅ راجع واعتمد</button>`);
-  return b.length && !ok ? `<div class="mybtns">${b.join('')}</div>` : ok && MYP[role] ? '<div class="k" style="margin-top:8px">🔒 اتعمد — أي تعديل دلوقتي بيبقى مع إسلام</div>' : '';
+  return role === 'abuali' && b.length && !ok ? `<div class="mybtns">${b.join('')}</div>` : '';
 }
 function viewProds(role) {
-  const P = prodsOf(role), mineOnly = !!MYP[role];
+  const P = prodsOf(role), mineOnly = false;
   if (mineOnly && !ui.stSet) { ui.st = 'w'; ui.stSet = 1; }
   const cats = [...new Set(P.map(p => p.cat).filter(Boolean))];
   return `<h1>${mineOnly ? '📦 منتجاتي' : 'المنتجات'}</h1><p class="sub">${mineOnly ? P.length + ' منتج عدّى عليك — تقدر تعدّل فيهم لحد ما أبو علي يعتمدهم' : P.length + ' منتج — حالة كل منتج عند كل واحد في الفريق'}</p>
