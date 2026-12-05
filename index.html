@@ -652,7 +652,7 @@ function paintSheet() {
       }
       const isTog = /^⇅/.test(String(cur));   // زرار الشيت ← هنا بيفتح/يقفل تفاصيل الطلب في التطبيق نفسه
       if (isTog) { const cd = cv(r), kk = key + '|' + cd; inner = kids[cd] ? `<button class="tgb" data-tg="${esc(kk)}" data-sh="${kidsShown(kk) ? 1 : 0}">${kidsShown(kk) ? '📂 اقفل التفاصيل' : '📁 افتح التفاصيل'} <small>(${kids[cd]})</small></button>` : '<span class="k">—</span>'; }
-      const ed = !isTog && canRow && k === 'ed' && (!isHead || /^➕ اضغط/.test(cur)) ? ` data-e="${r.r}|${i}"` : '';
+      const ed = !isTog && !/^(📦|🏁)/.test(String(cur)) && canRow && k === 'ed' && (!isHead || /^➕ اضغط/.test(cur)) ? ` data-e="${r.r}|${i}"` : '';
       const dd = ed && t.dv && t.dv[i] && t.dv[i][0] !== 'TRUE' ? '<span class="dd">▾</span>' : '';
       return `<td class="${cls}${ed ? ' edit' : ''}"${ed}${span} style="${isTog && !kids[cv(r)] ? '' : cellStyle(t, rs[i])}">${dd}${inner}</td>`;
     }).join('') + '</tr>';
