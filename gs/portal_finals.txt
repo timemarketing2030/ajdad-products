@@ -60,7 +60,7 @@ function finGallery_(p, seen) {
   var m = String(p.links && p.links.images || '').match(/folders\/([\w-]+)/);
   if (!m) return;
   var files = []; thumbFiles_(DriveApp.getFolderById(m[1]), 2, files);
-  files.sort(function (x, y) { return x.name < y.name ? -1 : 1; });
+  files.sort(function (x, y) { return x.name.localeCompare(y.name, 'en', { numeric: true }); });   // صورة رقم 1 هي الرئيسية (2 قبل 10)
   var sig = files.length + '|' + files.map(function (f) { return f.id; }).join(',').length + '|' + (files[0] ? files[0].id : '');
   if (seen['gal:' + p.sku] === sig) return;
   var tok = ScriptApp.getOAuthToken(), imgs = [], size = 0;
