@@ -249,7 +249,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '29';
+const APP_V = '30';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -770,11 +770,16 @@ function newReqBlock() {
   else if (pp && pp.status !== 'applied') pst = '<span class="dst">⏳ المنتج بيتسجل في التسعير…</span>';
   else if (pp && pp.status === 'applied') pst = '<span class="dst ok">✓ المنتج اتسجل في التسعير — كارت «نزّله للفريق» هيظهر خلال دقايق</span>';
   if (np.open) {
-    const open = (data.requests || []).filter(r => !/اتقفل|خلص/.test(r.stage || ''));
+    // الطلبات اللي نزلت تاب التسعير بس (الطلب بينزل التسعير بعد ما عبدالله يقفله «تم»)
+    watchSheet('abu_price');
+    const wp = sheets.abu_price, iC = wp ? wp.head.findIndex(x => /كود الطلب/.test(x)) : -1;
+    const inPrice = wp && iC >= 0 ? new Set(wp.rows.map(r => String((Array.isArray(r.c[iC]) ? r.c[iC][0] : r.c[iC]) ?? '').trim()).filter(Boolean)) : null;
+    const open = (data.requests || []).filter(r => !/اتقفل|خلص/.test(r.stage || '') && (inPrice ? inPrice.has(r.code) : /تم/.test(r.abd || '')));
+    const waitN = (data.requests || []).filter(r => !/اتقفل|خلص/.test(r.stage || '')).length - open.length;
     const rq = open.find(r => r.code === np.code), perf = rq && /^(العطور|مخمريات)/.test(rq.path || '');
     const F = (id, label, ph, val, half) => `<div class="df${half ? ' half' : ''}"><label>${label}</label><textarea id="${id}" rows="1" dir="auto" placeholder="${ph}">${esc(val)}</textarea></div>`;
     return `<div class="card" style="margin-bottom:14px" id="npForm"><h3 class="dh">💰 منتج جديد لطلب (تسعير)</h3>
-      <div class="df"><label>الطلب</label><select id="npCode" class="sq" style="width:100%"><option value="">اختار الطلب…</option>${open.map(r => `<option value="${esc(r.code)}" ${np.code === r.code ? 'selected' : ''}>${esc(r.code + ' — ' + r.name)}</option>`).join('')}</select></div>
+      <div class="df"><label>الطلب</label><select id="npCode" class="sq" style="width:100%"><option value="">اختار الطلب…</option>${open.map(r => `<option value="${esc(r.code)}" ${np.code === r.code ? 'selected' : ''}>${esc(r.code + ' — ' + r.name)}</option>`).join('')}</select>${waitN > 0 ? `<small>${waitN} طلب تاني لسه مستني عبدالله يقفله «تم» — بيظهر هنا أول ما ينزل التسعير.</small>` : ''}</div>
       ${F('npName', 'اسم المنتج', 'من اقتراحات عبدالله أو اكتبه', np.name)}
       <div class="grid2">${F('npWeight', 'الوزن / الحجم', 'مثلاً: 100 مل', np.weight, 1)}${F('npCost', 'التكلفة', '0', np.cost, 1)}${F('npBefore', 'السعر قبل الخصم', '0', np.before, 1)}${F('npAfter', 'السعر بعد الخصم (على المتجر)', '0', np.after, 1)}</div>
       <div class="df"><label>شحن مجاني؟</label><select id="npShip" class="sq"><option value="">—</option><option ${np.ship === 'نعم' ? 'selected' : ''}>نعم</option><option ${np.ship === 'لا' ? 'selected' : ''}>لا</option></select></div>
