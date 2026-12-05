@@ -262,7 +262,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '35';
+const APP_V = '36';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -929,9 +929,8 @@ const STAGES = [
   ['الوصف', p => p.descSt === 'تم'],
   ['الصور', p => p.imgSt === 'تم'],
   ['المتجر (رحاب)', p => p.dinSt === 'تم'],
-  ['اعتماد أبو علي', p => /معتمد/.test(p.approve || '')],
-  ['على سلة', p => !!(salla[p.sku] && salla[p.sku].status === 'منشور')]
-];
+  ['اعتماد أبو علي', p => /معتمد/.test(p.approve || '')]
+];   // الإنجاز = المنتج خلص كل مراحل الفريق (الرفع على سلة مش داخل)
 const pctOf = p => STAGES.filter(s => s[1](p)).length / STAGES.length;
 function bar(pc, label, sub) {
   const v = Math.round(pc * 100), col = v >= 80 ? 'var(--ok)' : v >= 40 ? 'var(--gold)' : 'var(--bad)';
@@ -946,7 +945,7 @@ function ring(pc, size, w) {
 function viewProgress() {
   const P = (data.products || []).filter(p => !/مرفوض/.test(p.approve || ''));
   if (!P.length) return '<div class="dash"><div class="dz">لسه مفيش منتجات في السيستم</div></div>';
-  const all = P.reduce((a, p) => a + pctOf(p), 0) / P.length, live = P.filter(STAGES[STAGES.length - 1][1]).length;
+  const all = P.reduce((a, p) => a + pctOf(p), 0) / P.length, live = P.filter(p => pctOf(p) === 1).length;   // خلص = عدّى كل المراحل
   // كل منتج واقف فين دلوقتي = أول مرحلة لسه مخلصتش
   const at = STAGES.map(() => 0); P.forEach(p => { const i = STAGES.findIndex(s => !s[1](p)); if (i >= 0) at[i]++; });
   const way = P.length - live;
@@ -955,17 +954,17 @@ function viewProgress() {
       <div class="dring">${ring(all, 190, 16)}<div class="dnum"><b>${Math.round(all * 100)}<small>%</small></b><span>الإنجاز</span></div></div>
       <div class="dkpi">
         <div><b>${P.length}</b><span>منتج في الشغل</span></div>
-        <div class="ok"><b>${live}</b><span>نزل على المتجر</span></div>
+        <div class="ok"><b>${live}</b><span>خلص</span></div>
         <div class="wy"><b>${way}</b><span>في الطريق</span></div>
       </div>
     </div>
     <div class="dttl">المنتجات اللي في الطريق واقفة فين</div>
-    <div class="dflow">${STAGES.map((s, i) => `<div class="dstep${at[i] ? ' on' : ''}"><b>${i === STAGES.length - 1 ? at[i] : at[i]}</b><span>${s[0] === 'على سلة' ? 'مستني الرفع' : s[0]}</span></div>`).join('<i>‹</i>')}<i>‹</i><div class="dstep done"><b>${live}</b><span>✓ على المتجر</span></div></div>
+    <div class="dflow">${STAGES.map((s, i) => `<div class="dstep${at[i] ? ' on' : ''}"><b>${at[i]}</b><span>${s[0]}</span></div>`).join('<i>‹</i>')}<i>‹</i><div class="dstep done"><b>${live}</b><span>✓ خلص</span></div></div>
     <div class="dttl">الأقسام</div><div class="dcats">`;
   const by = {}; P.forEach(p => (by[p.cat || 'من غير قسم'] = by[p.cat || 'من غير قسم'] || []).push(p));
   Object.keys(by).sort((a, b) => by[b].length - by[a].length).forEach(c => {
-    const L = by[c], pc = L.reduce((a, p) => a + pctOf(p), 0) / L.length, lv = L.filter(STAGES[STAGES.length - 1][1]).length;
-    h += `<div class="dcat"><div class="dr">${ring(pc, 74, 8)}<b>${Math.round(pc * 100)}%</b></div><div><div class="dn">${esc(c.split('›').pop().trim())}</div><div class="dk">${lv} من ${L.length} على المتجر</div></div></div>`;
+    const L = by[c], pc = L.reduce((a, p) => a + pctOf(p), 0) / L.length, lv = L.filter(p => pctOf(p) === 1).length;
+    h += `<div class="dcat"><div class="dr">${ring(pc, 74, 8)}<b>${Math.round(pc * 100)}%</b></div><div><div class="dn">${esc(c.split('›').pop().trim())}</div><div class="dk">${lv} من ${L.length} خلص</div></div></div>`;
   });
   return h + '</div></div>';
 }
