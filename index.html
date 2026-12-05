@@ -166,6 +166,8 @@ table.sheet{border-collapse:separate;border-spacing:0;font-size:12.5px;min-width
 .hypbar{margin-top:10px;padding:10px;border:1px dashed var(--gold);border-radius:12px;background:var(--gold-soft)}.hypbar .ain{margin-top:6px;display:flex}
 .hli{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:13.5px;flex-wrap:wrap}.hli a,.hli span[dir]{color:var(--muted);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;max-width:60%}.hli.gone{opacity:.5;text-decoration:line-through}.hli.pend b{color:var(--gold)}
 .hx{margin-inline-start:auto;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:2px 9px;cursor:pointer}
+.sec .bulk{margin-inline-start:auto;padding:7px 14px;font-size:13.5px}
+.dropz{flex-basis:100%;display:flex;flex-direction:column;align-items:center;gap:4px;padding:16px 10px;border:2px dashed var(--gold);border-radius:14px;background:var(--gold-soft);cursor:pointer;text-align:center}.dropz b{font-size:15px}.dropz span{font-size:12.5px;color:var(--muted)}.dropz.over{background:rgba(255,200,87,.35)}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:0 12px}
 .dh{margin:18px 0 6px;font-size:15px;color:var(--gold)}.dh:first-child{margin-top:0}
 .df{margin:10px 0}.df label{display:block;font-weight:700;font-size:13.5px;margin-bottom:4px}.df textarea{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:10px;padding:9px 11px;font:inherit;line-height:1.7;background:var(--card);color:var(--ink);resize:none;overflow:hidden}.df textarea:focus{outline:2px solid var(--gold);border-color:transparent}
@@ -283,7 +285,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '40';
+const APP_V = '41';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -412,7 +414,7 @@ function tasksFor(role) {
         const dir = s.url(r, iDir);
         const base = { kind: 'prod', name: s.val(r, iName), meta: sku, hint: hint(todo), find: sku, ftab: 'ahm_prod', flabel: 'افتح في المنتجات', links: [[dir, '📁 فولدر الصور']] };
         if (!dir) T.push({ ...base, title: '📁 اعمل فولدر الصور', acts: [s.act(r, iCk, '📁 اعمل الفولدر', 'TRUE')] });
-        else T.push({ ...base, up: sku, title: '📸 ارفع الصور وقفّل', tone: 'wait', acts: [!s.val(r, iN) && s.act(r, iN, '🔢 سجّل عدد الصور', '', { input: 'عدد الصور', soft: 1 }), s.act(r, iSt, '✅ الصور خلصت — تم', 'تم')].filter(Boolean) });
+        else T.push({ ...base, up: sku, title: '📸 ارفع الصور وقفّل', tone: 'wait', acts: [s.act(r, iSt, '✅ الصور خلصت — تم', 'تم', !s.val(r, iN) ? { count: { tab: s.key, row: r.r, i: iN } } : {})] });
       });
     }
   }
@@ -486,7 +488,18 @@ function render() {
     if (a.ask && !confirm(a.ask)) return;
     if (a.input) { const inp = b.parentElement.querySelector('input'); a.value = (inp.value || '').trim(); if (!a.value) { inp.focus(); return toast('اكتب القيمة الأول'); } }
     const c = row.c[a.i], cur = (Array.isArray(c) ? c[0] : c) ?? '';
+    if (a.count) { const n = (thumbs[sh.rows.find(x => x.r === a.count.row) ? (sh.rows.find(x => x.r === a.count.row).c[0] + '') : ''] || {}).n; const sku = String((Array.isArray(row.c[0]) ? row.c[0][0] : row.c[0]) ?? '').trim(), k = (thumbs[sku] || {}).n || n;
+      if (k) saveEdit(a.tab, row, a.count.i, '', String(k)); }
     saveEdit(a.tab, row, a.i, cur, a.value).then(render); render();
+  });
+  document.querySelectorAll('[data-bulk]').forEach(b => b.onclick = () => {   // ⚡ نفس الزرار لكل الكروت مرة واحدة
+    const L = JSON.parse(b.dataset.bulk); if (!confirm(b.dataset.ask)) return;
+    L.forEach(a => { const sh = sheets[a.tab], row = sh && sh.rows.find(x => x.r === a.row); if (!row) return; const c = row.c[a.i]; saveEdit(a.tab, row, a.i, (Array.isArray(c) ? c[0] : c) ?? '', a.value); });
+    render(); toast('اتبعت ' + L.length + ' — بيتسجلوا في الشيت خلال دقيقة أو اتنين');
+  });
+  document.querySelectorAll('[data-drop]').forEach(z => {   // سحب وإفلات الصور
+    z.ondragover = e => { e.preventDefault(); z.classList.add('over'); }; z.ondragleave = () => z.classList.remove('over');
+    z.ondrop = e => { e.preventDefault(); z.classList.remove('over'); const fs = [...e.dataTransfer.files].filter(f => /^image\//.test(f.type)); if (fs.length) uploadImages(z.dataset.drop, fs); };
   });
   document.querySelectorAll('[data-find]').forEach(b => b.onclick = () => { sv.q = b.dataset.find; sv.done = true; tab = 's:' + (b.dataset.ftab || 'abu_price'); render(); scrollTo(0, 0); });
   const sq = $('#sq'); if (sq) { sq.oninput = e => { sv.q = e.target.value; paintSheet(); }; }
@@ -498,7 +511,7 @@ function render() {
   const nb = $('#ntfOn'); if (nb) nb.onclick = () => Notification.requestPermission().then(() => { render(); if (Notification.permission === 'granted') toast('الإشعارات اتفعّلت ✓ — سيب التطبيق مفتوح في تاب'); });
   clearTimeout(window.__ntf); window.__ntf = setTimeout(notifyCheck, 800);
   document.querySelectorAll('input[data-up]').forEach(inp => inp.onchange = () => { const fs = [...inp.files]; if (fs.length) uploadImages(inp.dataset.up, fs); });
-  if (document.querySelector('input[data-up]')) watchUps();
+  if (document.querySelector('input[data-up]')) { watchUps(); if (!unsubThumbs) unsubThumbs = onSnapshot(collection(db, 'thumbs'), s => { const m = {}; s.docs.forEach(d => { const x = d.data(); m[x.sku || d.id] = x; }); thumbs = m; if (tab === 'mine') render(); }, () => {}); }
   const bk = $('#docback'); if (bk) bk.onclick = () => { tab = 'mine'; render(); };
   hyperBind();
   document.querySelectorAll('#docform textarea, #hyp textarea').forEach(ta => { autoH(ta); ta.oninput = () => autoH(ta); ta.onchange = () => docSave(ta); });
@@ -726,7 +739,9 @@ function viewMine(role, T) {
   const groups = {};
   T.forEach(t => (groups[t.title] = groups[t.title] || []).push(t));
   Object.keys(groups).forEach(g => {
-    h += `<div class="sec"><h2>${esc(g)}</h2><span class="c">${groups[g].length}</span></div><div class="cards">`;
+    const G = groups[g], one = G.every(t => t.acts && t.acts.length === 1 && !t.acts[0].input && !t.acts[0].ask && !t.acts[0].count && t.acts[0].label === G[0].acts[0].label && t.acts[0].value === G[0].acts[0].value);
+    const todo = one ? G.map(t => t.acts[0]).filter(a => { const sh = sheets[a.tab], pe = sh && myEdits[a.tab + '|' + a.row + '|' + sh.colIdx[a.i]]; return !pe || /conflict|error/.test(pe.status); }) : [];
+    h += `<div class="sec"><h2>${esc(g)}</h2><span class="c">${G.length}</span>${todo.length > 1 ? `<button class="go bulk" data-bulk="${esc(JSON.stringify(todo))}" data-ask="${esc(G[0].acts[0].label + ' لـ ' + todo.length + ' منتج مرة واحدة؟')}">⚡ ${esc(G[0].acts[0].label.replace(/^\S+\s/, ''))} للكل (${todo.length})</button>` : ''}</div><div class="cards">`;
     groups[g].forEach(t => {
       const acts = (t.acts || []).map(a => {
         const sh = sheets[a.tab];
@@ -745,7 +760,7 @@ function viewMine(role, T) {
       h += `<div class="card task${t.acts || t.find ? ' col' : ''}${t.tone ? ' tone-' + t.tone : ''}"><div class="what"><div class="t">${esc(t.name || '—')}</div><div class="m">${esc(t.meta)}${t.warn ? ` <span style="color:var(--bad)">${esc(t.warn)}</span>` : ''}</div>${t.note ? `<div class="m" style="color:var(--bad)">ناقص: ${esc(t.note)}</div>` : ''}${t.hint && !t.title.includes(t.hint) ? `<div class="m hint">${esc(t.hint)}</div>` : ''}</div><div class="acts">`
         + (t.links && t.links.some(l => l[0]) ? `<span class="links" style="margin:0;flex-basis:100%">${t.links.map(l => link(l[0], l[1])).join('')}</span>` : '')
         + (t.rev ? `<span class="links" style="margin:0;flex-basis:100%">${link(t.rev.final, '📋 الصفحة الجاهزة')}${link(t.rev.descDoc, '✍️ الوصف')}${link(t.rev.seoDoc, '🔎 السيو')}${link(t.rev.images, '📸 الصور')}${link(t.rev.store, '🏪 على المتجر')}</span>` : '')
-        + (t.up ? `<label class="go" style="cursor:pointer">⬆️ ارفع صور من هنا<input type="file" accept="image/*" multiple hidden data-up="${esc(t.up)}"></label><span class="dst" style="flex-basis:100%;white-space:normal">${esc(upText(t.up))}</span>` : '') + (t.doc ? `<button class="go" data-doc="${esc(t.doc)}" data-dkey="${t.dkey || 'aly_doc'}">${t.docBtn || DOCS[t.dkey || 'aly_doc'].btn}</button>` : '') + acts + (t.find ? `<button class="go soft" data-find="${esc(t.find)}" data-ftab="${esc(t.ftab || 'abu_price')}">${esc(t.flabel || 'افتح في التسعير')}</button>` : '')
+        + (t.up ? `<label class="dropz" data-drop="${esc(t.up)}"><input type="file" accept="image/*" multiple hidden data-up="${esc(t.up)}"><b>⬆️ اسحب الصور هنا أو اضغط تختارها</b><span>${(thumbs[t.up] || {}).n ? '📸 في الفولدر دلوقتي: ' + thumbs[t.up].n + ' صورة' : 'بتترفع على فولدر المنتج على الدرايف'}</span></label><span class="dst" style="flex-basis:100%;white-space:normal">${esc(upText(t.up))}</span>` : '') + (t.doc ? `<button class="go" data-doc="${esc(t.doc)}" data-dkey="${t.dkey || 'aly_doc'}">${t.docBtn || DOCS[t.dkey || 'aly_doc'].btn}</button>` : '') + acts + (t.find ? `<button class="go soft" data-find="${esc(t.find)}" data-ftab="${esc(t.ftab || 'abu_price')}">${esc(t.flabel || 'افتح في التسعير')}</button>` : '')
         + (t.link ? `<a class="go${t.acts ? ' soft' : ''}" href="${esc(t.link)}" target="_blank" rel="noopener">افتح ↗</a>` : '') + '</div></div>';
     });
     h += '</div>';
