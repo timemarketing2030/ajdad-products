@@ -304,7 +304,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '54';
+const APP_V = '55';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -1499,7 +1499,7 @@ function viewApprove() {
     const g = thumbs['gal:' + sku], imgs = g && g.gal ? (() => { try { return JSON.parse(g.gal); } catch (e) { return []; } })() : [];
     const one = (thumbs[sku] || {}).img, profit = parseFloat(p.profit);
     h += `<div class="card" id="apv-${esc(sku)}" style="margin-bottom:16px${apvFocus === sku ? ';outline:2px solid var(--gold)' : ''}"><div class="apv"><div class="side">`;
-    h += imgs.length ? `<div class="gal">${imgs.map((x, k) => `<img class="${k === 0 ? 'big' : ''}" src="${x.src}" data-lb="${sku}|${k}" alt="">`).join('')}</div><div class="k" style="margin-top:6px">📸 ${g.n} صورة${g.n > imgs.length ? ' (ظاهر ' + imgs.length + ')' : ''} ${link(p.links.images, 'افتح الفولدر ↗')}</div>`
+    h += imgs.length ? `<div class="gal"><img class="big" src="${imgs[0].src}" data-lb="${sku}|0" alt="" title="الصورة الرئيسية"></div><div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap;align-items:center"><span class="pill p-ok">⭐ الصورة الرئيسية</span>${imgs.length > 1 ? `<button class="go soft" data-lb="${sku}|1">📸 باقي الصور (${g.n - 1})</button>` : ''}${link(p.links.images, 'افتح الفولدر ↗')}</div>`
       : one ? `<div class="gal"><img class="big" src="${one}" alt=""></div><div class="k" style="margin-top:6px">⏳ باقي الصور بتتجهّز… ${link(p.links.images, 'افتح الفولدر ↗')}</div>` : `<div class="card empty" style="box-shadow:none">📸 الصور لسه بتتجهّز ${link(p.links.images, 'افتح الفولدر ↗')}</div>`;
     h += `<div class="kv"><b>السعر</b><span>${esc(f.price || p.before || '—')} ر.س</span><b>بعد الخصم</b><span>${esc(f.sale || p.price || '—')} ر.س</span><b>التكلفة</b><span>${esc(f.cost || p.cost || '—')} ر.س</span><b>صافي الربح</b><span style="font-weight:800;color:${profit < 0 ? 'var(--bad)' : 'var(--ok)'}">${esc(p.profit || '—')}${profit < 0 ? ' ⚠️ بالسالب' : ''}</span><b>شحن مجاني</b><span>${esc(f.ship || p.ship || '—')}</span><b>القسم</b><span>${esc(p.cat || '')}</span></div>`;
     h += `<div class="links">${link(p.links.final, '📋 الملف النهائي ↗')}${link(p.links.price, 'التسعير ↗')}</div></div><div>`;
