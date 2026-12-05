@@ -30,6 +30,10 @@ function abdAddSugg_(val) {
         sh.insertRowBefore(lastIt); r = lastIt;
         sh.getRange(lastIt + 1, 1, 1, 13).copyTo(sh.getRange(r, 1, 1, 13), SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false);
         sh.getRange(r, 1, 1, 10).setValues([[code, '', '↳', '', '', '', '', '', 'اقتراح', '']]);
+        // آخر اقتراح قديم ينزل مكانه تحت، والجديد ياخد آخر صف ← الترتيب يفضل زي ما هو
+        var old = sh.getRange(lastIt + 1, 1, 1, 13); old.copyTo(sh.getRange(r, 1, 1, 13), SpreadsheetApp.CopyPasteType.PASTE_VALUES, false);
+        sh.getRange(lastIt + 1, 1, 1, 10).setValues([[code, '', '↳', '', '', '', '', '', 'اقتراح', '']]); sh.getRange(lastIt + 1, 11, 1, 3).clearContent(); r = lastIt + 1;
+        try { if (sh.isRowHiddenByUser(lastIt + 1)) sh.hideRows(lastIt); } catch (err) {}
       }
       sh.getRange(r, ABD_C_.OFFER, 1, 3).setValues([[String(x.offer || ''), String(x.link || ''), String(x.name || '')]]);
     });
