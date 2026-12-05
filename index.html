@@ -285,7 +285,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '41';
+const APP_V = '42';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -413,8 +413,8 @@ function tasksFor(role) {
         if (!sku || idle(todo) || st === 'تم') return;
         const dir = s.url(r, iDir);
         const base = { kind: 'prod', name: s.val(r, iName), meta: sku, hint: hint(todo), find: sku, ftab: 'ahm_prod', flabel: 'افتح في المنتجات', links: [[dir, '📁 فولدر الصور']] };
-        if (!dir) T.push({ ...base, title: '📁 اعمل فولدر الصور', acts: [s.act(r, iCk, '📁 اعمل الفولدر', 'TRUE')] });
-        else T.push({ ...base, up: sku, title: '📸 ارفع الصور وقفّل', tone: 'wait', acts: [s.act(r, iSt, '✅ الصور خلصت — تم', 'تم', !s.val(r, iN) ? { count: { tab: s.key, row: r.r, i: iN } } : {})] });
+        // 📁 الفولدر بيتعمل لوحده (البوابة) ← كارت واحد بس: ارفع الصور وقفّل
+        T.push({ ...base, up: sku, title: '📸 ارفع الصور وقفّل', tone: 'wait', acts: [s.act(r, iSt, '✅ الصور خلصت — تم', 'تم', !s.val(r, iN) ? { count: { tab: s.key, row: r.r, i: iN } } : {})] });
       });
     }
   }
@@ -489,6 +489,7 @@ function render() {
     if (a.input) { const inp = b.parentElement.querySelector('input'); a.value = (inp.value || '').trim(); if (!a.value) { inp.focus(); return toast('اكتب القيمة الأول'); } }
     const c = row.c[a.i], cur = (Array.isArray(c) ? c[0] : c) ?? '';
     if (a.count) { const n = (thumbs[sh.rows.find(x => x.r === a.count.row) ? (sh.rows.find(x => x.r === a.count.row).c[0] + '') : ''] || {}).n; const sku = String((Array.isArray(row.c[0]) ? row.c[0][0] : row.c[0]) ?? '').trim(), k = (thumbs[sku] || {}).n || n;
+      if (!k && !confirm('مش شايف صور في فولدر المنتج لسه — تقفله «تم» برضه؟')) return;
       if (k) saveEdit(a.tab, row, a.count.i, '', String(k)); }
     saveEdit(a.tab, row, a.i, cur, a.value).then(render); render();
   });
