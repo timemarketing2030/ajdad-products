@@ -558,7 +558,7 @@ function render() {
   document.querySelectorAll('[data-catpick]').forEach(sel => sel.onchange = () => {
     const c = JSON.parse(sel.dataset.catpick), sh = sheets.abu_reqs, row = sh && sh.rows.find(x => x.r === c.row); if (!row || !sel.value) return;
     const parts = sel.value.split('›').map(x => x.trim()); if (!confirm('القسم: ' + sel.value + ' — تمام؟')) { sel.value = ''; return; }
-    c.i.forEach((i, k) => { if (i < 0) return; const cur = String((Array.isArray(row.c[i]) ? row.c[i][0] : row.c[i]) ?? ''); if ((parts[k] || '') !== cur) saveEdit('abu_reqs', row, i, cur, parts[k] || ''); });
+    (async () => { for (let k = 0; k < c.i.length; k++) { const i = c.i[k]; if (i < 0) continue; const cur = String((Array.isArray(row.c[i]) ? row.c[i][0] : row.c[i]) ?? ''); if ((parts[k] || '') !== cur) { await saveEdit('abu_reqs', row, i, cur, parts[k] || ''); await new Promise(r => setTimeout(r, 30)); } } })();   // الرئيسي الأول وبعده الفرعي
     toast('🗂️ القسم بيتسجل في الطلبات…'); render();
   });
   document.querySelectorAll('[data-bulk]').forEach(b => b.onclick = () => {   // ⚡ نفس الزرار لكل الكروت مرة واحدة
