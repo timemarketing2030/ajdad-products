@@ -168,6 +168,7 @@ table.sheet{border-collapse:separate;border-spacing:0;font-size:12.5px;min-width
 .hx{margin-inline-start:auto;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:2px 9px;cursor:pointer}
 .sec .bulk{margin-inline-start:auto;padding:7px 14px;font-size:13.5px}
 .dropz{flex-basis:100%;display:flex;flex-direction:column;align-items:center;gap:4px;padding:16px 10px;border:2px dashed var(--gold);border-radius:14px;background:var(--gold-soft);cursor:pointer;text-align:center}.dropz b{font-size:15px}.dropz span{font-size:12.5px;color:var(--muted)}.dropz.over{background:rgba(255,200,87,.35)}
+.cards .card.wide{grid-column:1/-1}
 .sgp{flex-basis:100%;border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--bg)}
 .sgi{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:5px 0;border-bottom:1px dashed var(--line);font-size:13.5px}.sgi a{font-size:12px;color:var(--muted)}.sgi.pend b{color:var(--gold)}
 .sgf{display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:6px;margin:8px 0}.sgf input{min-width:0;border:1px solid var(--line);border-radius:9px;padding:8px 9px;font:inherit;font-size:13.5px;background:var(--card);color:var(--ink)}
@@ -289,7 +290,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '43';
+const APP_V = '44';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -368,7 +369,7 @@ function tasksFor(role) {
         const sku = s.val(r, iSku), chr = s.val(r, iChr);
         if (!sku || s.val(r, iRev) || s.val(r, iBase) || /^(✔️|↳|⏳)/.test(s.val(r, iT)) || !/جاهز لمراجعة|^تم$|اتعدّل/.test(chr)) return;
         T.push({ kind: 'prod', title: '👀 راجع سيو كرستينا', name: s.val(r, iName), meta: [sku, s.val(r, iCat), 'كرستينا: ' + chr].filter(Boolean).join(' • '), links: [[s.url(r, iDoc) || s.url(r, iL), '🔎 ملف السيو']], find: sku, ftab: 'abd_seo', flabel: 'التفاصيل والتعديلات',
-          acts: [s.act(r, iRev, '✅ موافق', 'موافق'), s.act(r, iRev, '📝 مطلوب تعديل', 'مطلوب تعديل', { soft: 1 })] });
+          acts: [s.act(r, iRev, '✅ موافق', 'موافق'), s.act(r, iRev, '📝 مطلوب تعديل', 'مطلوب تعديل', { soft: 1 }), s.col(/ملاحظاتك لكرستينا/) >= 0 && s.act(r, s.col(/ملاحظاتك لكرستينا/), '💬 حفظ', '', { input: s.val(r, s.col(/ملاحظاتك لكرستينا/)) ? 'ملاحظاتك: ' + s.val(r, s.col(/ملاحظاتك لكرستينا/)).slice(0, 40) : '💬 ملاحظاتك لكرستينا (لو مطلوب تعديل)', soft: 1 })].filter(Boolean) });
       });
     }
   }
@@ -775,7 +776,7 @@ function viewMine(role, T) {
           : `<button class="go${a.soft ? ' soft' : ''}" data-act="${esc(JSON.stringify(a))}">${esc(a.label)}</button>`;
         return (bad && same ? `<span class="emsg">⚠️ ${esc(pe.msg || 'متسجلش')}</span>` : '') + btn;
       }).join('');
-      h += `<div class="card task${t.acts || t.find ? ' col' : ''}${t.tone ? ' tone-' + t.tone : ''}"><div class="what"><div class="t">${esc(t.name || '—')}</div><div class="m">${esc(t.meta)}${t.warn ? ` <span style="color:var(--bad)">${esc(t.warn)}</span>` : ''}</div>${t.note ? `<div class="m" style="color:var(--bad)">ناقص: ${esc(t.note)}</div>` : ''}${t.hint && !t.title.includes(t.hint) ? `<div class="m hint">${esc(t.hint)}</div>` : ''}</div><div class="acts">`
+      h += `<div class="card task${t.acts || t.find ? ' col' : ''}${t.sugg ? ' wide' : ''}${t.tone ? ' tone-' + t.tone : ''}"><div class="what"><div class="t">${esc(t.name || '—')}</div><div class="m">${esc(t.meta)}${t.warn ? ` <span style="color:var(--bad)">${esc(t.warn)}</span>` : ''}</div>${t.note ? `<div class="m" style="color:var(--bad)">ناقص: ${esc(t.note)}</div>` : ''}${t.hint && !t.title.includes(t.hint) ? `<div class="m hint">${esc(t.hint)}</div>` : ''}</div><div class="acts">`
         + (t.links && t.links.some(l => l[0]) ? `<span class="links" style="margin:0;flex-basis:100%">${t.links.map(l => link(l[0], l[1])).join('')}</span>` : '')
         + (t.rev ? `<span class="links" style="margin:0;flex-basis:100%">${link(t.rev.final, '📋 الصفحة الجاهزة')}${link(t.rev.descDoc, '✍️ الوصف')}${link(t.rev.seoDoc, '🔎 السيو')}${link(t.rev.images, '📸 الصور')}${link(t.rev.store, '🏪 على المتجر')}</span>` : '')
         + (t.sugg ? suggPanel(t.sugg) : '')
