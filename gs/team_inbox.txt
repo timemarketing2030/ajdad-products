@@ -258,7 +258,7 @@ function hyperApply_(did, val) {
   // الكلمة في مكانها بالظبط؟ وإلا أقرب مكان ليها (لو النص اتحرك شوية)
   const locate = function (w, s, free) {
     if (!w) return -1;
-    if (s >= 0 && full.substr(s, w.length) === w && (!free || !linked(s, s + w.length))) return s;
+    if (s >= 0 && full.substr(s, w.length) === w) return free && linked(s, s + w.length) ? -1 : s;   // في مكانها بالظبط (ولو عليها لينك ← مرفوض، مش في مكان تاني)
     let best = -1, i = full.indexOf(w);
     while (i !== -1) { if (!free || !linked(i, i + w.length)) { if (best === -1 || Math.abs(i - s) < Math.abs(best - s)) best = i; } i = full.indexOf(w, i + 1); }
     return best;
