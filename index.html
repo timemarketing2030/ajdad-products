@@ -290,7 +290,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '46';
+const APP_V = '47';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -607,9 +607,15 @@ function paintSheet() {
   let shown = 0;
   // ▸ افتح/اقفل لكل طلب: الصفوف المقفولة تحت الطلب (المنافسين، الاقتراحات، المنتجات) تتفتح بضغطة على كود الطلب
   const iCode = t.head.findIndex(x => /كود الطلب/.test(x)), cv = r => iCode < 0 ? '' : String((Array.isArray(r.c[iCode]) ? r.c[iCode][0] : r.c[iCode]) ?? '').trim();
-  const kids = {}; t.rows.forEach(r => { if (r.h && cv(r)) kids[cv(r)] = (kids[cv(r)] || 0) + 1; });
+  // صفوف الطلب = أول صف بالكود، والباقي تفاصيله (مخفية في الشيت أو لأ) ← كل طلب ليه تفاصيل ياخد زرار
+  const kids = {}, vis = {}, isKid = new Set(), seen = new Set();
+  t.rows.forEach(r => { const c = cv(r); if (!c || /^📁/.test(String(Array.isArray(r.c[0]) ? r.c[0][0] : r.c[0]))) return; if (!seen.has(c)) { seen.add(c); return; } isKid.add(r); kids[c] = (kids[c] || 0) + 1; if (!r.h) vis[c] = 1; });
   sv.open = sv.open || {};
-  const kidsShown = k => sv.open[k] !== undefined ? sv.open[k] : sv.done;   // تفاصيل الطلب ظاهرة؟ (زرار الطلب نفسه يغلب «اظهر اللي خلص»)
+  // 📁 صفوف الأقسام اللي في الشيت نفسه (الطلبات / التسعير / عبدالله / كرستينا): بتفتح وتقفل اللي تحتها هنا كمان
+  const catOf = new Map(), catVis = {}, catN = {}; let curCat = '';
+  t.rows.forEach(r => { const f = String(Array.isArray(r.c[0]) ? r.c[0][0] : r.c[0]); if (/^📁/.test(f)) { curCat = key + '|sc|' + f.replace(/\s+—.*$/, '').trim(); catN[curCat] = 0; return; } if (!curCat) return; catOf.set(r, curCat); if (!r.h) catVis[curCat] = 1; if (!isKid.has(r)) catN[curCat]++; });
+  const catShown = k => sv.open[k] !== undefined ? sv.open[k] : (sv.done || !!catVis[k]);
+  const kidsShown = k => sv.open[k] !== undefined ? sv.open[k] : (sv.done || !!vis[k.slice(key.length + 1)]);   // تفاصيل الطلب ظاهرة؟ (زرار الطلب نفسه يغلب «اظهر اللي خلص»)
   const role = viewAs || me.role, canEdit = me.role !== 'owner' && viewAs !== 'owner' && (me.role === 'admin' || (!viewAs && (t.roles || []).includes(me.role)));   // المالك = متابعة بس   // إسلام يقدر يعدّل وهو شايف بعين حد
   // 🗂️ نظام الأقسام في تابات المنتجات (عليا / كرستينا / عبدالله / أحمد / رحاب): المنتجات متجمعة تحت قسمها، والقسم اللي خلص مقفول
   const gv = (r, i) => i < 0 ? '' : String((Array.isArray(r.c[i]) ? r.c[i][0] : r.c[i]) ?? '').trim();
@@ -632,8 +638,10 @@ function paintSheet() {
     const first = String(Array.isArray(r.c[0]) ? r.c[0][0] : r.c[0]);
     const flat = r.c.map(c => Array.isArray(c) ? c[0] : c).join(' ').toLowerCase();
     const rs = (r.s || '').split(',');
-    if (/^📁/.test(first)) { if (!q) h += `<tr class="cat"><td colspan="${t.head.length}" style="${cellStyle(t, rs[0])}">${esc(first)}</td></tr>`; return; }
-    if (r.h && !q && !kidsShown(key + '|' + cv(r))) return;
+    if (/^📁/.test(first)) { if (!q) { const ck = key + '|sc|' + first.replace(/\s+—.*$/, '').trim(), op = catShown(ck); h += `<tr class="cat"><td colspan="${t.head.length}" style="${cellStyle(t, rs[0])}"><button class="tgb" data-tg="${esc(ck)}" data-sh="${op ? 1 : 0}">${op ? '▾' : '▸'} ${esc(first)}</button></td></tr>`; } return; }
+    const ck = catOf.get(r);
+    if (!q && ck && !catShown(ck)) return;
+    if ((isKid.has(r) ? !kidsShown(key + '|' + cv(r)) : (r.h && !ck)) && !q) return;
     if (q && !flat.includes(q)) return;
     shown++;
     const canRow = canEdit && !/^📁/.test(first);
@@ -649,7 +657,7 @@ function paintSheet() {
         if (pe.status === 'conflict' || pe.status === 'error') { cls += ' e-bad'; inner += `<div class="emsg">⚠️ ${esc(pe.msg || 'متطبقش')}</div>`; }
         else { cls += pe.status === 'applied' ? ' e-ok' : ' e-wait'; inner = cellHtml(pe.value, t.head[i]) + `<span class="etag">${pe.status === 'applied' ? '✓' : '⏳'}</span>`; }
       }
-      if (i === iCode && !r.h && kids[cur] && !q && !hasTog) { const kk = key + '|' + cur; inner = `<button class="tg" data-tg="${esc(kk)}" data-sh="${kidsShown(kk) ? 1 : 0}" title="افتح/اقفل تفاصيل الطلب">${kidsShown(kk) ? '▾' : '▸'}</button> ` + inner; }
+      if (i === iCode && !isKid.has(r) && kids[cur] && !q && !hasTog) { const kk = key + '|' + cur; inner = `<button class="tg" data-tg="${esc(kk)}" data-sh="${kidsShown(kk) ? 1 : 0}" title="افتح/اقفل تفاصيل الطلب">${kidsShown(kk) ? '▾' : '▸'}</button> ` + inner; }
       let span = '';
       if (/^(📦|🏁)/.test(String(cur))) {   // الملخص مدموج على كذا خانة في الشيت ← نفس الشكل هنا
         let n = 0; while (i + 1 + n < r.c.length && !String((Array.isArray(r.c[i + 1 + n]) ? r.c[i + 1 + n][0] : r.c[i + 1 + n]) ?? '').trim() && n < 5) n++;
