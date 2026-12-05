@@ -4,6 +4,7 @@
  *  - كل صور المنتج (مصغّرة) ← thumbs/gal_<SKU>
  *  - تعديل أبو علي على الملف النهائي بيتكتب في الدوكس نفسه (finWrite_) — محتاج صلاحية الدوكس للمشروع
  * ===================================================================== */
+var FIN_DEMO_ = ['Oud_001'];   // 👁 معاينة لشكل الصفحة (منتج معتمد — من غير تعديل)
 var FIN_SEC_ = { '1': 'data', '2': 'desc', '3': 'tags', '4': 'seo', '5': 'extra' };
 var FIN_LABELS_ = {   // اسم الخانة في الملف ← مفتاحها في التطبيق
   'اسم المنتج': 'name', 'السعر': 'price', 'سعر التكلفة': 'cost', 'السعر المخفض': 'sale', 'رمز التخزين (SKU)': 'sku', 'العنوان الفرعي (35 حرف بالكتير)': 'subtitle', 'شحن مجاني؟': 'ship',
@@ -78,7 +79,7 @@ function finGallery_(p, seen) {
 /** كل 5 دقايق مع المزامنة: المنتجات اللي مستنية اعتماد أبو علي ← ملفها النهائي وصورها في التطبيق */
 function portalFinals_(products) {
   var P = PropertiesService.getScriptProperties(), seen = JSON.parse(P.getProperty('FINALS_SIG') || '{}'), T0 = Date.now();
-  var wait = products.filter(function (p) { return /جاهز/.test(p.ready) && !/⏳/.test(p.ready) && !/معتمد|مرفوض/.test(p.approve) && finDocId_(p.links && p.links.final); });
+  var wait = products.filter(function (p) { return ((/جاهز/.test(p.ready) && !/⏳/.test(p.ready) && !/معتمد|مرفوض/.test(p.approve)) || FIN_DEMO_.indexOf(p.sku) !== -1) && finDocId_(p.links && p.links.final); });
   var prev = {}; try { prev = JSON.parse(portalGetJson_('tabs/abu_final') || '{}').items || {}; } catch (e) { prev = {}; }
   var items = {}, changed = false;
   wait.forEach(function (p) {
@@ -86,7 +87,7 @@ function portalFinals_(products) {
     try { ts = String(DriveApp.getFileById(id).getLastUpdated().getTime()); } catch (err) { return; }
     if (prev[p.sku] && seen[p.sku] === ts) items[p.sku] = prev[p.sku];
     else if (Date.now() - T0 < 60000) {
-      try { var x = finParse_(finFetch_(id, 'text/html')); items[p.sku] = { sku: p.sku, name: p.name, cat: p.cat, doc: id, f: x.f, desc: x.desc, at: new Date().toISOString() }; seen[p.sku] = ts; changed = true; }
+      try { var x = finParse_(finFetch_(id, 'text/html')); items[p.sku] = { sku: p.sku, name: p.name, cat: p.cat, doc: id, f: x.f, desc: x.desc, demo: FIN_DEMO_.indexOf(p.sku) !== -1 && /معتمد/.test(p.approve) ? 1 : 0, at: new Date().toISOString() }; seen[p.sku] = ts; changed = true; }
       catch (err) { Logger.log('final ' + p.sku + ': ' + err); if (prev[p.sku]) items[p.sku] = prev[p.sku]; }
     } else if (prev[p.sku]) items[p.sku] = prev[p.sku];
     if (Date.now() - T0 < 120000) { try { finGallery_(p, seen); } catch (err) { Logger.log('gal ' + p.sku + ': ' + err); } }
@@ -106,6 +107,7 @@ function portalGetJson_(path) {
 function finWrite_(val) {
   var d = JSON.parse(val), it = (JSON.parse(portalGetJson_('tabs/abu_final') || '{}').items || {})[d.sku];
   if (!it || !it.doc) return 'الملف النهائي للمنتج ده مش موجود — حدّث الصفحة';
+  if (it.demo) return 'ده منتج للمعاينة بس — مفيش تعديل عليه';
   var doc; try { doc = DocumentApp.openById(it.doc); } catch (err) { return 'محتاج صلاحية الدوكس للمشروع — إسلام يفعّلها مرة واحدة'; }
   var body = doc.getBody(), n = body.getNumChildren(), sec = '', label = '', target = null;
   var lab = Object.keys(FIN_LABELS_).filter(function (k) { return FIN_LABELS_[k] === d.k; })[0];
