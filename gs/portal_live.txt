@@ -1,0 +1,50 @@
+/* =====================================================================
+ * ⚡ تحديث لحظي: أي تعديل بإيد في شيت حد من الفريق ← السطر ده بيتبعت للتطبيق في ثواني
+ *  - تريجر «عند التعديل» على كل ملف من هنا (liveSetup مرة واحدة) — مفيش حاجة بتتغيّر في ملفات الفريق نفسها
+ *  - بيقرا السطور اللي اتعدّلت بس (بعد ما الخانات المحسوبة تتحدّث) ويحطها مكانها في مراية التاب
+ *  - القراية الكاملة بتفضل شغالة على فترات أطول كضمان (للحاجات اللي بتتحسب من ملف تاني)
+ * ===================================================================== */
+var LIVE_FILES_ = ['ABU', 'ABD', 'CHR', 'ALY', 'AHM', 'DIN', 'MONA'];
+function liveSetup() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'portalLive') ScriptApp.deleteTrigger(t); });
+  LIVE_FILES_.forEach(function (f) { try { ScriptApp.newTrigger('portalLive').forSpreadsheet(PORTAL_FILES_[f]).onEdit().create(); Logger.log('live ✓ ' + f); } catch (err) { Logger.log('live ✗ ' + f + ': ' + err); } });
+}
+function portalLive(e) {
+  try {
+    if (!e || !e.range) return;
+    var sh = e.range.getSheet(), fid = e.source.getId(), gid = sh.getSheetId();
+    var file = Object.keys(PORTAL_FILES_).filter(function (k) { return PORTAL_FILES_[k] === fid; })[0];
+    var tabs = PORTAL_TABS_.filter(function (t) { return t.file === file && t.gid === gid && t.key !== 'draft'; });
+    if (!tabs.length) return;
+    var a = Math.max(3, e.range.getRow()), b = Math.min(e.range.getLastRow(), a + 60);
+    if (b < a) return;
+    var lock = LockService.getScriptLock(); if (!lock.tryLock(15000)) return;
+    try {
+      Utilities.sleep(800); SpreadsheetApp.flush();   // الخانات المحسوبة («دورك؟» / الحالة) تلحق تتحدّث
+      tabs.forEach(function (t) { liveRows_(t, sh, a, b); });
+    } finally { lock.releaseLock(); }
+  } catch (err) { Logger.log('live: ' + err); }
+}
+function liveRows_(t, sh, a, b) {
+  var j = portalGetJson_('tabs/' + t.key); if (!j) return;
+  var cur = JSON.parse(j); if (!cur.colIdx || !cur.rows) return;
+  var cols = cur.colIdx, maxC = Math.max.apply(null, cols), n = b - a + 1;
+  var rng = sh.getRange(a, 1, n, maxC), disp = rng.getDisplayValues(), rich = rng.getRichTextValues();
+  var byR = {}; cur.rows.forEach(function (x, i) { byR[x.r] = i; });
+  var drop = {};
+  for (var i = 0; i < n; i++) {
+    var r = a + i, vals = disp[i];
+    var cells = cols.map(function (c) {
+      var v = String(vals[c - 1]), rt = rich[i][c - 1], link = '';
+      try { link = rt && rt.getLinkUrl() || ''; if (!link && rt) rt.getRuns().some(function (x) { var u = x.getLinkUrl(); if (u) { link = u; return true; } return false; }); } catch (err) {}
+      if (!link && /^https?:\/\/\S+$/.test(v.trim())) link = v.trim();
+      return link ? [v, link] : v;
+    });
+    var empty = !cells.some(function (c) { return String(Array.isArray(c) ? c[0] : c).trim(); });
+    var hid = 0; try { hid = sh.isRowHiddenByUser(r) || sh.isRowHiddenByFilter(r) ? 1 : 0; } catch (err) {}
+    if (byR[r] != null) { if (empty) drop[r] = 1; else { cur.rows[byR[r]].c = cells; cur.rows[byR[r]].h = hid; } }
+    else if (!empty) { var prev = cur.rows.filter(function (x) { return x.r < r; }).pop(); cur.rows.push({ r: r, c: cells, s: prev ? prev.s : '', h: hid }); }
+  }
+  cur.rows = cur.rows.filter(function (x) { return !drop[x.r]; }).sort(function (x, y) { return x.r - y.r; });
+  portalPut_('tabs/' + t.key, { json: JSON.stringify(cur), updated: new Date().toISOString(), roles: t.roles, gid: t.gid });
+}
