@@ -65,7 +65,7 @@ function finGallery_(p, seen) {
   if (seen['gal:' + p.sku] === sig) return;
   var tok = ScriptApp.getOAuthToken(), imgs = [], size = 0;
   files.slice(0, 16).forEach(function (f) {
-    if (size > 850000) return;
+    if (size > 650000) return;
     try {
       var r = UrlFetchApp.fetch('https://drive.google.com/thumbnail?id=' + f.id + '&sz=w360', { headers: { Authorization: 'Bearer ' + tok }, muteHttpExceptions: true });
       if (r.getResponseCode() !== 200 || !/^image\//.test(String(r.getHeaders()['Content-Type'] || ''))) return;
@@ -93,7 +93,7 @@ function portalFinals_(products) {
     if (Date.now() - T0 < 120000) { try { finGallery_(p, seen); } catch (err) { Logger.log('gal ' + p.sku + ': ' + err); } }
   });
   if (Object.keys(prev).join() !== Object.keys(items).join()) changed = true;
-  if (changed) portalPut_('tabs/abu_final', { json: JSON.stringify({ key: 'abu_final', roles: ['abuali'], items: items }), updated: new Date().toISOString() });
+  if (changed) portalPut_('tabs/abu_final', { json: JSON.stringify({ key: 'abu_final', roles: ['abuali'], items: items }), updated: new Date().toISOString(), roles: ['abuali'] });
   P.setProperty('FINALS_SIG', JSON.stringify(seen));
 }
 function portalGetJson_(path) {
@@ -138,7 +138,7 @@ function finWrite_(val) {
   var tx = p.asText(), cur = tx.getText();
   if (cur.trim() !== String(d.old || '').trim()) return 'الفقرة دي اتغيّرت في الملف — حدّث الصفحة وشوفها تاني';
   var nv = String(d.v).replace(/\n+/g, ' ');
-  if (!nv.trim()) { if (ps.length > 1) p.removeFromParent(); else tx.setText(''); doc.saveAndClose(); return ''; }
+  if (!nv.trim()) { tx.setText(''); doc.saveAndClose(); return ''; }   // بتتفضى بس (مش بتتشال) علشان ترتيب باقي السطور ميتغيّرش
   var L = cur.length;
   if (L) { tx.insertText(L, nv); tx.setLinkUrl(L, L + nv.length - 1, null); tx.deleteText(0, L - 1); } else tx.setText(nv);
   doc.saveAndClose();

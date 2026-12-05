@@ -304,7 +304,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '52';
+const APP_V = '53';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -580,7 +580,7 @@ function render() {
   const nb = $('#ntfOn'); if (nb) nb.onclick = () => Notification.requestPermission().then(() => { render(); if (Notification.permission === 'granted') toast('الإشعارات اتفعّلت ✓ — سيب التطبيق مفتوح في تاب'); });
   clearTimeout(window.__ntf); window.__ntf = setTimeout(notifyCheck, 800);
   document.querySelectorAll('input[data-up]').forEach(inp => inp.onchange = () => { const fs = [...inp.files]; if (fs.length) uploadImages(inp.dataset.up, fs); });
-  if (document.querySelector('input[data-up]')) { watchUps(); if (!unsubThumbs) unsubThumbs = onSnapshot(collection(db, 'thumbs'), s => { const m = {}; s.docs.forEach(d => { const x = d.data(); m[x.sku || d.id] = x; }); thumbs = m; if (tab === 'mine' || (tab === 'approve' && !apvEdit)) render(); }, () => {}); }
+  if (document.querySelector('input[data-up]')) { watchUps(); if (!unsubThumbs) unsubThumbs = onSnapshot(query(collection(db, 'thumbs'), where('img', '>', '')), s => { const m = {}; s.docs.forEach(d => { const x = d.data(); m[x.sku || d.id] = x; }); thumbs = m; if (tab === 'mine' || (tab === 'approve' && !apvEdit)) render(); }, () => {}); }
   const bk = $('#docback'); if (bk) bk.onclick = () => { tab = 'mine'; render(); };
   document.querySelectorAll('[data-rv]').forEach(b => b.onclick = () => { tab = 'r:' + b.dataset.rv; render(); scrollTo(0, 0); });
   document.querySelectorAll('[data-apv]').forEach(b => b.onclick = () => openApv(b.dataset.apv));
@@ -1252,7 +1252,7 @@ function viewProgress() {
   });
   h += '</div>';
   // ✨ المنتجات اللي خلصت بصورها — حسب القسم
-  if (!unsubThumbs) unsubThumbs = onSnapshot(collection(db, 'thumbs'), s => { const m = {}; s.docs.forEach(d => { const x = d.data(); m[x.sku || d.id] = x; }); thumbs = m; if (tab === 'progress' || tab === 'done' || (tab === 'approve' && !apvEdit)) render(); }, () => {});
+  if (!unsubThumbs) unsubThumbs = onSnapshot(query(collection(db, 'thumbs'), where('img', '>', '')), s => { const m = {}; s.docs.forEach(d => { const x = d.data(); m[x.sku || d.id] = x; }); thumbs = m; if (tab === 'progress' || tab === 'done' || (tab === 'approve' && !apvEdit)) render(); }, () => {});
   const fin = P.filter(p => pctOf(p) === 1);
   if (fin.length) {
     h += `<div class="dttl">✨ المنتجات اللي خلصت (${fin.length})</div>`;
@@ -1279,7 +1279,7 @@ function viewTeam() {
 /* ---------- ✨ المنتجات اللي خلصت — معرض بالصور ---------- */
 function viewDone() {
   // 🖼️ صور المنتجات اللي لسه مترفعتش على سلة (من فولدر الصور على الدرايف) — بتتحمّل أول ما التاب يتفتح
-  if (!unsubThumbs) unsubThumbs = onSnapshot(collection(db, 'thumbs'), s => { const m = {}; s.docs.forEach(d => { const x = d.data(); m[x.sku || d.id] = x; }); thumbs = m; if (tab === 'done') render(); }, () => {});
+  if (!unsubThumbs) unsubThumbs = onSnapshot(query(collection(db, 'thumbs'), where('img', '>', '')), s => { const m = {}; s.docs.forEach(d => { const x = d.data(); m[x.sku || d.id] = x; }); thumbs = m; if (tab === 'done') render(); }, () => {});
   const L = data.products.filter(p => /معتمد/.test(p.approve) || salla[p.sku]);
   const live = L.filter(p => salla[p.sku] && salla[p.sku].status === 'منشور').length;
   let h = `<h1>✨ المنتجات اللي خلصت</h1><p class="sub">${L.length} منتج خلّص كل المراحل${live ? ' — ' + live + ' منهم على المتجر دلوقتي' : ''}</p>`;
@@ -1455,6 +1455,8 @@ function openApv(sku) { tab = 'approve'; apvFocus = sku; render(); setTimeout(()
 
 /* ---------- ✅ الاعتماد (أبو علي): المنتج كامل في كارت واحد — الصور + البيانات + الملف النهائي (وصف وسيو) ويعدّل فيه ويعتمد ---------- */
 let apvFocus = '', apvEdit = null;
+const galSubs = {};   // 📸 صور المنتج كلها بتتقري لكل منتج لوحده (مش مع الصور المصغّرة بتاعة باقي التطبيق)
+function watchGal(sku) { if (!sku || galSubs[sku]) return; galSubs[sku] = onSnapshot(doc(db, 'thumbs', 'gal_' + sku), d => { if (!d.exists()) return; thumbs['gal:' + sku] = d.data(); if (tab === 'approve' && !apvEdit) { const y = scrollY; render(); scrollTo(0, y); } }, () => {}); }
 const FIN_F = [['subtitle', 'العنوان الفرعي (35 حرف بالكتير)'], ['tags', 'الوسوم'], ['title', 'عنوان صفحة المنتج (Page Title)'], ['url', 'رابط صفحة المنتج (SEO Page URL)', 1], ['mdesc', 'وصف صفحة المنتج (Page Description)'], ['alt', 'Alt الصور'], ['schema', 'السكيما (Schema)', 1]];
 function apvRows() {   // صفوف التسعير اللي «② الفريق خلّص — راجع واعتمد»
   const t = sheets.abu_price; if (!t) return [];
@@ -1479,8 +1481,9 @@ async function finSave(sku, k, i, old, v) {
 }
 function viewApprove() {
   watchSheet('abu_price'); watchSheet('abu_final');
-  if (!unsubThumbs) unsubThumbs = onSnapshot(collection(db, 'thumbs'), s => { const m = {}; s.docs.forEach(d => { const x = d.data(); m[x.sku || d.id] = x; }); thumbs = m; if (tab === 'approve' && !apvEdit) render(); }, () => {});
+  if (!unsubThumbs) unsubThumbs = onSnapshot(query(collection(db, 'thumbs'), where('img', '>', '')), s => { const m = {}; s.docs.forEach(d => { const x = d.data(); m[x.sku || d.id] = x; }); thumbs = m; if (tab === 'approve' && !apvEdit) render(); }, () => {});
   const fin = (sheets.abu_final && sheets.abu_final.items) || {}, rows = apvRows(), price = sheets.abu_price;
+  Object.keys(fin).concat(rows.map(x => x.sku)).forEach(watchGal);
   const canAll = me.role === 'admin' || (!viewAs && me.role === 'abuali');
   let h = `<h1>✅ الاعتماد النهائي</h1><p class="sub">المنتجات اللي الفريق خلّصها ومستنية اعتمادك. شوف الصور والوصف والسيو — أي غلطة صغيرة عدّلها هنا على طول (بتتكتب في الملف النهائي اللي بيترفع على سلة)، ولو محتاجة شغل من الفريق دوس «مطلوب تعديل» واكتب المطلوب.</p>`;
   if (!price) return h + '<div class="spin"></div>';
