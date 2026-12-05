@@ -190,6 +190,15 @@ button.stat{font:inherit;color:inherit;cursor:pointer;text-align:inherit}button.
 .spin{width:28px;height:28px;border:3px solid var(--line);border-top-color:var(--gold);border-radius:50%;animation:s 1s linear infinite;margin:60px auto}
 @keyframes s{to{transform:rotate(360deg)}}
 @media (max-width:560px){.ttl{display:none}.me span{display:none}}
+/* 📱 موبايل */
+@media (max-width:560px){
+  .tabs button{padding:12px 10px;font-size:14px}
+  .stats{grid-template-columns:repeat(3,1fr);gap:8px}.stat{padding:10px 8px;text-align:center}.stat .v{font-size:22px}.stat .l{font-size:11.5px;line-height:1.35}
+  .card.task.col .acts .go,.card.task.col .acts .ain{flex:1 1 auto;justify-content:center;text-align:center}.card.task.col .acts .go{padding:11px 12px}
+  table.sheet th,table.sheet td{min-width:88px}
+  .viewas{font-size:13px}.viewas select{max-width:58%}
+  h1{font-size:22px}
+}
 </style>
 </head>
 <body>
@@ -262,7 +271,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '36';
+const APP_V = '37';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -452,6 +461,7 @@ function render() {
   else if (tab.startsWith('d:')) h += viewDoc();
   h += `<div class="foot">${updated ? 'آخر تحديث من الشيتات: ' + new Date(updated).toLocaleString('ar-EG', { hour: 'numeric', minute: '2-digit', day: 'numeric', month: 'short' }) + ' — بيتحدّث كل 5 دقايق' : ''}</div>`;
   $('#view').innerHTML = h;
+  try { const on = document.querySelector('#tabs .on'); if (on) on.scrollIntoView({ block: 'nearest', inline: 'center' }); } catch (e) {}
   gulfify($('#view')); gulfify($('#tabs'));
   const va = $('#va'); if (va) va.onchange = e => { viewAs = e.target.value; tab = !viewAs ? (me.role === 'owner' ? 'progress' : 'team') : viewAs === 'owner' ? 'progress' : 'mine'; render(); };
   const q = $('#fq'); if (q) { q.oninput = e => { ui.q = e.target.value; renderList(); }; }
