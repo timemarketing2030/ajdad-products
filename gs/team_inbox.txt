@@ -210,46 +210,19 @@ function appSeoRows_(docId, sku, name, sh, row) {
   let did = '';
   try { did = docIdOf_(sh.getRange(row, seoCols_(sh).DESC).getValue()); } catch (err) {}
   if (did) {
-    const db = DocumentApp.openById(did).getBody(), t = db.editAsText(), full = t.getText(), links = [];
-    const idx = t.getTextAttributeIndices();
-    idx.forEach(function (st, k) {
-      const u = t.getLinkUrl(st);
-      if (!u) return;
-      const en = k + 1 < idx.length ? idx[k + 1] : full.length;
-      const last = links[links.length - 1];
-      if (last && last.u === u && last.en === st) { last.en = en; last.w += full.slice(st, en); } else links.push({ u: u, en: en, w: full.slice(st, en) });
-    });
+    const L = hyperLinks_(did), full = L.full, links = L.links;
     out.push([sku, 20, '🔗 هيبرة الوصف', '', '', 'عنوان', name]);
     out.push([sku, 21, '📝 الوصف (من عليا)', full, 'ده النص اللي بتتحط فيه اللينكات', 'قفل', name]);
-    out.push([sku, 22, '🔗 اللينكات اللي اتحطت (' + links.length + ')', links.map(l => l.w.trim() + ' ← ' + l.u).join('\n') || 'لسه مفيش ولا لينك', 'لازم لينك واحد على الأقل قبل «تم النهائي»', 'قفل', name]);
-    out.push([sku, 23, '🔗 هيبرة جديدة', '', 'اكتبي الكلمة زي ما هي في الوصف، بعدها = وبعدها الرابط. مثال: دهن عود = https://ajdad2030.com/… (كل هيبرة في سطر)', 'كتابة', name]);
+    out.push([sku, 22, '🔗 اللينكات اللي اتحطت (' + links.length + ')', JSON.stringify(links.map(l => ({ s: l.s, e: l.e, w: l.w, u: l.u }))), 'لازم لينك واحد على الأقل قبل «تم النهائي»', 'قفل', name]);
+    out.push([sku, 23, '🔗 هيبرة جديدة', '', 'حددي الكلمة في الوصف وحطي اللينك — أو اكتبي: الكلمة = الرابط', 'كتابة', name]);
   }
   return out;
 }
 function appSeoWrite_(id, r, val, sh, row) {
-  if (Number(r[1]) === 23) {   // 🔗 هيبرة: «الكلمة = الرابط» ← لينك على أول مكان للكلمة مفيهوش لينك في ملف الوصف
+  if (Number(r[1]) === 23) {   // 🔗 هيبرة الوصف (ملف الوصف بتاع كرستينا)
     const did = docIdOf_(sh.getRange(row, seoCols_(sh).DESC).getValue());
     if (!did) return 'الوصف لسه موصلش من عليا';
-    const jobs = [];
-    const lines = String(val).split(/\n+/).map(x => x.trim()).filter(String);
-    for (let k = 0; k < lines.length; k++) {
-      const m = lines[k].match(/^(.+?)\s*(?:=|←)\s*(https?:\/\/\S+)$/);
-      if (!m) return 'السطر ده مش مفهوم: «' + lines[k].slice(0, 60) + '» — اكتبي: الكلمة = الرابط';
-      jobs.push([m[1].trim(), m[2]]);
-    }
-    if (!jobs.length) return 'اكتبي: الكلمة = الرابط';
-    const doc = DocumentApp.openById(did), body = doc.getBody();
-    for (let k = 0; k < jobs.length; k++) {
-      let hit = body.findText(escRe_(jobs[k][0])), done = false;
-      while (hit && !done) {
-        const tx = hit.getElement().asText(), a = hit.getStartOffset(), b = hit.getEndOffsetInclusive();
-        if (!tx.getLinkUrl(a)) { tx.setLinkUrl(a, b, jobs[k][1]); done = true; }
-        else hit = body.findText(escRe_(jobs[k][0]), hit);
-      }
-      if (!done) { doc.saveAndClose(); return 'مش لاقي «' + jobs[k][0] + '» في الوصف (أو كل أماكنها متهيبرة) — اكتبيها زي ما هي في النص بالظبط' + (k ? ' — اللي قبلها اتحط' : ''); }
-    }
-    doc.saveAndClose();
-    return '';
+    return hyperApply_(did, val);
   }
   const f = appSeoFields_()[Number(r[1]) - 1];
   if (!f || f[1] !== r[2]) return 'الخانة مش معروفة — حدّثي وجربي تاني';
@@ -262,5 +235,60 @@ function appSeoWrite_(id, r, val, sh, row) {
     if (el.getType() === DocumentApp.ElementType.PARAGRAPH) el.asParagraph().setLeftToRight(ltr);
   }
   doc.saveAndClose();
+  return '';
+}
+
+/** 🔗 اللينكات اللي في ملف الوصف بمواقعها في النص (s أول حرف، e بعد آخر حرف) */
+function hyperLinks_(did) {
+  const t = DocumentApp.openById(did).getBody().editAsText(), full = t.getText(), links = [], idx = t.getTextAttributeIndices();
+  idx.forEach(function (st, k) {
+    const u = t.getLinkUrl(st);
+    if (!u) return;
+    const en = k + 1 < idx.length ? idx[k + 1] : full.length, last = links[links.length - 1];
+    if (last && last.u === u && last.e === st) { last.e = en; last.w = full.slice(last.s, en); } else links.push({ s: st, e: en, u: u, w: full.slice(st, en) });
+  });
+  return { full: full, links: links };
+}
+/** 🔗 تطبيق الهيبرة: JSON [{op:'add',s,e,w,u} | {op:'del',s,e,w}] أو سطور «الكلمة = الرابط» — بيرجع '' أو سبب الرفض */
+function hyperApply_(did, val) {
+  let ops = null;
+  try { const j = JSON.parse(val); if (Array.isArray(j)) ops = j; } catch (err) {}
+  const doc = DocumentApp.openById(did), t = doc.getBody().editAsText(), full = t.getText();
+  const linked = (a, b) => { for (let k = a; k < b; k++) if (t.getLinkUrl(k)) return true; return false; };
+  // الكلمة في مكانها بالظبط؟ وإلا أقرب مكان ليها (لو النص اتحرك شوية)
+  const locate = function (w, s, free) {
+    if (!w) return -1;
+    if (s >= 0 && full.substr(s, w.length) === w && (!free || !linked(s, s + w.length))) return s;
+    let best = -1, i = full.indexOf(w);
+    while (i !== -1) { if (!free || !linked(i, i + w.length)) { if (best === -1 || Math.abs(i - s) < Math.abs(best - s)) best = i; } i = full.indexOf(w, i + 1); }
+    return best;
+  };
+  if (!ops) {   // الكتابة القديمة: «الكلمة = الرابط» في كل سطر
+    ops = [];
+    const lines = String(val).split(/\n+/).map(x => x.trim()).filter(String);
+    for (let k = 0; k < lines.length; k++) {
+      const m = lines[k].match(/^(.+?)\s*(?:=|←)\s*(https?:\/\/\S+)$/);
+      if (!m) { doc.saveAndClose(); return 'السطر ده مش مفهوم: «' + lines[k].slice(0, 60) + '» — اكتبي: الكلمة = الرابط'; }
+      ops.push({ op: 'add', s: -1, w: m[1].trim(), u: m[2] });
+    }
+  }
+  if (!ops.length) { doc.saveAndClose(); return 'مفيش لينكات تتحط'; }
+  const errs = [];
+  let done = 0;
+  ops.forEach(function (o) {
+    const w = String(o.w || ''), s = Number(o.s);
+    if (o.op === 'del') {
+      const at = locate(w, s, false);
+      if (at < 0 || !linked(at, at + w.length)) { errs.push('مش لاقي اللينك على «' + w.slice(0, 40) + '»'); return; }
+      t.setLinkUrl(at, at + w.length - 1, null); done++;
+      return;
+    }
+    if (!/^https?:\/\/\S+$/.test(String(o.u || ''))) { errs.push('اللينك بتاع «' + w.slice(0, 40) + '» مش صح (لازم يبدأ بـ https://)'); return; }
+    const at = locate(w, s, true);
+    if (at < 0) { errs.push('مش لاقي «' + w.slice(0, 40) + '» في الوصف (أو عليها لينك خلاص)'); return; }
+    t.setLinkUrl(at, at + w.length - 1, o.u); done++;
+  });
+  doc.saveAndClose();
+  if (errs.length) return (done ? 'اتحط ' + done + ' — بس: ' : '') + errs.join(' • ');
   return '';
 }

@@ -161,6 +161,11 @@ table.sheet{border-collapse:separate;border-spacing:0;font-size:12.5px;min-width
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.chipk{font-size:12px;border:1px solid var(--line);border-radius:20px;padding:2px 9px;color:var(--muted)}.chipk.warn{color:var(--bad);border-color:var(--bad)}.chipk.ok{color:var(--ok);border-color:var(--ok)}
 .ain{display:inline-flex;gap:6px;flex:1;min-width:220px}.ain input{flex:1;min-width:0;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font:inherit;background:var(--card);color:var(--ink)}
 .cps{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}.cps .k{min-width:74px}.cp{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:20px;padding:6px 13px;font:inherit;cursor:pointer}.cp.on{background:var(--brand);color:#fff8ee;border-color:var(--brand)}
+.hyptext{white-space:pre-wrap;line-height:2;font-size:15.5px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--bg);user-select:text;-webkit-user-select:text}
+.hyptext mark.hl{background:rgba(42,120,220,.14);color:#1a5fc0;text-decoration:underline;border-radius:3px;padding:0 1px}.hyptext mark.pend{background:rgba(255,200,87,.35);color:inherit}
+.hypbar{margin-top:10px;padding:10px;border:1px dashed var(--gold);border-radius:12px;background:var(--gold-soft)}.hypbar .ain{margin-top:6px;display:flex}
+.hli{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:13.5px;flex-wrap:wrap}.hli a,.hli span[dir]{color:var(--muted);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;max-width:60%}.hli.gone{opacity:.5;text-decoration:line-through}.hli.pend b{color:var(--gold)}
+.hx{margin-inline-start:auto;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:2px 9px;cursor:pointer}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:0 12px}
 .dh{margin:18px 0 6px;font-size:15px;color:var(--gold)}.dh:first-child{margin-top:0}
 .df{margin:10px 0}.df label{display:block;font-weight:700;font-size:13.5px;margin-bottom:4px}.df textarea{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:10px;padding:9px 11px;font:inherit;line-height:1.7;background:var(--card);color:var(--ink);resize:none;overflow:hidden}.df textarea:focus{outline:2px solid var(--gold);border-color:transparent}
@@ -278,7 +283,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '39';
+const APP_V = '40';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -362,7 +367,7 @@ function tasksFor(role) {
           links: [[seo, '🔎 ملف السيو'], [desc, '✍️ ملف الوصف']], warn: rev === 'مطلوب تعديل' ? '📝 عبدالله: ' + (s.val(r, iNote) || 'مطلوب تعديل') : '' };
         if (!seo) T.push({ ...base, title: '📄 اعملي ملف السيو', acts: [s.act(r, iCk, '📄 اعملي ملف السيو', 'TRUE')] });
         else if (!st || st === 'جاري') T.push({ ...base, doc: sku, dkey: 'chr_doc', title: st ? '🔎 كمّلي سيو المنتج' : '🔎 سيو المنتج', acts: [!st && s.act(r, iSt, '✍️ بدأت (جاري)', 'جاري', { soft: 1 }), s.act(r, iSt, '👀 جاهز لمراجعة عبدالله', 'جاهز لمراجعة عبدالله')].filter(Boolean) });
-        else T.push({ ...base, doc: sku, dkey: 'chr_doc', title: /اتعدّل/.test(st) ? '🔁 عليا عدّلت الوصف — راجعيه وعلّمي ✔ تاني' : '✅ هيبري الوصف وعلّمي «تم النهائي»', tone: /اتعدّل/.test(st) ? 'bad' : '', acts: [s.act(r, iDone, '✅ تم النهائي', 'TRUE')] });
+        else T.push({ ...base, doc: sku, dkey: 'chr_doc', docBtn: '🔗 هيبري الوصف هنا', title: /اتعدّل/.test(st) ? '🔁 عليا عدّلت الوصف — راجعيه وعلّمي ✔ تاني' : '✅ هيبري الوصف وعلّمي «تم النهائي»', tone: /اتعدّل/.test(st) ? 'bad' : '', acts: [s.act(r, iDone, '✅ تم النهائي', 'TRUE')] });
       });
     }
   }
@@ -495,7 +500,8 @@ function render() {
   document.querySelectorAll('input[data-up]').forEach(inp => inp.onchange = () => { const fs = [...inp.files]; if (fs.length) uploadImages(inp.dataset.up, fs); });
   if (document.querySelector('input[data-up]')) watchUps();
   const bk = $('#docback'); if (bk) bk.onclick = () => { tab = 'mine'; render(); };
-  document.querySelectorAll('#docform textarea').forEach(ta => { autoH(ta); ta.oninput = () => autoH(ta); ta.onchange = () => docSave(ta); });
+  hyperBind();
+  document.querySelectorAll('#docform textarea, #hyp textarea').forEach(ta => { autoH(ta); ta.oninput = () => autoH(ta); ta.onchange = () => docSave(ta); });
   document.querySelectorAll('.member').forEach(el => el.onclick = () => { viewAs = el.dataset.r; tab = 'mine'; render(); scrollTo(0, 0); });
 }
 /* ---------- 📄 التابات زي الشيت بالظبط ---------- */
@@ -739,7 +745,7 @@ function viewMine(role, T) {
       h += `<div class="card task${t.acts || t.find ? ' col' : ''}${t.tone ? ' tone-' + t.tone : ''}"><div class="what"><div class="t">${esc(t.name || '—')}</div><div class="m">${esc(t.meta)}${t.warn ? ` <span style="color:var(--bad)">${esc(t.warn)}</span>` : ''}</div>${t.note ? `<div class="m" style="color:var(--bad)">ناقص: ${esc(t.note)}</div>` : ''}${t.hint && !t.title.includes(t.hint) ? `<div class="m hint">${esc(t.hint)}</div>` : ''}</div><div class="acts">`
         + (t.links && t.links.some(l => l[0]) ? `<span class="links" style="margin:0;flex-basis:100%">${t.links.map(l => link(l[0], l[1])).join('')}</span>` : '')
         + (t.rev ? `<span class="links" style="margin:0;flex-basis:100%">${link(t.rev.final, '📋 الصفحة الجاهزة')}${link(t.rev.descDoc, '✍️ الوصف')}${link(t.rev.seoDoc, '🔎 السيو')}${link(t.rev.images, '📸 الصور')}${link(t.rev.store, '🏪 على المتجر')}</span>` : '')
-        + (t.up ? `<label class="go" style="cursor:pointer">⬆️ ارفع صور من هنا<input type="file" accept="image/*" multiple hidden data-up="${esc(t.up)}"></label><span class="dst" style="flex-basis:100%;white-space:normal">${esc(upText(t.up))}</span>` : '') + (t.doc ? `<button class="go" data-doc="${esc(t.doc)}" data-dkey="${t.dkey || 'aly_doc'}">${DOCS[t.dkey || 'aly_doc'].btn}</button>` : '') + acts + (t.find ? `<button class="go soft" data-find="${esc(t.find)}" data-ftab="${esc(t.ftab || 'abu_price')}">${esc(t.flabel || 'افتح في التسعير')}</button>` : '')
+        + (t.up ? `<label class="go" style="cursor:pointer">⬆️ ارفع صور من هنا<input type="file" accept="image/*" multiple hidden data-up="${esc(t.up)}"></label><span class="dst" style="flex-basis:100%;white-space:normal">${esc(upText(t.up))}</span>` : '') + (t.doc ? `<button class="go" data-doc="${esc(t.doc)}" data-dkey="${t.dkey || 'aly_doc'}">${t.docBtn || DOCS[t.dkey || 'aly_doc'].btn}</button>` : '') + acts + (t.find ? `<button class="go soft" data-find="${esc(t.find)}" data-ftab="${esc(t.ftab || 'abu_price')}">${esc(t.flabel || 'افتح في التسعير')}</button>` : '')
         + (t.link ? `<a class="go${t.acts ? ' soft' : ''}" href="${esc(t.link)}" target="_blank" rel="noopener">افتح ↗</a>` : '') + '</div></div>';
     });
     h += '</div>';
@@ -775,9 +781,11 @@ function viewDoc() {
   const pr = sheets[D.prod], isDone = pr && pr.rows.some(r => { const g = re => { const i = pr.head.findIndex(x => re.test(x)), c = r.c[i]; return String((Array.isArray(c) ? c[0] : c) ?? '').trim(); }; return g(/SKU/) === sku && g(/^✏️ الحالة/) === 'تم'; });
   const can = !isDone && me.role !== 'owner' && viewAs !== 'owner' && (me.role === 'admin' || (!viewAs && (d.t.roles || []).includes(me.role)));
   if (isDone) h += '<div class="card" style="margin-bottom:12px;border-color:var(--gold)">👁 معاينة للقراءة بس — المنتج ده حالته «تم». المنتج اللي لسه شغال بيتكتب فيه عادي.</div>';
+  h += hyperBlock(d, sku, can);
   h += '<div class="card" id="docform">';
   d.rows.forEach(r => {
     const type = d.v(r, d.I.type), key = d.v(r, d.I.key), hint = d.v(r, d.I.hint);
+    if (isHypRow(key)) return;
     if (type === 'عنوان') { h += `<h3 class="dh">${esc(key)}</h3>`; return; }
     if (type !== 'كتابة') { h += `<div class="df lk"><label>${esc(key)}</label><div class="dlock" data-dl="${r.r}">${esc(d.v(r, d.I.val)).replace(/\n/g, '<br>')}</div>${hint ? `<small>${esc(hint)}</small>` : ''}</div>`; return; }
     const s = docState(d.t, r, d.I.val, /^🔗 هيبرة جديدة/.test(key));
@@ -785,9 +793,78 @@ function viewDoc() {
   });
   return h + '</div>';
 }
+/* ---------- 🔗 هيبرة الوصف (كرستينا): تحددي الكلمة في النص ← تحطي اللينك ← تحفظي كله مرة واحدة ---------- */
+const isHypRow = k => /^(📝 الوصف \(من عليا\)|🔗 )/.test(k);
+const hyp = { q: [], sel: null, sku: '' };
+function hyperData(d) {
+  const g = re => d.rows.find(r => re.test(d.v(r, d.I.key)));
+  const rt = g(/^📝 الوصف \(من عليا\)/), rl = g(/^🔗 اللينكات اللي اتحطت/), rw = g(/^🔗 هيبرة جديدة/);
+  if (!rt || !rw) return null;
+  let links = []; try { links = JSON.parse(d.v(rl, d.I.val) || '[]'); } catch (e) { links = []; }
+  return { text: d.v(rt, d.I.val), links: Array.isArray(links) ? links : [], rw };
+}
+const hyperSig = d => { const x = hyperData(d); return x ? x.text.length + '|' + JSON.stringify(x.links) : ''; };
+function hyperBlock(d, sku, can) {
+  const x = hyperData(d); if (!x) return '';
+  if (hyp.sku !== sku) { hyp.q = []; hyp.sel = null; hyp.sku = sku; }
+  const st = docState(d.t, x.rw, d.I.val, true);
+  const marks = x.links.map(l => ({ s: l.s, e: l.e, cls: 'hl', t: l.u }))
+    .concat(hyp.q.filter(o => o.op === 'add').map(o => ({ s: o.s, e: o.e, cls: 'hl pend', t: o.u })))
+    .filter(m => m.s >= 0 && m.e <= x.text.length && m.e > m.s).sort((a, b) => a.s - b.s);
+  let html = '', at = 0;
+  marks.forEach(m => { if (m.s < at) return; html += esc(x.text.slice(at, m.s)) + `<mark class="${m.cls}" title="${esc(m.t)}">${esc(x.text.slice(m.s, m.e))}</mark>`; at = m.e; });
+  html += esc(x.text.slice(at));
+  const dels = hyp.q.filter(o => o.op === 'del');
+  const linksL = x.links.map((l, i) => { const gone = dels.some(o => o.s === l.s && o.w === l.w); return `<div class="hli${gone ? ' gone' : ''}"><b>${esc(l.w.trim())}</b><a href="${esc(l.u)}" target="_blank" rel="noopener" dir="ltr">${esc(l.u.replace(/^https?:\/\/(www\.)?/, '').slice(0, 48))}</a>${can && !gone ? `<button class="hx" data-hdel="${i}" title="شيلي اللينك">✖</button>` : gone ? '<span class="k">هيتشال</span>' : ''}</div>`; }).join('');
+  const qL = hyp.q.map((o, i) => `<div class="hli pend"><b>${o.op === 'del' ? '✖ شيل' : '➕'} ${esc(o.w.trim())}</b>${o.u ? `<span dir="ltr">${esc(o.u.replace(/^https?:\/\/(www\.)?/, '').slice(0, 48))}</span>` : ''}<button class="hx" data-hq="${i}" title="إلغاء">↺</button></div>`).join('');
+  return `<div class="card" id="hyp" data-sig="${esc(hyperSig(d))}" style="margin-bottom:14px">
+    <h3 class="dh">🔗 هيبرة الوصف <span class="k">— ${x.links.length} لينك في الملف</span></h3>
+    <div class="k" style="margin-bottom:8px">${can ? 'حددي الكلمة في النص (بالماوس، أو اضغطي عليها مطوّل على الموبايل) — هيظهر مكان تحطي فيه اللينك. حطي كل اللينكات وبعدين «احفظي».' : 'للقراءة بس'}</div>
+    <div class="hyptext" id="hypText" dir="rtl">${html}</div>
+    <div class="hypbar" id="hypBar" ${hyp.sel ? '' : 'hidden'}><div class="k">الكلام اللي اخترتيه: <b id="hypW">${hyp.sel ? esc(hyp.sel.w) : ''}</b></div><div class="ain"><input id="hypU" dir="ltr" placeholder="https://ajdad2030.com/…"><button class="go" id="hypAdd">➕ حطي اللينك</button></div></div>
+    ${qL ? `<div class="hq"><div class="k" style="margin:10px 0 4px">لسه متحفظتش:</div>${qL}<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><button class="go" id="hypSave" ${st.st === 'wait' ? 'disabled' : ''}>💾 احفظي ${hyp.q.length === 1 ? 'اللينك' : hyp.q.length + ' لينكات'} في ملف الوصف</button></div></div>` : ''}
+    <div style="margin-top:6px">${docTag(st)}</div>
+    ${x.links.length ? `<div class="k" style="margin:12px 0 4px">اللينكات اللي في الملف:</div>${linksL}` : '<div class="k" style="margin-top:10px">لسه مفيش ولا لينك — لازم لينك واحد على الأقل قبل «تم النهائي»</div>'}
+    ${can ? `<details style="margin-top:12px"><summary class="k">أو اكتبيها بإيدك (الكلمة = الرابط)</summary><div class="df"><textarea data-dr="${x.rw.r}" rows="2" dir="auto" placeholder="دهن عود = https://ajdad2030.com/…">${st.st === 'bad' && !/^\[/.test(st.tried || '') ? esc(st.tried || '') : ''}</textarea></div></details>` : ''}
+  </div>`;
+}
+function hyperBind() {
+  const box = $('#hypText'); if (!box) return;
+  const d = docRows(docSku()), x = d && hyperData(d); if (!x) return;
+  const off = (node, o) => { const r = document.createRange(); r.setStart(box, 0); r.setEnd(node, o); return r.toString().length; };
+  const pick = () => {
+    const sel = getSelection(); if (!sel.rangeCount || sel.isCollapsed) return;
+    const rg = sel.getRangeAt(0); if (!box.contains(rg.commonAncestorContainer)) return;
+    let s = off(rg.startContainer, rg.startOffset), e = off(rg.endContainer, rg.endOffset);
+    while (s < e && /\s/.test(x.text[s])) s++; while (e > s && /\s/.test(x.text[e - 1])) e--;
+    const w = x.text.slice(s, e);
+    if (!w) return;
+    if (/\n/.test(w)) return toast('اختاري كلام من سطر واحد بس');
+    const taken = x.links.concat(hyp.q.filter(o => o.op === 'add')).some(l => s < l.e && e > l.s);
+    if (taken) return toast('الكلام ده عليه لينك — اختاري كلام تاني (أو شيلي اللينك الأول)');
+    hyp.sel = { s, e, w };
+    $('#hypW').textContent = w; $('#hypBar').hidden = false; setTimeout(() => { const u = $('#hypU'); if (u) u.focus(); }, 50);
+  };
+  box.onmouseup = pick; box.ontouchend = () => setTimeout(pick, 350);
+  document.onselectionchange = () => { if (window.__hypT) clearTimeout(window.__hypT); window.__hypT = setTimeout(() => { if ($('#hypText') && 'ontouchstart' in window) pick(); }, 700); };
+  const add = $('#hypAdd'); if (add) add.onclick = () => {
+    let u = ($('#hypU').value || '').trim(); if (!hyp.sel) return;
+    if (u && !/^https?:\/\//.test(u)) u = 'https://' + u;
+    if (!/^https?:\/\/\S+\.\S+/.test(u)) return toast('حطي لينك صح (زي https://ajdad2030.com/…)');
+    hyp.q.push({ op: 'add', s: hyp.sel.s, e: hyp.sel.e, w: hyp.sel.w, u }); hyp.sel = null; getSelection().removeAllRanges(); render();
+  };
+  document.querySelectorAll('[data-hdel]').forEach(b => b.onclick = () => { const l = x.links[Number(b.dataset.hdel)]; if (l) { hyp.q.push({ op: 'del', s: l.s, e: l.e, w: l.w }); render(); } });
+  document.querySelectorAll('[data-hq]').forEach(b => b.onclick = () => { hyp.q.splice(Number(b.dataset.hq), 1); render(); });
+  const sv = $('#hypSave'); if (sv) sv.onclick = () => {
+    const st = docState(d.t, x.rw, d.I.val, true); if (st.st === 'wait') return toast('استني اللي قبلها يتحفظ');
+    const ops = hyp.q.map(o => o.op === 'del' ? { op: 'del', s: o.s, w: o.w } : { op: 'add', s: o.s, e: o.e, w: o.w, u: o.u });
+    hyp.q = []; saveEdit(docKey(), x.rw, d.I.val, d.v(x.rw, d.I.val), JSON.stringify(ops)).then(render); render();
+  };
+}
 function refreshDoc() {   // تحديث من غير ما نقطع الكتابة: التشيك + حالة الحفظ + الخانات اللي مش واقفة عليها
   const d = docRows(docSku()); if (!d || !$('#docform')) return;
-  if (document.querySelectorAll('#docform [data-dr],#docform [data-dl]').length !== d.rows.filter(r => d.v(r, d.I.type) !== 'عنوان').length && !document.querySelector('#docform textarea:focus')) return render();
+  if (document.querySelectorAll('#docform [data-dr],#docform [data-dl]').length !== d.rows.filter(r => d.v(r, d.I.type) !== 'عنوان' && !isHypRow(d.v(r, d.I.key))).length && !document.querySelector('#docform textarea:focus')) return render();
+  const hb = $('#hyp'); if (hb && hb.dataset.sig !== hyperSig(d) && !hyp.q.length && !hyp.sel) return render();   // الهيبرة اتحدّثت من الملف
   d.rows.forEach(r => {
     const lk = document.querySelector(`[data-dl="${r.r}"]`); if (lk) { lk.innerHTML = esc(d.v(r, d.I.val)).replace(/\n/g, '<br>'); return; }
     const ta = document.querySelector(`textarea[data-dr="${r.r}"]`), tg = document.querySelector(`[data-ds="${r.r}"]`); if (!ta) return;
