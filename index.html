@@ -278,7 +278,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '38';
+const APP_V = '39';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -567,6 +567,7 @@ function paintSheet() {
   const iCode = t.head.findIndex(x => /كود الطلب/.test(x)), cv = r => iCode < 0 ? '' : String((Array.isArray(r.c[iCode]) ? r.c[iCode][0] : r.c[iCode]) ?? '').trim();
   const kids = {}; t.rows.forEach(r => { if (r.h && cv(r)) kids[cv(r)] = (kids[cv(r)] || 0) + 1; });
   sv.open = sv.open || {};
+  const kidsShown = k => sv.open[k] !== undefined ? sv.open[k] : sv.done;   // تفاصيل الطلب ظاهرة؟ (زرار الطلب نفسه يغلب «اظهر اللي خلص»)
   const role = viewAs || me.role, canEdit = me.role !== 'owner' && viewAs !== 'owner' && (me.role === 'admin' || (!viewAs && (t.roles || []).includes(me.role)));   // المالك = متابعة بس   // إسلام يقدر يعدّل وهو شايف بعين حد
   // 🗂️ نظام الأقسام في تابات المنتجات (عليا / كرستينا / عبدالله / أحمد / رحاب): المنتجات متجمعة تحت قسمها، والقسم اللي خلص مقفول
   const gv = (r, i) => i < 0 ? '' : String((Array.isArray(r.c[i]) ? r.c[i][0] : r.c[i]) ?? '').trim();
@@ -590,12 +591,13 @@ function paintSheet() {
     const flat = r.c.map(c => Array.isArray(c) ? c[0] : c).join(' ').toLowerCase();
     const rs = (r.s || '').split(',');
     if (/^📁/.test(first)) { if (!q) h += `<tr class="cat"><td colspan="${t.head.length}" style="${cellStyle(t, rs[0])}">${esc(first)}</td></tr>`; return; }
-    if (r.h && !sv.done && !q && !sv.open[key + '|' + cv(r)]) return;
+    if (r.h && !q && !kidsShown(key + '|' + cv(r))) return;
     if (q && !flat.includes(q)) return;
     shown++;
     const canRow = canEdit && !/^📁/.test(first);
     const isHead = r.c.some(x => /^(📦|➕ اضغط)/.test(String(Array.isArray(x) ? x[0] : x)));   // صف الطلب نفسه
     let skip = 0;
+    const hasTog = r.c.some(x => /^⇅/.test(String(Array.isArray(x) ? x[0] : x)));   // الصف فيه زرار افتح/اقفل ← مفيش داعي لـ ▸ جنب الكود
     h += `<tr class="${r.h ? 'closed' : ''}">` + r.c.map((c, i) => {
       if (skip) { skip--; return ''; }
       const k = kind(t.head[i]), ek = key + '|' + r.r + '|' + t.colIdx[i], pe = myEdits[ek];
@@ -605,22 +607,22 @@ function paintSheet() {
         if (pe.status === 'conflict' || pe.status === 'error') { cls += ' e-bad'; inner += `<div class="emsg">⚠️ ${esc(pe.msg || 'متطبقش')}</div>`; }
         else { cls += pe.status === 'applied' ? ' e-ok' : ' e-wait'; inner = cellHtml(pe.value, t.head[i]) + `<span class="etag">${pe.status === 'applied' ? '✓' : '⏳'}</span>`; }
       }
-      if (i === iCode && !r.h && kids[cur] && !sv.done && !q) inner = `<button class="tg" data-tg="${esc(key + '|' + cur)}" title="افتح/اقفل تفاصيل الطلب">${sv.open[key + '|' + cur] ? '▾' : '▸'}</button> ` + inner;
+      if (i === iCode && !r.h && kids[cur] && !q && !hasTog) { const kk = key + '|' + cur; inner = `<button class="tg" data-tg="${esc(kk)}" data-sh="${kidsShown(kk) ? 1 : 0}" title="افتح/اقفل تفاصيل الطلب">${kidsShown(kk) ? '▾' : '▸'}</button> ` + inner; }
       let span = '';
       if (/^(📦|🏁)/.test(String(cur))) {   // الملخص مدموج على كذا خانة في الشيت ← نفس الشكل هنا
         let n = 0; while (i + 1 + n < r.c.length && !String((Array.isArray(r.c[i + 1 + n]) ? r.c[i + 1 + n][0] : r.c[i + 1 + n]) ?? '').trim() && n < 5) n++;
         if (n) { skip = n; span = ` colspan="${n + 1}"`; }
       }
       const isTog = /^⇅/.test(String(cur));   // زرار الشيت ← هنا بيفتح/يقفل تفاصيل الطلب في التطبيق نفسه
-      if (isTog) { const cd = cv(r), kk = key + '|' + cd; inner = kids[cd] && !sv.done && !q ? `<button class="tgb" data-tg="${esc(kk)}">${sv.open[kk] ? '📂 اقفل التفاصيل' : '📁 افتح التفاصيل'} <small>(${kids[cd]})</small></button>` : ''; }
+      if (isTog) { const cd = cv(r), kk = key + '|' + cd; inner = kids[cd] ? `<button class="tgb" data-tg="${esc(kk)}" data-sh="${kidsShown(kk) ? 1 : 0}">${kidsShown(kk) ? '📂 اقفل التفاصيل' : '📁 افتح التفاصيل'} <small>(${kids[cd]})</small></button>` : '<span class="k">—</span>'; }
       const ed = !isTog && canRow && k === 'ed' && (!isHead || /^➕ اضغط/.test(cur)) ? ` data-e="${r.r}|${i}"` : '';
       const dd = ed && t.dv && t.dv[i] && t.dv[i][0] !== 'TRUE' ? '<span class="dd">▾</span>' : '';
-      return `<td class="${cls}${ed ? ' edit' : ''}"${ed}${span} style="${cellStyle(t, rs[i])}">${dd}${inner}</td>`;
+      return `<td class="${cls}${ed ? ' edit' : ''}"${ed}${span} style="${isTog && !kids[cv(r)] ? '' : cellStyle(t, rs[i])}">${dd}${inner}</td>`;
     }).join('') + '</tr>';
   });
   if (!shown) h += `<tr><td colspan="${t.head.length}" class="empty">مفيش صفوف${q ? ' بالبحث ده' : ''}</td></tr>`;
   el.innerHTML = h + '</tbody>';
-  el.onclick = ev => { const tg = ev.target.closest('[data-tg]'); if (tg) { sv.open[tg.dataset.tg] = !sv.open[tg.dataset.tg]; return paintSheet(); } const td = ev.target.closest('td[data-e]'); if (td && !ev.target.closest('a')) openEditor(td, key); };
+  el.onclick = ev => { const tg = ev.target.closest('[data-tg]'); if (tg) { sv.open[tg.dataset.tg] = tg.dataset.sh !== undefined ? tg.dataset.sh !== '1' : !sv.open[tg.dataset.tg]; return paintSheet(); } const td = ev.target.closest('td[data-e]'); if (td && !ev.target.closest('a')) openEditor(td, key); };
   // الجدول يملى الشاشة بالظبط ← شريط التحريك شمال/يمين يفضل ظاهر تحت من غير نزول + أزرار ◀ ▶ فوق
   const wrap = el.parentElement, fit = () => { wrap.style.maxHeight = Math.max(280, innerHeight - (wrap.getBoundingClientRect().top + scrollY) - 12) + 'px'; };
   fit(); window.onresize = fit;
