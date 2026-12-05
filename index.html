@@ -169,6 +169,20 @@ table.sheet{border-collapse:separate;border-spacing:0;font-size:12.5px;min-width
 .sec .bulk{margin-inline-start:auto;padding:7px 14px;font-size:13.5px}
 .dropz{flex-basis:100%;display:flex;flex-direction:column;align-items:center;gap:4px;padding:16px 10px;border:2px dashed var(--gold);border-radius:14px;background:var(--gold-soft);cursor:pointer;text-align:center}.dropz b{font-size:15px}.dropz span{font-size:12.5px;color:var(--muted)}.dropz.over{background:rgba(255,200,87,.35)}
 .cards .card.wide{grid-column:1/-1}
+.apv{display:grid;grid-template-columns:minmax(260px,380px) 1fr;gap:18px;align-items:start}.apv h2{margin:0 0 2px;font-size:19px}
+.apv .side{position:sticky;top:8px}.gal{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.gal img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;cursor:zoom-in;background:#eee}.gal .big{grid-column:1/-1;aspect-ratio:4/3}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:13.5px;margin:12px 0}.kv b{font-weight:600;color:var(--muted)}
+.fsec{border-top:1px solid var(--line);padding-top:12px;margin-top:12px}.fsec>h3{margin:0 0 8px;font-size:15px}
+.fv{position:relative;background:rgba(120,100,70,.07);border-radius:10px;padding:8px 38px 8px 11px;line-height:1.8;font-size:14px;white-space:pre-wrap;margin:4px 0}.fv.ltr{direction:ltr;text-align:left}
+.fv .ed{position:absolute;inset-inline-end:6px;top:6px;border:0;background:transparent;cursor:pointer;font-size:15px;opacity:.55}.fv:hover .ed{opacity:1}
+.dp{position:relative;padding:3px 34px 3px 6px;border-radius:8px;line-height:1.85;font-size:14px}.dp:hover{background:rgba(120,100,70,.08)}.dp .ed{position:absolute;inset-inline-end:4px;top:3px;border:0;background:transparent;cursor:pointer;opacity:0}.dp:hover .ed{opacity:.8}
+.dp.hd{font-weight:800;color:var(--brand);margin-top:8px}.dp a{color:var(--gold);text-decoration:underline}.dp.sep{opacity:.5}
+.fe textarea{width:100%;box-sizing:border-box;border:2px solid var(--gold);border-radius:10px;padding:8px 10px;font:inherit;line-height:1.7;background:var(--card);color:var(--ink);resize:vertical;min-height:60px}.fe .row2{display:flex;gap:8px;margin-top:6px;flex-wrap:wrap;align-items:center}
+.est{font-size:12px;margin-inline-start:6px}.est.w{color:var(--wait)}.est.ok{color:var(--ok)}.est.bad{color:var(--bad)}
+.apvbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-top:2px solid var(--line);margin-top:16px;padding-top:14px}.apvbar textarea{flex:1 1 100%;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font:inherit;min-height:54px;background:var(--card);color:var(--ink)}
+.lbx{position:fixed;inset:0;background:rgba(0,0,0,.82);z-index:80;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px}.lbx img{max-width:92vw;max-height:80vh;border-radius:12px}.lbx a,.lbx button{color:#fff}
+.mybtns{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+@media (max-width:760px){.apv{grid-template-columns:1fr}.apv .side{position:static}}
 .sgp{flex-basis:100%;border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--bg)}
 .sgi{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:5px 0;border-bottom:1px dashed var(--line);font-size:13.5px}.sgi a{font-size:12px;color:var(--muted)}.sgi.pend b{color:var(--gold)}
 .sgf{display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:6px;margin:8px 0}.sgf input{min-width:0;border:1px solid var(--line);border-radius:9px;padding:8px 9px;font:inherit;font-size:13.5px;background:var(--card);color:var(--ink)}
@@ -290,7 +304,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '47';
+const APP_V = '48';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -330,7 +344,7 @@ function tasksFor(role) {
         const base = { kind: 'prod', name, meta: [val(r, iSku), val(r, iCode), isNaN(profit) ? '' : 'ربح ' + profit].filter(Boolean).join(' • '), warn: profit < 0 ? '⚠️ الربح بالسالب' : '', find: val(r, iSku) || val(r, iCode) };
         if (/^①/.test(todo) && needNotes(r)) T.push({ ...base, title: '✏️ كمّل بيانات المنتج في التسعير', note: '🌸 النوتات العطرية (الافتتاحية / القلب / القاعدة) — من غيرها المنتج مش هينزل للفريق', tone: 'bad' });
         else if (/^①/.test(todo)) T.push({ ...base, title: '🚀 نزّل المنتج للفريق (جاهز للمرحلة الأولى)', acts: [{ label: '🚀 نزّله للفريق', tab: 'abu_price', row: r.r, i: iStage, value: 'TRUE' }] });
-        else if (/^②/.test(todo)) T.push({ ...base, rev: (data.products.find(p => p.sku === val(r, iSku)) || {}).links, title: '✅ الفريق خلّص — راجع واعتمد', acts: [{ label: '✅ معتمد', tab: 'abu_price', row: r.r, i: iAppr, value: 'معتمد' }, { label: '🔁 مطلوب تعديل', tab: 'abu_price', row: r.r, i: iAppr, value: 'مطلوب تعديل', soft: 1 }, { label: '⛔ مرفوض', tab: 'abu_price', row: r.r, i: iAppr, value: 'مرفوض', soft: 1, ask: 'ترفض المنتج ده؟' }] });
+        else if (/^②/.test(todo)) T.push({ ...base, find: '', title: '✅ الفريق خلّص — راجع واعتمد', apv: val(r, iSku) });
         else T.push({ ...base, title: '✏️ كمّل بيانات المنتج في التسعير', note: todo.replace(/^\S+\s*/, '').replace(/^(نزل و)?ناقص:\s*/, ''), tone: 'bad' });
       });
     }
@@ -473,9 +487,9 @@ function render() {
   let T;
   if (BOSS(role)) {   // المتابعة: أبو فهد / أحمد سلام / إسلام
     T = [['progress', '📊 الإنجاز'], ['team', '👥 الفريق'], ['reqs', 'كل الطلبات'], ['prods', 'كل المنتجات'], ['done', '✨ اللي خلصت']].concat(sheetsT);
-    if (me.role === 'admin' && !viewAs) T.push(['salla', '🛒 الرفع على سلة']);   // لإسلام بس
+    if (me.role === 'admin' && !viewAs) T.splice(1, 0, ['approve', '✅ الاعتماد', apvList().length]), T.push(['salla', '🛒 الرفع على سلة']);   // لإسلام بس
   } else {   // الفريق: شغلي الأول، وبعده شيتاتي، وبعدها الصورة الكاملة
-    T = [['mine', 'مطلوب مني', mine.length]].concat(sheetsT, [['reqs', 'كل الطلبات'], ['prods', 'كل المنتجات'], ['done', '✨ اللي خلصت']]);
+    T = [['mine', 'مطلوب مني', mine.length]].concat(role === 'abuali' ? [['approve', '✅ الاعتماد', apvList().length]] : [], sheetsT, [['reqs', 'كل الطلبات'], ['prods', role === 'abuali' ? 'كل المنتجات' : '📦 منتجاتي'], ['done', '✨ اللي خلصت']]);
   }
   if (!T.some(x => x[0] === tab) && !/^[dr]:/.test(tab)) tab = T[0][0];   // التاب مش موجود للدور ده ← أول تاب
   $('#tabs').innerHTML = T.map(([k, l, n]) => `<button data-t="${k}" class="${tab === k ? 'on' : ''}">${l}${n ? `<span class="n">${n}</span>` : ''}</button>`).join('');
@@ -484,7 +498,8 @@ function render() {
   if (!data) h += '<div class="spin"></div>';
   else if (tab === 'mine') h += viewMine(role, mine);
   else if (tab === 'reqs') h += viewReqs();
-  else if (tab === 'prods') h += viewProds();
+  else if (tab === 'prods') h += viewProds(role);
+  else if (tab === 'approve') h += viewApprove();
   else if (tab === 'done') h += viewDone();
   else if (tab === 'team') h += viewTeam();
   else if (tab === 'progress') h += viewProgress();
@@ -531,10 +546,11 @@ function render() {
   const nb = $('#ntfOn'); if (nb) nb.onclick = () => Notification.requestPermission().then(() => { render(); if (Notification.permission === 'granted') toast('الإشعارات اتفعّلت ✓ — سيب التطبيق مفتوح في تاب'); });
   clearTimeout(window.__ntf); window.__ntf = setTimeout(notifyCheck, 800);
   document.querySelectorAll('input[data-up]').forEach(inp => inp.onchange = () => { const fs = [...inp.files]; if (fs.length) uploadImages(inp.dataset.up, fs); });
-  if (document.querySelector('input[data-up]')) { watchUps(); if (!unsubThumbs) unsubThumbs = onSnapshot(collection(db, 'thumbs'), s => { const m = {}; s.docs.forEach(d => { const x = d.data(); m[x.sku || d.id] = x; }); thumbs = m; if (tab === 'mine') render(); }, () => {}); }
+  if (document.querySelector('input[data-up]')) { watchUps(); if (!unsubThumbs) unsubThumbs = onSnapshot(collection(db, 'thumbs'), s => { const m = {}; s.docs.forEach(d => { const x = d.data(); m[x.sku || d.id] = x; }); thumbs = m; if (tab === 'mine' || (tab === 'approve' && !apvEdit)) render(); }, () => {}); }
   const bk = $('#docback'); if (bk) bk.onclick = () => { tab = 'mine'; render(); };
   document.querySelectorAll('[data-rv]').forEach(b => b.onclick = () => { tab = 'r:' + b.dataset.rv; render(); scrollTo(0, 0); });
-  bindReview();
+  document.querySelectorAll('[data-apv]').forEach(b => b.onclick = () => openApv(b.dataset.apv));
+  bindReview(); bindApprove(); if (tab === 'approve') bindCommon($('#view'));
   hyperBind();
   document.querySelectorAll('#docform textarea, #hyp textarea').forEach(ta => { autoH(ta); ta.oninput = () => autoH(ta); ta.onchange = () => docSave(ta); });
   document.querySelectorAll('.member').forEach(el => el.onclick = () => { viewAs = el.dataset.r; tab = 'mine'; render(); scrollTo(0, 0); });
@@ -554,6 +570,7 @@ function watchSheet(key) {
     clearTimeout(window.__ntf); window.__ntf = setTimeout(notifyCheck, 800);
     if (tab.startsWith('d:') && key === docKey()) { if ($('#docform')) refreshDoc(); else render(); }
     if (tab.startsWith('r:') && key === 'abd_seo') refreshReview();
+    if (tab === 'approve' && /^abu_(final|price)$/.test(key) && !apvEdit && !document.querySelector('[data-apn]:focus')) { const y = scrollY; render(); scrollTo(0, y); }
   });
 }
 function viewSheet(key) {
@@ -726,9 +743,9 @@ function watchMyEdits() {
   unsubEdits = onSnapshot(query(collection(db, 'edits'), where('by', '==', me.email)), s => {
     const m = {};
     s.docs.map(d => d.data()).filter(d => Date.parse(d.at) > since).sort((a, b) => a.at < b.at ? -1 : 1)
-      .forEach(d => { let c = d.col; if (d.tab === 'abd_reqs' && Number(d.row) === 0) { try { c = JSON.parse(d.sig || '[]')[0] || 0; } catch (e) {} } m[d.tab + '|' + d.row + '|' + c] = { value: d.value, status: d.status, msg: d.msg || '' }; });   // اقتراحات عبدالله: مفتاح لكل طلب
+      .forEach(d => { let c = d.col; if (d.tab === 'abd_reqs' && Number(d.row) === 0) { try { c = JSON.parse(d.sig || '[]')[0] || 0; } catch (e) {} } if (d.tab === 'abu_final') { try { const x = JSON.parse(d.value); m[finKey(x.sku, x.k, x.i)] = { value: d.value, status: d.status, msg: d.msg || '' }; } catch (e) {} return; } m[d.tab + '|' + d.row + '|' + c] = { value: d.value, status: d.status, msg: d.msg || '' }; });   // اقتراحات عبدالله: مفتاح لكل طلب
     myEdits = m;
-    if (tab.startsWith('s:')) paintSheet(); else if (tab === 'mine') render(); else if (tab.startsWith('d:')) refreshDoc(); else if (tab.startsWith('r:')) refreshReview();
+    if (tab.startsWith('s:')) paintSheet(); else if (tab === 'mine') render(); else if (tab.startsWith('d:')) refreshDoc(); else if (tab.startsWith('r:')) refreshReview(); else if (tab === 'approve' && !apvEdit && !document.querySelector('[data-apn]:focus')) { const y = scrollY; render(); scrollTo(0, y); }
   }, () => {});
 }
 let toastT;
@@ -789,11 +806,11 @@ function viewMine(role, T) {
           : `<button class="go${a.soft ? ' soft' : ''}" data-act="${esc(JSON.stringify(a))}">${esc(a.label)}</button>`;
         return (bad && same ? `<span class="emsg">⚠️ ${esc(pe.msg || 'متسجلش')}</span>` : '') + btn;
       }).join('');
-      h += `<div class="card task${t.acts || t.find || t.rv ? ' col' : ''}${t.sugg ? ' wide' : ''}${t.tone ? ' tone-' + t.tone : ''}"><div class="what"><div class="t">${esc(t.name || '—')}</div><div class="m">${esc(t.meta)}${t.warn ? ` <span style="color:var(--bad)">${esc(t.warn)}</span>` : ''}</div>${t.note ? `<div class="m" style="color:var(--bad)">ناقص: ${esc(t.note)}</div>` : ''}${t.hint && !t.title.includes(t.hint) ? `<div class="m hint">${esc(t.hint)}</div>` : ''}</div><div class="acts">`
+      h += `<div class="card task${t.acts || t.find || t.rv || t.apv ? ' col' : ''}${t.sugg ? ' wide' : ''}${t.tone ? ' tone-' + t.tone : ''}"><div class="what"><div class="t">${esc(t.name || '—')}</div><div class="m">${esc(t.meta)}${t.warn ? ` <span style="color:var(--bad)">${esc(t.warn)}</span>` : ''}</div>${t.note ? `<div class="m" style="color:var(--bad)">ناقص: ${esc(t.note)}</div>` : ''}${t.hint && !t.title.includes(t.hint) ? `<div class="m hint">${esc(t.hint)}</div>` : ''}</div><div class="acts">`
         + (t.links && t.links.some(l => l[0]) ? `<span class="links" style="margin:0;flex-basis:100%">${t.links.map(l => link(l[0], l[1])).join('')}</span>` : '')
         + (t.rev ? `<span class="links" style="margin:0;flex-basis:100%">${link(t.rev.final, '📋 الصفحة الجاهزة')}${link(t.rev.descDoc, '✍️ الوصف')}${link(t.rev.seoDoc, '🔎 السيو')}${link(t.rev.images, '📸 الصور')}${link(t.rev.store, '🏪 على المتجر')}</span>` : '')
         + (t.sugg ? suggPanel(t.sugg) : '')
-        + (t.up ? `<label class="dropz" data-drop="${esc(t.up)}"><input type="file" accept="image/*" multiple hidden data-up="${esc(t.up)}"><b>⬆️ اسحب الصور هنا أو اضغط تختارها</b><span>${(thumbs[t.up] || {}).n ? '📸 في الفولدر دلوقتي: ' + thumbs[t.up].n + ' صورة' : 'بتترفع على فولدر المنتج على الدرايف'}</span></label><span class="dst" style="flex-basis:100%;white-space:normal">${esc(upText(t.up))}</span>` : '') + (t.rv ? `<button class="go" data-rv="${esc(t.rv)}">👀 راجع السيو هنا</button>` : '') + (t.doc ? `<button class="go" data-doc="${esc(t.doc)}" data-dkey="${t.dkey || 'aly_doc'}">${t.docBtn || DOCS[t.dkey || 'aly_doc'].btn}</button>` : '') + acts + (t.find && !t.doc && !t.rv ? `<button class="go soft" data-find="${esc(t.find)}" data-ftab="${esc(t.ftab || 'abu_price')}">${esc(t.flabel || 'افتح في التسعير')}</button>` : '')
+        + (t.up ? `<label class="dropz" data-drop="${esc(t.up)}"><input type="file" accept="image/*" multiple hidden data-up="${esc(t.up)}"><b>⬆️ اسحب الصور هنا أو اضغط تختارها</b><span>${(thumbs[t.up] || {}).n ? '📸 في الفولدر دلوقتي: ' + thumbs[t.up].n + ' صورة' : 'بتترفع على فولدر المنتج على الدرايف'}</span></label><span class="dst" style="flex-basis:100%;white-space:normal">${esc(upText(t.up))}</span>` : '') + (t.rv ? `<button class="go" data-rv="${esc(t.rv)}">👀 راجع السيو هنا</button>` : '') + (t.apv ? `<button class="go" data-apv="${esc(t.apv)}">🔍 افتح المنتج كامل واعتمده</button>` : '') + (t.doc ? `<button class="go" data-doc="${esc(t.doc)}" data-dkey="${t.dkey || 'aly_doc'}">${t.docBtn || DOCS[t.dkey || 'aly_doc'].btn}</button>` : '') + acts + (t.find && !t.doc && !t.rv ? `<button class="go soft" data-find="${esc(t.find)}" data-ftab="${esc(t.ftab || 'abu_price')}">${esc(t.flabel || 'افتح في التسعير')}</button>` : '')
         + (t.link ? `<a class="go${t.acts ? ' soft' : ''}" href="${esc(t.link)}" target="_blank" rel="noopener">افتح ↗</a>` : '') + '</div></div>';
     });
     h += '</div>';
@@ -1199,7 +1216,7 @@ function viewProgress() {
   });
   h += '</div>';
   // ✨ المنتجات اللي خلصت بصورها — حسب القسم
-  if (!unsubThumbs) unsubThumbs = onSnapshot(collection(db, 'thumbs'), s => { const m = {}; s.docs.forEach(d => { const x = d.data(); m[x.sku || d.id] = x; }); thumbs = m; if (tab === 'progress' || tab === 'done') render(); }, () => {});
+  if (!unsubThumbs) unsubThumbs = onSnapshot(collection(db, 'thumbs'), s => { const m = {}; s.docs.forEach(d => { const x = d.data(); m[x.sku || d.id] = x; }); thumbs = m; if (tab === 'progress' || tab === 'done' || (tab === 'approve' && !apvEdit)) render(); }, () => {});
   const fin = P.filter(p => pctOf(p) === 1);
   if (fin.length) {
     h += `<div class="dttl">✨ المنتجات اللي خلصت (${fin.length})</div>`;
@@ -1320,9 +1337,27 @@ function viewReqs() {
   });
   return h;
 }
-function viewProds() {
-  const cats = [...new Set(data.products.map(p => p.cat).filter(Boolean))];
-  return `<h1>المنتجات</h1><p class="sub">${data.products.length} منتج — حالة كل منتج عند كل واحد في الفريق</p>
+/* 📦 منتجاتي: كل واحد بيشوف المنتجات اللي عدّت عليه — علشان لو هيعدّل حاجة قبل اعتماد أبو علي */
+const MYP = {
+  aliaa: p => !!(p.links.descDoc || p.descSt), christina: p => !!(p.links.seoDoc || p.seoSt), abdullah: p => !!(p.seoSt || p.review),
+  designer: p => !!p.links.images, rehab: p => !!(p.dinSt || p.decision || p.exists)
+};
+function prodsOf(role) { const f = MYP[role]; return f ? data.products.filter(f) : data.products; }
+function myBtns(p, role) {
+  const ok = /معتمد/.test(p.approve), b = [];
+  if (role === 'aliaa') b.push(p.descSt === 'تم' ? link(p.links.descDoc, '✍️ عدّلي في ملف الوصف ↗') : `<button class="go" data-doc="${esc(p.sku)}" data-dkey="aly_doc">✍️ الوصف هنا</button>`);
+  if (role === 'christina') b.push(p.seoSt === 'تم' ? link(p.links.seoDoc, '🔎 عدّلي في ملف السيو ↗') : `<button class="go" data-doc="${esc(p.sku)}" data-dkey="chr_doc">🔎 السيو هنا</button>`);
+  if (role === 'abdullah') b.push(`<button class="go" data-rv="${esc(p.sku)}">👀 مراجعة السيو</button>`);
+  if (role === 'designer') b.push(`<label class="go" style="cursor:pointer"><input type="file" accept="image/*" multiple hidden data-up="${esc(p.sku)}">📸 ارفع صور</label>`);
+  if (role === 'rehab') b.push(`<button class="go soft" data-find="${esc(p.sku)}" data-ftab="din_prod">🏪 افتحي في المنتجات</button>`);
+  if (role === 'abuali' && /جاهز/.test(p.ready) && !/⏳/.test(p.ready) && !/معتمد|مرفوض/.test(p.approve)) b.push(`<button class="go" data-apv="${esc(p.sku)}">✅ راجع واعتمد</button>`);
+  return b.length && !ok ? `<div class="mybtns">${b.join('')}</div>` : ok && MYP[role] ? '<div class="k" style="margin-top:8px">🔒 اتعمد — أي تعديل دلوقتي بيبقى مع إسلام</div>' : '';
+}
+function viewProds(role) {
+  const P = prodsOf(role), mineOnly = !!MYP[role];
+  if (mineOnly && !ui.stSet) { ui.st = 'w'; ui.stSet = 1; }
+  const cats = [...new Set(P.map(p => p.cat).filter(Boolean))];
+  return `<h1>${mineOnly ? '📦 منتجاتي' : 'المنتجات'}</h1><p class="sub">${mineOnly ? P.length + ' منتج عدّى عليك — تقدر تعدّل فيهم لحد ما أبو علي يعتمدهم' : P.length + ' منتج — حالة كل منتج عند كل واحد في الفريق'}</p>
     <div class="filters"><input id="fq" placeholder="🔎 دوّر بالاسم أو SKU" value="${esc(ui.q)}">
     <select id="fc"><option value="">كل الأقسام</option>${cats.map(c => `<option ${ui.cat === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
     <select id="fs"><option value="">كل الحالات</option><option value="w" ${ui.st === 'w' ? 'selected' : ''}>لسه شغال</option><option value="a" ${ui.st === 'a' ? 'selected' : ''}>اتعمد</option></select></div>
@@ -1331,7 +1366,8 @@ function viewProds() {
 function renderList() {
   const el = $('#plist'); if (!el) return;
   const q = ui.q.trim().toLowerCase();
-  const L = data.products.filter(p => (!q || (p.name + ' ' + p.sku).toLowerCase().includes(q)) && (!ui.cat || p.cat === ui.cat)
+  const role = viewAs || me.role;
+  const L = prodsOf(role).filter(p => (!q || (p.name + ' ' + p.sku).toLowerCase().includes(q)) && (!ui.cat || p.cat === ui.cat)
     && (!ui.st || (ui.st === 'a' ? /معتمد/.test(p.approve) : !/معتمد|مرفوض/.test(p.approve))));
   el.innerHTML = L.length ? L.map(p => `<div class="card">
     <div class="row"><b>${esc(p.name)}</b><span class="spacer"></span><span class="k">${esc(p.sku)}</span></div>
@@ -1339,7 +1375,128 @@ function renderList() {
     <div class="steps">${steps(p)}</div>
     ${p.where ? `<div class="k" style="margin-top:8px">📍 ${esc(p.where)}</div>` : ''}
     <div class="links">${link(p.links.price, 'التسعير')}${link(p.links.seoDoc, 'ملف السيو')}${link(p.links.descDoc, 'ملف الوصف')}${link(p.links.images, 'الصور')}${link(p.links.final, '📋 الملف النهائي')}${link(p.links.store, 'على المتجر')}</div>
+    ${myBtns(p, role)}
   </div>`).join('') : '<div class="card empty">مفيش منتجات بالفلتر ده</div>';
+  bindCommon(el);
+}
+
+function bindCommon(root) {
+  root.querySelectorAll('[data-doc]').forEach(b => b.onclick = () => { tab = 'd:' + (b.dataset.dkey || 'aly_doc') + ':' + b.dataset.doc; render(); scrollTo(0, 0); });
+  root.querySelectorAll('[data-rv]').forEach(b => b.onclick = () => { tab = 'r:' + b.dataset.rv; render(); scrollTo(0, 0); });
+  root.querySelectorAll('[data-apv]').forEach(b => b.onclick = () => openApv(b.dataset.apv));
+  root.querySelectorAll('[data-find]').forEach(b => b.onclick = () => { sv.q = b.dataset.find; sv.done = true; tab = 's:' + (b.dataset.ftab || 'abu_price'); render(); scrollTo(0, 0); });
+  root.querySelectorAll('input[data-up]').forEach(inp => inp.onchange = () => { const fs = [...inp.files]; if (fs.length) { uploadImages(inp.dataset.up, fs); toast('⬆️ بترفع ' + fs.length + ' صورة على فولدر المنتج'); } });
+}
+function openApv(sku) { tab = 'approve'; apvFocus = sku; render(); setTimeout(() => { const el = document.getElementById('apv-' + sku); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60); }
+
+/* ---------- ✅ الاعتماد (أبو علي): المنتج كامل في كارت واحد — الصور + البيانات + الملف النهائي (وصف وسيو) ويعدّل فيه ويعتمد ---------- */
+let apvFocus = '', apvEdit = null;
+const FIN_F = [['subtitle', 'العنوان الفرعي (35 حرف بالكتير)'], ['tags', 'الوسوم'], ['title', 'عنوان صفحة المنتج (Page Title)'], ['url', 'رابط صفحة المنتج (SEO Page URL)', 1], ['mdesc', 'وصف صفحة المنتج (Page Description)'], ['alt', 'Alt الصور'], ['schema', 'السكيما (Schema)', 1]];
+function apvRows() {   // صفوف التسعير اللي «② الفريق خلّص — راجع واعتمد»
+  const t = sheets.abu_price; if (!t) return [];
+  const col = re => t.head.findIndex(h => re.test(h)), v = (r, i) => i < 0 ? '' : String((Array.isArray(r.c[i]) ? r.c[i][0] : r.c[i]) ?? '').trim();
+  const iTodo = col(/المطلوب منك/), iSku = col(/SKU/);
+  return t.rows.filter(r => /^②/.test(v(r, iTodo)) && v(r, iSku)).map(r => ({ r, sku: v(r, iSku) }));
+}
+function apvList() {
+  if (!me) return [];
+  watchSheet('abu_price'); watchSheet('abu_final');
+  if (sheets.abu_price) return apvRows().map(x => x.sku);
+  return (data && data.products || []).filter(p => /جاهز/.test(p.ready) && !/⏳/.test(p.ready) && !/معتمد|مرفوض/.test(p.approve)).map(p => p.sku);
+}
+const finKey = (sku, k, i) => 'abu_final|' + sku + '|' + k + (i != null ? ':' + i : '');
+function finState(sku, k, i, cur) { const pe = myEdits[finKey(sku, k, i)]; if (!pe) return { v: cur, st: '' }; if (/conflict|error/.test(pe.status)) return { v: cur, st: 'bad', msg: pe.msg }; let x = {}; try { x = JSON.parse(pe.value); } catch (e) {} if (pe.status === 'applied' && x.v === cur) return { v: cur, st: '' }; return { v: x.v, st: pe.status === 'applied' ? 'ok' : 'w' }; }
+const estTag = s => s.st === 'w' ? '<span class="est w">⏳ بيتكتب في الملف النهائي…</span>' : s.st === 'ok' ? '<span class="est ok">✓ اتكتب في الملف</span>' : s.st === 'bad' ? `<span class="est bad">⚠️ ${esc(s.msg || 'متكتبش')}</span>` : '';
+async function finSave(sku, k, i, old, v) {
+  const value = JSON.stringify(i != null ? { sku, k, i, old, v } : { sku, k, v });
+  myEdits[finKey(sku, k, i)] = { value, status: 'pending' }; apvEdit = null; render();
+  try { await addDoc(collection(db, 'edits'), { tab: 'abu_final', row: 0, col: 0, old: String(old || ''), value, sig: JSON.stringify([sku]), by: me.email, at: new Date().toISOString(), status: 'pending' }); }
+  catch (e) { myEdits[finKey(sku, k, i)] = { value, status: 'error', msg: 'مقدرتش أبعت التعديل: ' + (e.code || e.message) }; render(); }
+}
+function viewApprove() {
+  watchSheet('abu_price'); watchSheet('abu_final');
+  if (!unsubThumbs) unsubThumbs = onSnapshot(collection(db, 'thumbs'), s => { const m = {}; s.docs.forEach(d => { const x = d.data(); m[x.sku || d.id] = x; }); thumbs = m; if (tab === 'approve' && !apvEdit) render(); }, () => {});
+  const fin = (sheets.abu_final && sheets.abu_final.items) || {}, rows = apvRows(), price = sheets.abu_price;
+  const canAll = me.role === 'admin' || (!viewAs && me.role === 'abuali');
+  let h = `<h1>✅ الاعتماد النهائي</h1><p class="sub">المنتجات اللي الفريق خلّصها ومستنية اعتمادك. شوف الصور والوصف والسيو — أي غلطة صغيرة عدّلها هنا على طول (بتتكتب في الملف النهائي اللي بيترفع على سلة)، ولو محتاجة شغل من الفريق دوس «مطلوب تعديل» واكتب المطلوب.</p>`;
+  if (!price) return h + '<div class="spin"></div>';
+  const demo = Object.values(fin).filter(x => x.demo && !rows.some(y => y.sku === x.sku));
+  if (!rows.length) h += '<div class="card empty" style="margin-bottom:16px"><div class="big">🎉</div>مفيش منتجات مستنية اعتمادك دلوقتي — أول ما الفريق يخلّص منتج هيظهر هنا</div>';
+  if (demo.length) demo.forEach(x => rows.push({ r: null, sku: x.sku, demo: 1 }));
+  if (!rows.length) return h;
+  const col = re => price.head.findIndex(x => re.test(x)), v = (r, i) => i < 0 ? '' : String((Array.isArray(r.c[i]) ? r.c[i][0] : r.c[i]) ?? '').trim();
+  const iAppr = col(/الاعتماد النهائي/), iNote = price.head.findIndex((x, j) => j > iAppr && /^✏️ ملاحظات$/.test(x.trim()));
+  rows.forEach(({ r, sku, demo: isDemo }) => {
+    const p = (data.products || []).find(x => x.sku === sku) || { links: {} }, F = fin[sku], f = (F && F.f) || {}, can = canAll && !isDemo;
+    if (isDemo) h += '<div class="card" style="margin-bottom:8px;border-color:var(--gold)">👁 <b>معاينة لشكل الصفحة</b> — ده منتج اتعمد قبل كده، معروض علشان تشوف الشكل بس (مفيش تعديل ولا اعتماد عليه).</div>';
+    const g = thumbs['gal:' + sku], imgs = g && g.gal ? (() => { try { return JSON.parse(g.gal); } catch (e) { return []; } })() : [];
+    const one = (thumbs[sku] || {}).img, profit = parseFloat(p.profit);
+    h += `<div class="card" id="apv-${esc(sku)}" style="margin-bottom:16px${apvFocus === sku ? ';outline:2px solid var(--gold)' : ''}"><div class="apv"><div class="side">`;
+    h += imgs.length ? `<div class="gal">${imgs.map((x, k) => `<img class="${k === 0 ? 'big' : ''}" src="${x.src}" data-lb="${sku}|${k}" alt="">`).join('')}</div><div class="k" style="margin-top:6px">📸 ${g.n} صورة${g.n > imgs.length ? ' (ظاهر ' + imgs.length + ')' : ''} ${link(p.links.images, 'افتح الفولدر ↗')}</div>`
+      : one ? `<div class="gal"><img class="big" src="${one}" alt=""></div><div class="k" style="margin-top:6px">⏳ باقي الصور بتتجهّز… ${link(p.links.images, 'افتح الفولدر ↗')}</div>` : `<div class="card empty" style="box-shadow:none">📸 الصور لسه بتتجهّز ${link(p.links.images, 'افتح الفولدر ↗')}</div>`;
+    h += `<div class="kv"><b>السعر</b><span>${esc(f.price || p.before || '—')} ر.س</span><b>بعد الخصم</b><span>${esc(f.sale || p.price || '—')} ر.س</span><b>التكلفة</b><span>${esc(f.cost || p.cost || '—')} ر.س</span><b>صافي الربح</b><span style="font-weight:800;color:${profit < 0 ? 'var(--bad)' : 'var(--ok)'}">${esc(p.profit || '—')}${profit < 0 ? ' ⚠️ بالسالب' : ''}</span><b>شحن مجاني</b><span>${esc(f.ship || p.ship || '—')}</span><b>القسم</b><span>${esc(p.cat || '')}</span></div>`;
+    h += `<div class="links">${link(p.links.final, '📋 الملف النهائي ↗')}${link(p.links.price, 'التسعير ↗')}</div></div><div>`;
+    h += `<h2>${esc(f.name || p.name || sku)}</h2><div class="k">${esc(sku)} • ${esc(p.cat || '')}</div>`;
+    if (!F) h += '<div class="card empty" style="box-shadow:none;margin-top:12px">⏳ الملف النهائي بيتجهّز للتطبيق — بيظهر هنا خلال دقايق</div>';
+    else {
+      h += `<div class="fsec"><h3>📝 الوصف</h3>`;
+      (F.desc || []).forEach((d, i) => {
+        const s = finState(sku, 'desc', i, d.t), editing = apvEdit && apvEdit.sku === sku && apvEdit.k === 'desc' && apvEdit.i === i;
+        if (editing) { h += `<div class="fe"><textarea id="fe-t" dir="auto">${esc(s.v)}</textarea><div class="row2"><button class="go" data-fes>حفظ</button><button class="go soft" data-fex>إلغاء</button>${d.l && d.l.length ? '<span class="k">⚠️ السطر ده فيه لينك — لو غيّرته اللينك بيتشال منه</span>' : ''}</div></div>`; return; }
+        if (!String(s.v).trim()) { h += '<div style="height:8px"></div>'; return; }
+        const hd = !/^[•\-\d]/.test(s.v.trim()) && s.v.trim().length < 28 && !/[.!؟]$/.test(s.v.trim()) && i > 0, sep = /^━+$/.test(s.v.trim());
+        let html = esc(s.v); (s.st ? [] : d.l || []).forEach(L => { const w = esc(L.w); if (w && html.includes(w)) html = html.replace(w, `<a href="${esc(L.u)}" target="_blank" rel="noopener">${w}</a>`); });
+        h += `<div class="dp${hd ? ' hd' : ''}${sep ? ' sep' : ''}">${html}${estTag(s)}${can && !sep ? `<button class="ed" data-fe="${esc(sku)}|desc|${i}" title="عدّل">✏️</button>` : ''}</div>`;
+      });
+      h += '</div><div class="fsec"><h3>🔎 السيو والبيانات</h3>';
+      FIN_F.forEach(([k, label, ltr]) => {
+        const cur = f[k] || '', s = finState(sku, k, null, cur), editing = apvEdit && apvEdit.sku === sku && apvEdit.k === k;
+        h += `<div class="df"><label>${esc(label)}${k === 'title' || k === 'mdesc' ? ` <span class="k">(${String(s.v).length} حرف)</span>` : ''}</label>`;
+        h += editing ? `<div class="fe"><textarea id="fe-t" dir="${ltr ? 'ltr' : 'auto'}">${esc(s.v)}</textarea><div class="row2"><button class="go" data-fes>حفظ</button><button class="go soft" data-fex>إلغاء</button></div></div>`
+          : `<div class="fv${ltr ? ' ltr' : ''}">${esc(s.v) || '<span class="k">— فاضي —</span>'}${estTag(s)}${can ? `<button class="ed" data-fe="${esc(sku)}|${k}" title="عدّل">✏️</button>` : ''}</div>`;
+        h += '</div>';
+      });
+      h += '</div>';
+    }
+    if (!r) { h += '</div></div></div>'; return; }
+    const ap = v(r, iAppr), note = iNote >= 0 ? v(r, iNote) : '', pe = iAppr >= 0 && myEdits['abu_price|' + r.r + '|' + price.colIdx[iAppr]];
+    h += `<div class="apvbar">${iNote >= 0 ? `<textarea data-apn="${r.r}" placeholder="📝 ملاحظاتك للفريق (لازم لو مطلوب تعديل — اكتب مين يعدّل إيه)" ${can ? '' : 'disabled'}>${esc(note)}</textarea>` : ''}
+      ${pe ? `<span class="est ${/conflict|error/.test(pe.status) ? 'bad' : pe.status === 'applied' ? 'ok' : 'w'}">${/conflict|error/.test(pe.status) ? '⚠️ ' + esc(pe.msg || '') : pe.status === 'applied' ? '✓ اتسجل: ' + esc(pe.value) : '⏳ بيتسجل: ' + esc(pe.value)}</span>` : ap ? `<span class="pill p-wait">${esc(ap)}</span>` : ''}
+      <span class="spacer" style="flex:1"></span>
+      <button class="go" data-apa="${r.r}|معتمد" ${can ? '' : 'disabled'}>✅ معتمد</button><button class="go soft" data-apa="${r.r}|مطلوب تعديل" ${can ? '' : 'disabled'}>🔁 مطلوب تعديل</button><button class="go soft" data-apa="${r.r}|مرفوض" ${can ? '' : 'disabled'}>⛔ مرفوض</button></div>`;
+    h += '</div></div></div>';
+  });
+  return h;
+}
+function bindApprove() {
+  const root = document.querySelector('#view'); if (!root || tab !== 'approve') return;
+  root.querySelectorAll('[data-fe]').forEach(b => b.onclick = () => { const [sku, k, i] = b.dataset.fe.split('|'); apvEdit = { sku, k, i: i != null ? +i : undefined }; const y = scrollY; render(); scrollTo(0, y); const ta = $('#fe-t'); if (ta) { ta.focus(); ta.style.height = Math.max(70, ta.scrollHeight + 4) + 'px'; } });
+  root.querySelectorAll('[data-fex]').forEach(b => b.onclick = () => { apvEdit = null; const y = scrollY; render(); scrollTo(0, y); });
+  root.querySelectorAll('[data-fes]').forEach(b => b.onclick = () => {
+    const e = apvEdit, ta = $('#fe-t'); if (!e || !ta) return;
+    const F = ((sheets.abu_final || {}).items || {})[e.sku]; if (!F) return;
+    const cur = e.k === 'desc' ? (F.desc[e.i] || {}).t : (F.f || {})[e.k] || '', s = finState(e.sku, e.k, e.k === 'desc' ? e.i : null, cur);
+    const nv = ta.value.replace(/\s+$/, ''); if (nv === String(s.v).replace(/\s+$/, '')) { apvEdit = null; const y = scrollY; render(); scrollTo(0, y); return; }
+    const y = scrollY; finSave(e.sku, e.k, e.k === 'desc' ? e.i : null, cur, nv); scrollTo(0, y);
+  });
+  root.querySelectorAll('[data-apa]').forEach(b => b.onclick = () => {
+    const [rr, val] = b.dataset.apa.split('|'), t = sheets.abu_price, row = t && t.rows.find(x => String(x.r) === rr); if (!row) return toast('حدّث الصفحة وجرب تاني');
+    const iAppr = t.head.findIndex(x => /الاعتماد النهائي/.test(x)), iNote = t.head.findIndex((x, j) => j > iAppr && /^✏️ ملاحظات$/.test(x.trim()));
+    const na = root.querySelector(`[data-apn="${rr}"]`), note = na ? na.value.trim() : '';
+    if (val === 'مطلوب تعديل' && iNote >= 0 && !note) return toast('اكتب للفريق المطلوب تعديله في الملاحظات الأول');
+    if (val === 'مرفوض' && !confirm('ترفض المنتج ده؟')) return;
+    const curNote = iNote >= 0 ? String((Array.isArray(row.c[iNote]) ? row.c[iNote][0] : row.c[iNote]) ?? '') : '';
+    if (iNote >= 0 && note !== curNote.trim()) saveEdit('abu_price', row, iNote, curNote, note);
+    saveEdit('abu_price', row, iAppr, String((Array.isArray(row.c[iAppr]) ? row.c[iAppr][0] : row.c[iAppr]) ?? ''), val);
+    toast(val === 'معتمد' ? '✅ اتعمد' : val === 'مرفوض' ? '⛔ اترفض' : '🔁 رجع للفريق بملاحظاتك'); render();
+  });
+  root.querySelectorAll('[data-lb]').forEach(im => im.onclick = () => {
+    const [sku, k] = im.dataset.lb.split('|'), g = thumbs['gal:' + sku]; let L = []; try { L = JSON.parse(g.gal); } catch (e) {} let i = +k;
+    const box = document.createElement('div'); box.className = 'lbx';
+    const show = () => { box.innerHTML = `<img src="${L[i].src}" alt=""><div style="display:flex;gap:14px;align-items:center"><button class="go soft" data-n="-1">→</button><span style="color:#fff">${i + 1} / ${L.length}</span><button class="go soft" data-n="1">←</button><a href="https://drive.google.com/file/d/${L[i].id}/view" target="_blank" rel="noopener">الصورة بالحجم الكامل ↗</a></div>`; };
+    show(); box.onclick = e => { const n = e.target.closest('[data-n]'); if (n) { i = (i + +n.dataset.n + L.length) % L.length; show(); return; } if (e.target === box) box.remove(); };
+    document.body.appendChild(box);
+  });
 }
 
 /* ---------- الدخول ---------- */
