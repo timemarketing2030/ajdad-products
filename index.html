@@ -169,6 +169,18 @@ table.sheet{border-collapse:separate;border-spacing:0;font-size:12.5px;min-width
 .emsg{color:var(--bad);font-size:12px}
 button.stat{font:inherit;color:inherit;cursor:pointer;text-align:inherit}button.stat.on{outline:2px solid var(--gold)}.noimg{aspect-ratio:1;display:grid;place-items:center;color:var(--muted);background:rgba(120,100,70,.08)}
 .hnav{display:inline-flex;gap:4px}.hnav .go{padding:6px 12px}
+.dash{background:radial-gradient(120% 90% at 100% 0,#14304a 0,#0b1726 55%,#08111c 100%);color:#e6f1ff;border-radius:20px;padding:22px;box-shadow:0 10px 30px rgba(0,0,0,.25);font-variant-numeric:tabular-nums}
+.dhero{display:flex;align-items:center;gap:26px;flex-wrap:wrap;justify-content:center}.dring{position:relative;width:190px;height:190px}.dring .ring{filter:drop-shadow(0 0 10px rgba(62,232,181,.35))}
+.dnum{position:absolute;inset:0;display:grid;place-content:center;text-align:center}.dnum b{font-size:52px;line-height:1;font-weight:800;color:#fff}.dnum b small{font-size:22px;opacity:.7}.dnum span{font-size:13px;opacity:.65;margin-top:4px}
+.dkpi{display:grid;grid-template-columns:repeat(3,minmax(92px,1fr));gap:10px;flex:1;min-width:260px;max-width:460px}.dkpi div{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:14px 10px;text-align:center}
+.dkpi b{display:block;font-size:34px;font-weight:800;line-height:1.1}.dkpi span{font-size:12.5px;opacity:.7}.dkpi .ok b{color:#3ee8b5}.dkpi .wy b{color:#ffc857}
+.dttl{margin:24px 0 10px;font-size:13px;letter-spacing:.3px;opacity:.6}
+.dflow{display:flex;align-items:center;gap:6px;overflow-x:auto;padding-bottom:4px}.dflow i{opacity:.3;font-style:normal;font-size:20px}
+.dstep{flex:1;min-width:84px;text-align:center;border-radius:12px;padding:10px 6px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);opacity:.45}.dstep b{display:block;font-size:26px;font-weight:800}.dstep span{font-size:11.5px;opacity:.8;white-space:nowrap}
+.dstep.on{opacity:1;border-color:rgba(255,200,87,.55);background:rgba(255,200,87,.09)}.dstep.on b{color:#ffc857}.dstep.done{opacity:1;border-color:rgba(62,232,181,.55);background:rgba(62,232,181,.09)}.dstep.done b{color:#3ee8b5}
+.dcats{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}.dcat{display:flex;align-items:center;gap:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);border-radius:14px;padding:10px 12px}
+.dr{position:relative;width:74px;height:74px}.dr b{position:absolute;inset:0;display:grid;place-items:center;font-size:17px;font-weight:800}.dn{font-weight:700;font-size:15px}.dk{font-size:12px;opacity:.65;margin-top:2px}.dz{text-align:center;padding:30px;opacity:.7}
+@media (max-width:520px){.dflow{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.dflow i{display:none}.dstep{min-width:0}.dstep span{white-space:normal;font-size:10.5px}.dash{padding:16px}.dring,.dring svg{width:160px;height:160px}.dnum b{font-size:44px}.dkpi b{font-size:28px}}
 .pbar{margin:12px 0}.pbar:first-child{margin-top:0}.ptrack{height:10px;border-radius:6px;background:rgba(120,100,70,.14);overflow:hidden;margin:6px 0 4px}.pfill{height:100%;border-radius:6px}
 .tgb{border:0;background:transparent;color:inherit;font:inherit;font-weight:700;cursor:pointer;white-space:nowrap;padding:0}.tgb small{font-weight:400;opacity:.8}
 .tg{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:6px;width:22px;height:22px;line-height:1;cursor:pointer;font-size:12px;padding:0}
@@ -250,7 +262,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '34';
+const APP_V = '35';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -925,23 +937,37 @@ function bar(pc, label, sub) {
   const v = Math.round(pc * 100), col = v >= 80 ? 'var(--ok)' : v >= 40 ? 'var(--gold)' : 'var(--bad)';
   return `<div class="pbar"><div class="row"><b>${label}</b><span class="spacer"></span><b style="color:${col}">${v}%</b></div><div class="ptrack"><div class="pfill" style="width:${v}%;background:${col}"></div></div>${sub ? `<div class="k">${sub}</div>` : ''}</div>`;
 }
+function ring(pc, size, w) {
+  const r = (size - w) / 2, c = 2 * Math.PI * r, v = Math.max(0, Math.min(1, pc));
+  return `<svg class="ring" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}"><defs><linearGradient id="rg${size}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3ee8b5"/><stop offset="1" stop-color="#2aa7ff"/></linearGradient></defs>
+    <circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="rgba(255,255,255,.09)" stroke-width="${w}"/>
+    <circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="url(#rg${size})" stroke-width="${w}" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - v)}" transform="rotate(-90 ${size / 2} ${size / 2})"/></svg>`;
+}
 function viewProgress() {
-  const P = (data.products || []).filter(p => !/مرفوض/.test(p.approve || '')), R = data.requests || [];
-  if (!P.length) return '<h1>📊 الإنجاز</h1><div class="card empty">لسه مفيش منتجات في السيستم</div>';
-  const all = P.reduce((a, p) => a + pctOf(p), 0) / P.length;
-  const live = P.filter(p => salla[p.sku] && salla[p.sku].status === 'منشور').length, full = P.filter(p => pctOf(p) === 1).length;
-  const reqDone = R.filter(r => /اتعمل منه|خلص|اتقفل/.test(r.stage || '')).length;
-  const upd = '';   // آخر تحديث مكتوب تحت الصفحة
-  let h = `<h1>📊 الإنجاز</h1><p class="sub">الشغل وصل لفين — كل منتج بيعدّي ${STAGES.length} مراحل، والنسبة = المراحل اللي خلصت من كل المنتجات</p>`;
-  h += `<div class="card" style="margin-bottom:14px">${bar(all, 'الإنجاز الكلي', `${P.length} منتج • ${full} خلّص كل المراحل • ${live} منشور على سلة`)}</div>`;
-  h += `<div class="stats">${[[P.length, 'منتج في السيستم'], [live, 'منشور على سلة'], [full, 'خلّص كل المراحل'], [R.length, 'طلب'], [reqDone, 'طلب اتعمل منه منتجات']].map(([v, l]) => `<div class="stat"><div class="v">${v}</div><div class="l">${l}</div></div>`).join('')}</div>`;
-  h += '<div class="catttl">🧩 كل مرحلة خلصت كام %</div><div class="card">' + STAGES.map(s => { const n = P.filter(s[1]).length; return bar(n / P.length, s[0], `${n} من ${P.length} منتج`); }).join('') + '</div>';
+  const P = (data.products || []).filter(p => !/مرفوض/.test(p.approve || ''));
+  if (!P.length) return '<div class="dash"><div class="dz">لسه مفيش منتجات في السيستم</div></div>';
+  const all = P.reduce((a, p) => a + pctOf(p), 0) / P.length, live = P.filter(STAGES[STAGES.length - 1][1]).length;
+  // كل منتج واقف فين دلوقتي = أول مرحلة لسه مخلصتش
+  const at = STAGES.map(() => 0); P.forEach(p => { const i = STAGES.findIndex(s => !s[1](p)); if (i >= 0) at[i]++; });
+  const way = P.length - live;
+  let h = `<div class="dash">
+    <div class="dhero">
+      <div class="dring">${ring(all, 190, 16)}<div class="dnum"><b>${Math.round(all * 100)}<small>%</small></b><span>الإنجاز</span></div></div>
+      <div class="dkpi">
+        <div><b>${P.length}</b><span>منتج في الشغل</span></div>
+        <div class="ok"><b>${live}</b><span>نزل على المتجر</span></div>
+        <div class="wy"><b>${way}</b><span>في الطريق</span></div>
+      </div>
+    </div>
+    <div class="dttl">المنتجات اللي في الطريق واقفة فين</div>
+    <div class="dflow">${STAGES.map((s, i) => `<div class="dstep${at[i] ? ' on' : ''}"><b>${i === STAGES.length - 1 ? at[i] : at[i]}</b><span>${s[0] === 'على سلة' ? 'مستني الرفع' : s[0]}</span></div>`).join('<i>‹</i>')}<i>‹</i><div class="dstep done"><b>${live}</b><span>✓ على المتجر</span></div></div>
+    <div class="dttl">الأقسام</div><div class="dcats">`;
   const by = {}; P.forEach(p => (by[p.cat || 'من غير قسم'] = by[p.cat || 'من غير قسم'] || []).push(p));
-  h += '<div class="catttl">📁 كل قسم وصل كام %</div><div class="card">' + Object.keys(by).sort((a, b) => by[b].length - by[a].length).map(c => {
-    const L = by[c], pc = L.reduce((a, p) => a + pctOf(p), 0) / L.length, lv = L.filter(p => salla[p.sku] && salla[p.sku].status === 'منشور').length;
-    return bar(pc, c, `${L.length} منتج • ${lv} منشور على سلة`);
-  }).join('') + '</div>';
-  return h;
+  Object.keys(by).sort((a, b) => by[b].length - by[a].length).forEach(c => {
+    const L = by[c], pc = L.reduce((a, p) => a + pctOf(p), 0) / L.length, lv = L.filter(STAGES[STAGES.length - 1][1]).length;
+    h += `<div class="dcat"><div class="dr">${ring(pc, 74, 8)}<b>${Math.round(pc * 100)}%</b></div><div><div class="dn">${esc(c.split('›').pop().trim())}</div><div class="dk">${lv} من ${L.length} على المتجر</div></div></div>`;
+  });
+  return h + '</div></div>';
 }
 function viewTeam() {
   let h = '<h1>الفريق</h1><p class="sub">كل واحد عليه كام حاجة دلوقتي — اضغط على أي حد تشوف التطبيق بعينه</p>' + statsBlock() + '<div class="cards" style="margin-top:14px">';
