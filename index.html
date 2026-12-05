@@ -242,7 +242,7 @@ const ROLES = {
   manager: 'مدير الفريق — متابعة', owner: 'المالك — متابعة', admin: 'إدارة السيستم'
 };
 const WORKERS = ['abuali', 'abdullah', 'christina', 'aliaa', 'rehab', 'designer'];
-const NAMES = { abuali: 'أبو علي', abdullah: 'عبدالله', christina: 'كرستينا', aliaa: 'عليا', rehab: 'رحاب', designer: 'أحمد عبدالله', mona: 'منى' };
+const NAMES = { owner: 'أبو فهد (المالك)', abuali: 'أبو علي', abdullah: 'عبدالله', christina: 'كرستينا', aliaa: 'عليا', rehab: 'رحاب', designer: 'أحمد عبدالله', mona: 'منى' };
 const BOSS = r => ['manager', 'owner', 'admin'].includes(r);
 
 let me = null, data = null, updated = '', tab = 'mine', viewAs = '', unsub = null;
@@ -250,7 +250,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '31';
+const APP_V = '32';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -423,7 +423,7 @@ function render() {
   sheetTabsFor(role).forEach(t => T.push(['s:' + t.key, '📄 ' + t.title]));
   $('#tabs').innerHTML = T.map(([k, l, n]) => `<button data-t="${k}" class="${tab === k ? 'on' : ''}">${l}${n ? `<span class="n">${n}</span>` : ''}</button>`).join('');
   let h = '';
-  if (boss) h += `<div class="viewas">👁️ شوف التطبيق بعين:<select id="va"><option value="">نفسي (${esc(ROLES[me.role])})</option>${WORKERS.map(w => `<option value="${w}" ${viewAs === w ? 'selected' : ''}>${NAMES[w]}</option>`).join('')}</select></div>`;
+  if (boss) h += `<div class="viewas">👁️ شوف التطبيق بعين:<select id="va"><option value="">نفسي (${esc(ROLES[me.role])})</option>${(me.role === 'admin' ? ['owner'] : []).concat(WORKERS).map(w => `<option value="${w}" ${viewAs === w ? 'selected' : ''}>${NAMES[w]}</option>`).join('')}</select></div>`;
   if (!data) h += '<div class="spin"></div>';
   else if (tab === 'mine') h += viewMine(role, mine);
   else if (tab === 'reqs') h += viewReqs();
@@ -436,7 +436,7 @@ function render() {
   else if (tab.startsWith('d:')) h += viewDoc();
   h += `<div class="foot">${updated ? 'آخر تحديث من الشيتات: ' + new Date(updated).toLocaleString('ar-EG', { hour: 'numeric', minute: '2-digit', day: 'numeric', month: 'short' }) + ' — بيتحدّث كل 5 دقايق' : ''}</div>`;
   $('#view').innerHTML = h;
-  const va = $('#va'); if (va) va.onchange = e => { viewAs = e.target.value; tab = 'mine'; render(); };
+  const va = $('#va'); if (va) va.onchange = e => { viewAs = e.target.value; tab = viewAs === 'owner' ? 'progress' : 'mine'; render(); };
   const q = $('#fq'); if (q) { q.oninput = e => { ui.q = e.target.value; renderList(); }; }
   ['#fc', '#fs'].forEach(id => { const el = $(id); if (el) el.onchange = e => { ui[id === '#fc' ? 'cat' : 'st'] = e.target.value; renderList(); }; });
   document.querySelectorAll('[data-sf]').forEach(b => b.onclick = () => { sallaF = b.dataset.sf; render(); });
@@ -532,7 +532,7 @@ function paintSheet() {
   const iCode = t.head.findIndex(x => /كود الطلب/.test(x)), cv = r => iCode < 0 ? '' : String((Array.isArray(r.c[iCode]) ? r.c[iCode][0] : r.c[iCode]) ?? '').trim();
   const kids = {}; t.rows.forEach(r => { if (r.h && cv(r)) kids[cv(r)] = (kids[cv(r)] || 0) + 1; });
   sv.open = sv.open || {};
-  const role = viewAs || me.role, canEdit = me.role !== 'owner' && (me.role === 'admin' || (!viewAs && (t.roles || []).includes(me.role)));   // المالك = متابعة بس   // إسلام يقدر يعدّل وهو شايف بعين حد
+  const role = viewAs || me.role, canEdit = me.role !== 'owner' && viewAs !== 'owner' && (me.role === 'admin' || (!viewAs && (t.roles || []).includes(me.role)));   // المالك = متابعة بس   // إسلام يقدر يعدّل وهو شايف بعين حد
   // 🗂️ نظام الأقسام في تابات المنتجات (عليا / كرستينا / عبدالله / أحمد / رحاب): المنتجات متجمعة تحت قسمها، والقسم اللي خلص مقفول
   const gv = (r, i) => i < 0 ? '' : String((Array.isArray(r.c[i]) ? r.c[i][0] : r.c[i]) ?? '').trim();
   const iSkuC = t.head.findIndex(x => /^🔒 SKU/.test(x)), iCatC = t.head.findIndex(x => /^🔒 القسم/.test(x)), iTurnC = t.head.findIndex(x => /دورك/.test(x)), iRevC = t.head.findIndex(x => /^✏️ مراجعتك/.test(x));
@@ -717,7 +717,7 @@ function viewDoc() {
   if (!d) return h + '<div class="spin"></div>';
   if (!d.rows.length) return h + '<div class="card empty"><div class="big">⏳</div>الملف لسه بيتجهّز للتطبيق — بيظهر هنا خلال دقايق من إنشاء الملف. (المنتج اللي حالته «تم» مش بيظهر هنا)</div>';
   const pr = sheets[D.prod], isDone = pr && pr.rows.some(r => { const g = re => { const i = pr.head.findIndex(x => re.test(x)), c = r.c[i]; return String((Array.isArray(c) ? c[0] : c) ?? '').trim(); }; return g(/SKU/) === sku && g(/^✏️ الحالة/) === 'تم'; });
-  const can = !isDone && me.role !== 'owner' && (me.role === 'admin' || (!viewAs && (d.t.roles || []).includes(me.role)));
+  const can = !isDone && me.role !== 'owner' && viewAs !== 'owner' && (me.role === 'admin' || (!viewAs && (d.t.roles || []).includes(me.role)));
   if (isDone) h += '<div class="card" style="margin-bottom:12px;border-color:var(--gold)">👁 معاينة للقراءة بس — المنتج ده حالته «تم». المنتج اللي لسه شغال بيتكتب فيه عادي.</div>';
   h += '<div class="card" id="docform">';
   d.rows.forEach(r => {
