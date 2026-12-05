@@ -290,7 +290,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '44';
+const APP_V = '45';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -368,8 +368,8 @@ function tasksFor(role) {
       s.t.rows.forEach(r => {
         const sku = s.val(r, iSku), chr = s.val(r, iChr);
         if (!sku || s.val(r, iRev) || s.val(r, iBase) || /^(✔️|↳|⏳)/.test(s.val(r, iT)) || !/جاهز لمراجعة|^تم$|اتعدّل/.test(chr)) return;
-        T.push({ kind: 'prod', title: '👀 راجع سيو كرستينا', name: s.val(r, iName), meta: [sku, s.val(r, iCat), 'كرستينا: ' + chr].filter(Boolean).join(' • '), links: [[s.url(r, iDoc) || s.url(r, iL), '🔎 ملف السيو']], find: sku, ftab: 'abd_seo', flabel: 'التفاصيل والتعديلات',
-          acts: [s.act(r, iRev, '✅ موافق', 'موافق'), s.act(r, iRev, '📝 مطلوب تعديل', 'مطلوب تعديل', { soft: 1 }), s.col(/ملاحظاتك لكرستينا/) >= 0 && s.act(r, s.col(/ملاحظاتك لكرستينا/), '💬 حفظ', '', { input: s.val(r, s.col(/ملاحظاتك لكرستينا/)) ? 'ملاحظاتك: ' + s.val(r, s.col(/ملاحظاتك لكرستينا/)).slice(0, 40) : '💬 ملاحظاتك لكرستينا (لو مطلوب تعديل)', soft: 1 })].filter(Boolean) });
+        T.push({ kind: 'prod', title: '👀 راجع سيو كرستينا', name: s.val(r, iName), meta: [sku, s.val(r, iCat), 'كرستينا: ' + chr].filter(Boolean).join(' • '), rv: sku,
+          acts: iRev >= 0 ? [s.act(r, iRev, '✅ موافق', 'موافق', { soft: 1 })] : [] });
       });
     }
   }
@@ -477,7 +477,7 @@ function render() {
   } else {   // الفريق: شغلي الأول، وبعده شيتاتي، وبعدها الصورة الكاملة
     T = [['mine', 'مطلوب مني', mine.length]].concat(sheetsT, [['reqs', 'كل الطلبات'], ['prods', 'كل المنتجات'], ['done', '✨ اللي خلصت']]);
   }
-  if (!T.some(x => x[0] === tab) && !tab.startsWith('d:')) tab = T[0][0];   // التاب مش موجود للدور ده ← أول تاب
+  if (!T.some(x => x[0] === tab) && !/^[dr]:/.test(tab)) tab = T[0][0];   // التاب مش موجود للدور ده ← أول تاب
   $('#tabs').innerHTML = T.map(([k, l, n]) => `<button data-t="${k}" class="${tab === k ? 'on' : ''}">${l}${n ? `<span class="n">${n}</span>` : ''}</button>`).join('');
   let h = '';
   if (boss) h += `<div class="viewas">👁️ شوف التطبيق بعين:<select id="va"><option value="">نفسي (${esc(ROLES[me.role])})</option>${(me.role === 'admin' ? ['owner'] : []).concat(WORKERS).map(w => `<option value="${w}" ${viewAs === w ? 'selected' : ''}>${NAMES[w]}</option>`).join('')}</select></div>`;
@@ -491,6 +491,7 @@ function render() {
   else if (tab === 'salla') h += me.role === 'admin' && !viewAs ? viewSalla() : '';
   else if (tab.startsWith('s:')) h += viewSheet(tab.slice(2));
   else if (tab.startsWith('d:')) h += viewDoc();
+  else if (tab.startsWith('r:')) h += viewReview();
   h += `<div class="foot">${updated ? 'آخر تحديث من الشيتات: ' + new Date(updated).toLocaleString('ar-EG', { hour: 'numeric', minute: '2-digit', day: 'numeric', month: 'short' }) + ' — بيتحدّث كل 5 دقايق' : ''}</div>`;
   $('#view').innerHTML = h;
   try { const on = document.querySelector('#tabs .on'); if (on) on.scrollIntoView({ block: 'nearest', inline: 'center' }); } catch (e) {}
@@ -532,6 +533,8 @@ function render() {
   document.querySelectorAll('input[data-up]').forEach(inp => inp.onchange = () => { const fs = [...inp.files]; if (fs.length) uploadImages(inp.dataset.up, fs); });
   if (document.querySelector('input[data-up]')) { watchUps(); if (!unsubThumbs) unsubThumbs = onSnapshot(collection(db, 'thumbs'), s => { const m = {}; s.docs.forEach(d => { const x = d.data(); m[x.sku || d.id] = x; }); thumbs = m; if (tab === 'mine') render(); }, () => {}); }
   const bk = $('#docback'); if (bk) bk.onclick = () => { tab = 'mine'; render(); };
+  document.querySelectorAll('[data-rv]').forEach(b => b.onclick = () => { tab = 'r:' + b.dataset.rv; render(); scrollTo(0, 0); });
+  bindReview();
   hyperBind();
   document.querySelectorAll('#docform textarea, #hyp textarea').forEach(ta => { autoH(ta); ta.oninput = () => autoH(ta); ta.onchange = () => docSave(ta); });
   document.querySelectorAll('.member').forEach(el => el.onclick = () => { viewAs = el.dataset.r; tab = 'mine'; render(); scrollTo(0, 0); });
@@ -550,6 +553,7 @@ function watchSheet(key) {
     if (tab === 's:' + key || tab === 'mine') render();
     clearTimeout(window.__ntf); window.__ntf = setTimeout(notifyCheck, 800);
     if (tab.startsWith('d:') && key === docKey()) { if ($('#docform')) refreshDoc(); else render(); }
+    if (tab.startsWith('r:') && key === 'abd_seo') refreshReview();
   });
 }
 function viewSheet(key) {
@@ -699,6 +703,7 @@ function openEditor(td, key) {
 }
 async function saveEdit(key, row, i, old, value) {
   const t = sheets[key];
+  if (!t || t.colIdx[i] == null) { toast('الخانة دي مش ظاهرة للتطبيق — حدّث الصفحة بعد دقيقتين وجرب تاني'); return; }
   const sig = t.head.map((h, j) => /كود الطلب|SKU/.test(h) && /^🔒/.test(h) ? j : -1).filter(j => j >= 0).map(j => { const x = row.c[j]; return Array.isArray(x) ? x[0] : x; });
   const ek = key + '|' + row.r + '|' + t.colIdx[i];
   myEdits[ek] = { value, status: 'pending' };
@@ -715,7 +720,7 @@ function watchMyEdits() {
     s.docs.map(d => d.data()).filter(d => Date.parse(d.at) > since).sort((a, b) => a.at < b.at ? -1 : 1)
       .forEach(d => { let c = d.col; if (d.tab === 'abd_reqs' && Number(d.row) === 0) { try { c = JSON.parse(d.sig || '[]')[0] || 0; } catch (e) {} } m[d.tab + '|' + d.row + '|' + c] = { value: d.value, status: d.status, msg: d.msg || '' }; });   // اقتراحات عبدالله: مفتاح لكل طلب
     myEdits = m;
-    if (tab.startsWith('s:')) paintSheet(); else if (tab === 'mine') render(); else if (tab.startsWith('d:')) refreshDoc();
+    if (tab.startsWith('s:')) paintSheet(); else if (tab === 'mine') render(); else if (tab.startsWith('d:')) refreshDoc(); else if (tab.startsWith('r:')) refreshReview();
   }, () => {});
 }
 let toastT;
@@ -776,11 +781,11 @@ function viewMine(role, T) {
           : `<button class="go${a.soft ? ' soft' : ''}" data-act="${esc(JSON.stringify(a))}">${esc(a.label)}</button>`;
         return (bad && same ? `<span class="emsg">⚠️ ${esc(pe.msg || 'متسجلش')}</span>` : '') + btn;
       }).join('');
-      h += `<div class="card task${t.acts || t.find ? ' col' : ''}${t.sugg ? ' wide' : ''}${t.tone ? ' tone-' + t.tone : ''}"><div class="what"><div class="t">${esc(t.name || '—')}</div><div class="m">${esc(t.meta)}${t.warn ? ` <span style="color:var(--bad)">${esc(t.warn)}</span>` : ''}</div>${t.note ? `<div class="m" style="color:var(--bad)">ناقص: ${esc(t.note)}</div>` : ''}${t.hint && !t.title.includes(t.hint) ? `<div class="m hint">${esc(t.hint)}</div>` : ''}</div><div class="acts">`
+      h += `<div class="card task${t.acts || t.find || t.rv ? ' col' : ''}${t.sugg ? ' wide' : ''}${t.tone ? ' tone-' + t.tone : ''}"><div class="what"><div class="t">${esc(t.name || '—')}</div><div class="m">${esc(t.meta)}${t.warn ? ` <span style="color:var(--bad)">${esc(t.warn)}</span>` : ''}</div>${t.note ? `<div class="m" style="color:var(--bad)">ناقص: ${esc(t.note)}</div>` : ''}${t.hint && !t.title.includes(t.hint) ? `<div class="m hint">${esc(t.hint)}</div>` : ''}</div><div class="acts">`
         + (t.links && t.links.some(l => l[0]) ? `<span class="links" style="margin:0;flex-basis:100%">${t.links.map(l => link(l[0], l[1])).join('')}</span>` : '')
         + (t.rev ? `<span class="links" style="margin:0;flex-basis:100%">${link(t.rev.final, '📋 الصفحة الجاهزة')}${link(t.rev.descDoc, '✍️ الوصف')}${link(t.rev.seoDoc, '🔎 السيو')}${link(t.rev.images, '📸 الصور')}${link(t.rev.store, '🏪 على المتجر')}</span>` : '')
         + (t.sugg ? suggPanel(t.sugg) : '')
-        + (t.up ? `<label class="dropz" data-drop="${esc(t.up)}"><input type="file" accept="image/*" multiple hidden data-up="${esc(t.up)}"><b>⬆️ اسحب الصور هنا أو اضغط تختارها</b><span>${(thumbs[t.up] || {}).n ? '📸 في الفولدر دلوقتي: ' + thumbs[t.up].n + ' صورة' : 'بتترفع على فولدر المنتج على الدرايف'}</span></label><span class="dst" style="flex-basis:100%;white-space:normal">${esc(upText(t.up))}</span>` : '') + (t.doc ? `<button class="go" data-doc="${esc(t.doc)}" data-dkey="${t.dkey || 'aly_doc'}">${t.docBtn || DOCS[t.dkey || 'aly_doc'].btn}</button>` : '') + acts + (t.find ? `<button class="go soft" data-find="${esc(t.find)}" data-ftab="${esc(t.ftab || 'abu_price')}">${esc(t.flabel || 'افتح في التسعير')}</button>` : '')
+        + (t.up ? `<label class="dropz" data-drop="${esc(t.up)}"><input type="file" accept="image/*" multiple hidden data-up="${esc(t.up)}"><b>⬆️ اسحب الصور هنا أو اضغط تختارها</b><span>${(thumbs[t.up] || {}).n ? '📸 في الفولدر دلوقتي: ' + thumbs[t.up].n + ' صورة' : 'بتترفع على فولدر المنتج على الدرايف'}</span></label><span class="dst" style="flex-basis:100%;white-space:normal">${esc(upText(t.up))}</span>` : '') + (t.rv ? `<button class="go" data-rv="${esc(t.rv)}">👀 راجع السيو هنا</button>` : '') + (t.doc ? `<button class="go" data-doc="${esc(t.doc)}" data-dkey="${t.dkey || 'aly_doc'}">${t.docBtn || DOCS[t.dkey || 'aly_doc'].btn}</button>` : '') + acts + (t.find && !t.doc && !t.rv ? `<button class="go soft" data-find="${esc(t.find)}" data-ftab="${esc(t.ftab || 'abu_price')}">${esc(t.flabel || 'افتح في التسعير')}</button>` : '')
         + (t.link ? `<a class="go${t.acts ? ' soft' : ''}" href="${esc(t.link)}" target="_blank" rel="noopener">افتح ↗</a>` : '') + '</div></div>';
     });
     h += '</div>';
@@ -828,6 +833,55 @@ function viewDoc() {
   });
   return h + '</div>';
 }
+/* ---------- 👀 مراجعة سيو كرستينا جوه التطبيق (عبدالله) — نفس خانات تاب «مراجعة السيو» ---------- */
+function reviewData() {
+  const sku = tab.slice(2), t = sheets.abd_seo; if (!t) return null;
+  const col = re => t.head.findIndex(x => re.test(x)), v = (r, i) => i < 0 ? '' : String((Array.isArray(r.c[i]) ? r.c[i][0] : r.c[i]) ?? '');
+  const r = t.rows.find(x => v(x, col(/SKU/)).trim() === sku);
+  const F = [];
+  t.head.forEach((h, j) => { const m = h.match(/^🔒\s*(.+?)\s*\(كرستينا\)/); if (!m) return; const e = t.head.findIndex(x => /^✏️/.test(x) && x.includes('تعديلك: ' + m[1])); F.push({ label: m[1], c: j, e }); });
+  return { sku, t, r, v, F, rev: col(/^✏️\s*مراجعتك/), note: col(/ملاحظاتك لكرستينا/), name: col(/اسم المنتج/), cat: col(/القسم/), chr: col(/حالة كرستينا/) };
+}
+const rvTag = s => s.st === 'bad' ? `<span class="emsg">⚠️ ${esc(s.msg)}</span>` : s.st === 'wait' ? '<span class="dst">⏳ بيتحفظ…</span>' : s.st === 'ok' ? '<span class="dst ok">✓ اتحفظ</span>' : '';
+function viewReview() {
+  watchSheet('abd_seo');
+  const D = reviewData();
+  let h = `<div class="shbar"><button class="go soft" id="docback">→ رجوع</button><h1>👀 مراجعة السيو</h1></div>`;
+  if (!D) return h + '<div class="spin"></div>';
+  if (!D.r) return h + '<div class="card empty"><div class="big">🤷</div>المنتج ده مش في تاب «مراجعة السيو»</div>';
+  const { r, v, t } = D, can = me.role !== 'owner' && viewAs !== 'owner' && (me.role === 'admin' || (!viewAs && me.role === 'abdullah'));
+  h += `<p class="sub"><b>${esc(v(r, D.name))}</b> • ${esc(D.sku)} • ${esc(v(r, D.cat))} • كرستينا: ${esc(v(r, D.chr))}<br>اقرا اللي كتبته كرستينا. لو حاجة محتاجة تتغير اكتب تعديلك تحتها (اختياري) — بيتحفظ لوحده لما تخرج من الخانة. وفي الآخر دوس موافق أو مطلوب تعديل.</p><div class="card" id="rvform">`;
+  D.F.forEach(f => {
+    h += `<div class="df"><label>${esc(f.label)}</label><div class="dlock">${esc(v(r, f.c)).replace(/\n/g, '<br>') || '<span style="opacity:.5">— فاضي —</span>'}</div>`;
+    if (f.e >= 0) { const s = docState(t, r, f.e); h += `<textarea data-rf="${f.e}" rows="1" dir="auto" placeholder="✏️ تعديلك على ${esc(f.label)} (سيبها فاضية لو تمام)" ${can ? '' : 'disabled'}>${esc(s.value)}</textarea><div class="dfoot"><span data-rs="${f.e}">${rvTag(s)}</span></div>`; }
+    h += '</div>';
+  });
+  if (D.note >= 0) { const s = docState(t, r, D.note); h += `<div class="df"><label>💬 ملاحظاتك لكرستينا</label><textarea data-rf="${D.note}" rows="2" dir="auto" placeholder="لو مطلوب تعديل اكتبلها إيه بالظبط" ${can ? '' : 'disabled'}>${esc(s.value)}</textarea><div class="dfoot"><span data-rs="${D.note}">${rvTag(s)}</span></div></div>`; }
+  if (D.rev >= 0) {
+    const s = docState(t, r, D.rev);
+    h += `<div class="row2" style="margin-top:14px;flex-wrap:wrap;gap:8px">${s.value ? `<span class="dst ok" style="flex-basis:100%">مراجعتك: ${esc(s.value)}</span>` : ''}${rvTag(s)}<button class="go" data-rd="موافق" ${can ? '' : 'disabled'}>✅ موافق</button><button class="go soft" data-rd="مطلوب تعديل" ${can ? '' : 'disabled'}>📝 مطلوب تعديل</button></div>`;
+  } else h += '<p class="sub">⚠️ خانة «مراجعتك» مش ظاهرة للتطبيق لسه — بتتحدّث خلال دقايق.</p>';
+  return h + '</div>';
+}
+function rvSave(ta) {
+  const D = reviewData(); if (!D || !D.r) return toast('حدّث الصفحة وجرب تاني');
+  const i = +ta.dataset.rf, s = docState(D.t, D.r, i), value = ta.value.replace(/\s+$/, '');
+  if (value === String(s.value).replace(/\s+$/, '') && s.st !== 'bad') return;
+  saveEdit('abd_seo', D.r, i, s.value, value); refreshReview();
+}
+function bindReview() {
+  if (!$('#rvform')) return;
+  document.querySelectorAll('#rvform textarea').forEach(ta => { autoH(ta); ta.oninput = () => { autoH(ta); ta.dataset.dirty = 1; }; ta.onchange = () => { delete ta.dataset.dirty; rvSave(ta); }; });
+  document.querySelectorAll('#rvform [data-rd]').forEach(b => b.onclick = () => {
+    const D = reviewData(); if (!D || !D.r) return;
+    document.querySelectorAll('#rvform textarea').forEach(ta => { if (ta.dataset.dirty) { delete ta.dataset.dirty; rvSave(ta); } });
+    const val = b.dataset.rd, n = D.note >= 0 ? (document.querySelector(`#rvform [data-rf="${D.note}"]`) || {}).value : '';
+    if (val === 'مطلوب تعديل' && D.note >= 0 && !String(n || '').trim()) return toast('اكتب لكرستينا المطلوب في خانة الملاحظات الأول');
+    saveEdit('abd_seo', D.r, D.rev, docState(D.t, D.r, D.rev).value, val);
+    toast(val === 'موافق' ? '✅ اتسجلت موافقتك' : '📝 اتبعت لكرستينا'); tab = 'mine'; render(); scrollTo(0, 0);
+  });
+}
+function refreshReview() { if (!$('#rvform')) return render(); if (!document.querySelector('#rvform textarea:focus') && !document.querySelector('#rvform textarea[data-dirty]')) { const y = scrollY; render(); scrollTo(0, y); } }
 /* ---------- 🔗 هيبرة الوصف (كرستينا): تحددي الكلمة في النص ← تحطي اللينك ← تحفظي كله مرة واحدة ---------- */
 const isHypRow = k => /^(📝 الوصف \(من عليا\)|🔗 )/.test(k);
 const hyp = { q: [], sel: null, sku: '' };
