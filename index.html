@@ -304,7 +304,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '56';
+const APP_V = '57';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -575,7 +575,7 @@ function render() {
   const sd = $('#sd'); if (sd) sd.onchange = e => { sv.done = e.target.checked; paintSheet(); };
   if (tab.startsWith('s:')) paintSheet();
   document.querySelectorAll('[data-doc]').forEach(b => b.onclick = () => { tab = 'd:' + (b.dataset.dkey || 'aly_doc') + ':' + b.dataset.doc; render(); scrollTo(0, 0); });
-  bindNewReq(); bindSugg();
+  bindNewReq(); bindSugg(); bindRule();
   document.querySelectorAll('[data-jump]').forEach(el => el.onclick = () => { const t = document.getElementById(el.dataset.jump); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
   const nb = $('#ntfOn'); if (nb) nb.onclick = () => Notification.requestPermission().then(() => { render(); if (Notification.permission === 'granted') toast('الإشعارات اتفعّلت ✓ — سيب التطبيق مفتوح في تاب'); });
   clearTimeout(window.__ntf); window.__ntf = setTimeout(notifyCheck, 800);
@@ -811,7 +811,7 @@ function viewMine(role, T) {
   }
   let h = `<h1>${viewAs ? 'مطلوب من ' + esc(who) : 'أهلاً ' + esc(who) + ' 👋'}</h1><p class="sub">${esc(ROLES[role] || '')}${T.length ? ' — عليك ' + T.length + ' حاجة' : ''}</p>`;
   h += notifyBtn();
-  if (role === 'abuali') h += newReqBlock();
+  if (role === 'abuali') h += rulePanel() + newReqBlock();
   if (me.role === 'admin' && role === 'aliaa') {   // 👁 إسلام: معاينة شكل محرر الوصف على منتج خلصان (للقراءة بس)
     watchSheet('aly_doc');
     const dt = sheets.aly_doc, i0 = dt ? dt.head.findIndex(x => /^🔒 SKU/.test(x)) : -1, busy = T.map(x => x.doc).filter(Boolean);
@@ -1046,6 +1046,35 @@ function catPicker(paths) {   // الرئيسي ← الفرعي ← فرعي ا
   return row(0, uniq(P.map(x => x[0])), 'الرئيسي') + row(1, subs, 'الفرعي') + row(2, subs2, 'فرعي الفرعي')
     + `<div class="k" style="margin-top:6px">${full ? '✓ ' + esc(cur.join(' › ')) : cur.length ? 'كمّل الاختيار…' : 'اختار القسم الرئيسي'}</div>`;
 }
+/* 💰 قاعدة التسعير (تاب «حساب الربح» عند أبو علي): الشحن / عمولة الدفع / التسويق — نفس معادلة الشيت */
+let ruleEd = false;
+function ruleVals() {
+  watchSheet('abu_rule'); const t = sheets.abu_rule; if (!t) return null;
+  const num = x => parseFloat(String(x ?? '').replace(/[^\d.\-]/g, '')) || 0, R = {};
+  t.rows.forEach(r => { const k = String(r.c[0] ?? ''), v = Array.isArray(r.c[1]) ? r.c[1][0] : r.c[1]; if (/الشحن/.test(k)) R.ship = { r, v: num(v) }; else if (/عمولة/.test(k)) R.pay = { r, v: num(v) }; else if (/التسويق/.test(k)) R.mkt = { r, v: num(v) }; });
+  return R.ship && R.pay && R.mkt ? R : null;
+}
+function profitOf(cost, after, ship, R) { cost = parseFloat(cost); after = parseFloat(after); if (!R || isNaN(cost) || isNaN(after)) return null; const p = after / 1.15 - cost - (ship === 'نعم' ? R.ship.v : 0) - after * R.pay.v / 100 - after / 1.15 * R.mkt.v / 100; return { p: Math.round(p * 100) / 100, pct: after ? Math.round(p / (after / 1.15) * 100) : 0 }; }
+function rulePanel() {
+  const R = ruleVals(); if (!R) return '';
+  const pe = k => { const x = R[k]; const e = myEdits['abu_rule|' + x.r.r + '|' + sheets.abu_rule.colIdx[1]]; return e ? (/conflict|error/.test(e.status) ? ' ⚠️' : e.status === 'applied' ? ' ✓' : ' ⏳') : ''; };
+  const can = me.role === 'admin' || (!viewAs && me.role === 'abuali');
+  if (!ruleEd) return `<div class="card" style="margin-bottom:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 14px"><b>⚙️ قاعدة التسعير:</b><span>🚚 شحن ${R.ship.v} ر.س${pe('ship')}</span><span>• 💳 عمولة ${R.pay.v}%${pe('pay')}</span><span>• 📣 تسويق ${R.mkt.v}%${pe('mkt')}</span><span class="k">• الضريبة 15%</span>${can ? '<button class="go soft" id="ruleEdit" style="margin-inline-start:auto">✏️ عدّل القاعدة</button>' : ''}</div>`;
+  const F = (k, label, unit) => `<div class="df half"><label>${label}</label><input class="sq" style="width:100%" id="rule_${k}" inputmode="decimal" value="${R[k].v}"> <small>${unit}</small></div>`;
+  return `<div class="card" style="margin-bottom:14px" id="ruleForm"><h3 class="dh">⚙️ قاعدة التسعير — كل المنتجات بتتحسب من جديد</h3><div class="grid2">${F('ship', '🚚 متوسط تكلفة الشحن', 'ر.س — بتتخصم بس لو الشحن مجاني')}${F('pay', '💳 عمولة الدفع / سلة', '% من السعر بعد الخصم (شامل الضريبة)')}${F('mkt', '📣 تكلفة التسويق', '% من السعر بعد الخصم من غير الضريبة')}</div>
+    <p class="k">صافي الربح = السعر بعد الخصم ÷ 1.15 − التكلفة − الشحن (لو مجاني) − العمولة − التسويق</p>
+    <div style="display:flex;gap:8px"><button class="go" id="ruleSave">حفظ</button><button class="go soft" id="ruleCancel">إلغاء</button></div></div>`;
+}
+function bindRule() {
+  const e = $('#ruleEdit'); if (e) e.onclick = () => { ruleEd = true; render(); };
+  const c = $('#ruleCancel'); if (c) c.onclick = () => { ruleEd = false; render(); };
+  const sv = $('#ruleSave'); if (sv) sv.onclick = () => {
+    const R = ruleVals(); if (!R) return;
+    let n = 0;
+    [['ship', ''], ['pay', '%'], ['mkt', '%']].forEach(([k, u]) => { const v = parseFloat(String($('#rule_' + k).value).replace(/[^\d.]/g, '')); if (isNaN(v) || v === R[k].v) return; const cur = Array.isArray(R[k].r.c[1]) ? R[k].r.c[1][0] : R[k].r.c[1]; saveEdit('abu_rule', R[k].r, 1, String(cur ?? ''), v + u); n++; });
+    ruleEd = false; render(); toast(n ? '⚙️ القاعدة بتتسجل — الربح بيتحسب من جديد لكل المنتجات' : 'مفيش تغيير');
+  };
+}
 function newReqBlock() {
   watchSheet('abu_reqs');
   const pe = myEdits['abu_reqs|0|0'];
@@ -1073,6 +1102,7 @@ function newReqBlock() {
       ${F('npName', 'اسم المنتج', 'من اقتراحات عبدالله أو اكتبه', np.name)}
       <div class="grid2">${F('npWeight', 'الوزن / الحجم', 'مثلاً: 100 مل', np.weight, 1)}${F('npCost', 'التكلفة', '0', np.cost, 1)}${F('npBefore', 'السعر قبل الخصم', '0', np.before, 1)}${F('npAfter', 'السعر بعد الخصم (على المتجر)', '0', np.after, 1)}</div>
       <div class="df"><label>شحن مجاني؟</label><select id="npShip" class="sq"><option value="">—</option><option ${np.ship === 'نعم' ? 'selected' : ''}>نعم</option><option ${np.ship === 'لا' ? 'selected' : ''}>لا</option></select></div>
+      <div id="npProfit" class="k" style="margin:-4px 0 10px;font-size:14px">${npProfitTxt()}</div>
       ${perf ? '<h3 class="dh">🌸 النوتات العطرية (لازم للعطور والمخمريات)</h3>' + F('npTop', 'الافتتاحية (المقدمة)', '', np.top) + F('npHeart', 'القلب', '', np.heart) + F('npBase', 'القاعدة', '', np.base) : ''}
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="go" id="npSave">سجّل المنتج في التسعير</button><button class="go soft" id="npCancel">إلغاء</button><small style="color:var(--muted)">الربح و«ناقص إيه» بيتحسبوا في الشيت زي العادة — وبعدها تضغط «🚀 نزّله للفريق» من الكارت.</small></div></div>`;
   }
@@ -1083,6 +1113,7 @@ function newReqBlock() {
     <div class="df"><label>ملاحظاتك (اختياري)</label><textarea id="nrNotes" rows="1" dir="auto">${esc(nr.notes)}</textarea></div>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="go" id="nrSave">سجّل الطلب</button><button class="go soft" id="nrCancel">إلغاء</button>${st}</div></div>`;
 }
+function npProfitTxt() { const x = profitOf(np.cost, np.after, np.ship, ruleVals()); return x ? `💰 صافي الربح المتوقع: <b style="color:${x.p < 0 ? 'var(--bad)' : 'var(--ok)'}">${x.p} ر.س</b> (${x.pct}%)` : '💰 اكتب التكلفة والسعر بعد الخصم وهيطلعلك صافي الربح على طول'; }
 function bindNewReq() {
   const o = $('#nrOpen'); if (o) o.onclick = () => { nr.open = true; render(); };
   const po = $('#npOpen'); if (po) po.onclick = () => { np.open = true; render(); };
@@ -1090,7 +1121,7 @@ function bindNewReq() {
   if (pf) {
     const g = id => { const el = $('#' + id); return el ? el.value : ''; };
     const keepP = () => { np.name = g('npName'); np.weight = g('npWeight'); np.cost = g('npCost'); np.before = g('npBefore'); np.after = g('npAfter'); np.ship = g('npShip'); if ($('#npTop')) { np.top = g('npTop'); np.heart = g('npHeart'); np.base = g('npBase'); } };
-    pf.oninput = keepP;
+    pf.oninput = () => { keepP(); const pp = $('#npProfit'); if (pp) pp.innerHTML = npProfitTxt(); };
     pf.onchange = ev => { keepP(); if (ev.target.id === 'npCode') { np.code = ev.target.value; render(); } };
     pf.querySelectorAll('textarea').forEach(ta => { autoH(ta); ta.addEventListener('input', () => autoH(ta)); });
     $('#npCancel').onclick = () => { np.open = false; render(); };
