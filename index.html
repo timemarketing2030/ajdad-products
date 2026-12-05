@@ -250,7 +250,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '32';
+const APP_V = '33';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -415,12 +415,16 @@ function render() {
   if (!me) return;
   const role = viewAs || me.role, boss = BOSS(me.role);
   const mine = tasksFor(role);
-  const T = [['mine', 'مطلوب مني', BOSS(role) ? null : mine.length], ['reqs', 'الطلبات'], ['prods', 'المنتجات']];
-  T.push(['done', '✨ اللي خلصت']);
-  if (boss) T.unshift(['progress', '📊 الإنجاز']);
-  if (boss) T.push(['team', 'الفريق']);
-  if (me.role === 'admin' && !viewAs) T.push(['salla', '🛒 الرفع على سلة']);   // لإسلام بس
-  sheetTabsFor(role).forEach(t => T.push(['s:' + t.key, '📄 ' + t.title]));
+  // 🗂️ التابات حسب كل واحد (ولما إسلام يشوف بعين حد ← نفس تاباته بالظبط)
+  const sheetsT = sheetTabsFor(role).map(t => ['s:' + t.key, '📄 ' + t.title]);
+  let T;
+  if (BOSS(role)) {   // المتابعة: أبو فهد / أحمد سلام / إسلام
+    T = [['progress', '📊 الإنجاز'], ['team', '👥 الفريق'], ['reqs', 'كل الطلبات'], ['prods', 'كل المنتجات'], ['done', '✨ اللي خلصت']].concat(sheetsT);
+    if (me.role === 'admin' && !viewAs) T.push(['salla', '🛒 الرفع على سلة']);   // لإسلام بس
+  } else {   // الفريق: شغلي الأول، وبعده شيتاتي، وبعدها الصورة الكاملة
+    T = [['mine', 'مطلوب مني', mine.length]].concat(sheetsT, [['reqs', 'كل الطلبات'], ['prods', 'كل المنتجات'], ['done', '✨ اللي خلصت']]);
+  }
+  if (!T.some(x => x[0] === tab) && !tab.startsWith('d:')) tab = T[0][0];   // التاب مش موجود للدور ده ← أول تاب
   $('#tabs').innerHTML = T.map(([k, l, n]) => `<button data-t="${k}" class="${tab === k ? 'on' : ''}">${l}${n ? `<span class="n">${n}</span>` : ''}</button>`).join('');
   let h = '';
   if (boss) h += `<div class="viewas">👁️ شوف التطبيق بعين:<select id="va"><option value="">نفسي (${esc(ROLES[me.role])})</option>${(me.role === 'admin' ? ['owner'] : []).concat(WORKERS).map(w => `<option value="${w}" ${viewAs === w ? 'selected' : ''}>${NAMES[w]}</option>`).join('')}</select></div>`;
@@ -436,7 +440,7 @@ function render() {
   else if (tab.startsWith('d:')) h += viewDoc();
   h += `<div class="foot">${updated ? 'آخر تحديث من الشيتات: ' + new Date(updated).toLocaleString('ar-EG', { hour: 'numeric', minute: '2-digit', day: 'numeric', month: 'short' }) + ' — بيتحدّث كل 5 دقايق' : ''}</div>`;
   $('#view').innerHTML = h;
-  const va = $('#va'); if (va) va.onchange = e => { viewAs = e.target.value; tab = viewAs === 'owner' ? 'progress' : 'mine'; render(); };
+  const va = $('#va'); if (va) va.onchange = e => { viewAs = e.target.value; tab = !viewAs ? (me.role === 'owner' ? 'progress' : 'team') : viewAs === 'owner' ? 'progress' : 'mine'; render(); };
   const q = $('#fq'); if (q) { q.oninput = e => { ui.q = e.target.value; renderList(); }; }
   ['#fc', '#fs'].forEach(id => { const el = $(id); if (el) el.onchange = e => { ui[id === '#fc' ? 'cat' : 'st'] = e.target.value; renderList(); }; });
   document.querySelectorAll('[data-sf]').forEach(b => b.onclick = () => { sallaF = b.dataset.sf; render(); });
