@@ -64,3 +64,14 @@ function pushSetup() {
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'pushMorning') ScriptApp.deleteTrigger(t); });
   ScriptApp.newTrigger('pushMorning').timeBased().atHour(9).nearMinute(5).everyDays(1).inTimezone('Asia/Riyadh').create();
 }
+
+/** ⏰ من إمتى المنتج واقف في مكانه («واقف فين» في المتابعة) ← p.since (للوحة أبو فهد: مين متأخر) */
+function stageSince_(products) {
+  var P = PropertiesService.getScriptProperties(), S = JSON.parse(P.getProperty('STAGE_SINCE') || '{}'), now = Date.now(), N = {};
+  products.forEach(function (p) {
+    var w = String(p.where || '').trim(), o = S[p.sku];
+    N[p.sku] = o && o[0] === w ? o : [w, now];
+    p.since = N[p.sku][1];
+  });
+  P.setProperty('STAGE_SINCE', JSON.stringify(N));
+}

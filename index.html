@@ -169,6 +169,7 @@ table.sheet{border-collapse:separate;border-spacing:0;font-size:12.5px;min-width
 .sec .bulk{margin-inline-start:auto;padding:7px 14px;font-size:13.5px}
 .dropz{flex-basis:100%;display:flex;flex-direction:column;align-items:center;gap:4px;padding:16px 10px;border:2px dashed var(--gold);border-radius:14px;background:var(--gold-soft);cursor:pointer;text-align:center}.dropz b{font-size:15px}.dropz span{font-size:12.5px;color:var(--muted)}.dropz.over{background:rgba(255,200,87,.35)}
 .cards .card.wide{grid-column:1/-1}
+.dlate{display:grid;gap:6px;margin-bottom:18px}.dlate>div{display:flex;gap:10px;align-items:center;background:rgba(220,60,60,.12);border:1px solid rgba(220,60,60,.35);border-radius:12px;padding:9px 12px}.dlate b{flex:1}.dlate span{opacity:.75;font-size:13px}.dlate em{font-style:normal;font-weight:800;color:#ff7b7b}
 .apv{display:grid;grid-template-columns:minmax(260px,380px) 1fr;gap:18px;align-items:start}.apv h2{margin:0 0 2px;font-size:19px}
 .apv .side{position:sticky;top:8px}.gal{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.gal img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;cursor:zoom-in;background:#eee}.gal .big{grid-column:1/-1;aspect-ratio:4/3}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:13.5px;margin:12px 0}.kv b{font-weight:600;color:var(--muted)}
@@ -304,7 +305,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '58';
+const APP_V = '59';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -1172,6 +1173,7 @@ function watchUps() {
 async function uploadImages(sku, files) {
   watchUps();
   const u = ups[sku] = { busy: true, sent: 0, total: files.length, err: '' }; render();
+  files = [...files].sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }));   // بالترتيب ← بتتسمّى 1، 2، 3 في الفولدر
   for (const f of files) {
     try {
       if (f.size > 12 * 1024 * 1024) throw new Error(f.name + ' أكبر من 12 ميجا');
@@ -1280,6 +1282,12 @@ function ring(pc, size, w) {
     <circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="rgba(255,255,255,.09)" stroke-width="${w}"/>
     <circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="url(#rg${size})" stroke-width="${w}" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - v)}" transform="rotate(-90 ${size / 2} ${size / 2})"/></svg>`;
 }
+/* ⏰ مين متأخر: منتج واقف في نفس المكان أكتر من يومين (الوقت بيتسجل من البوابة أول ما «واقف فين» يتغيّر) */
+function lateBlock(P) {
+  const now = Date.now(), L = P.filter(p => pctOf(p) < 1 && p.since && now - p.since > 2 * 864e5 && !/معتمد/.test(p.approve || '')).sort((a, b) => a.since - b.since);
+  if (!L.length) return '<div class="dttl">⏰ المتأخر</div><div class="dz" style="padding:10px">👌 مفيش منتج واقف أكتر من يومين</div>';
+  return `<div class="dttl">⏰ متأخر — واقف أكتر من يومين (${L.length})</div><div class="dlate">${L.slice(0, 12).map(p => `<div><b>${esc(p.name)}</b><span>${esc(p.where || '')}</span><em>${Math.floor((now - p.since) / 864e5)} يوم</em></div>`).join('')}</div>`;
+}
 function viewProgress() {
   const P = (data.products || []).filter(p => !/مرفوض/.test(p.approve || ''));
   if (!P.length) return '<div class="dash"><div class="dz">لسه مفيش منتجات في السيستم</div></div>';
@@ -1298,6 +1306,7 @@ function viewProgress() {
     </div>
     <div class="dttl">المنتجات اللي في الطريق واقفة فين</div>
     <div class="dflow">${STAGES.map((s, i) => `<div class="dstep${at[i] ? ' on' : ''}"><b>${at[i]}</b><span>${s[0]}</span></div>`).join('<i>‹</i>')}<i>‹</i><div class="dstep done"><b>${live}</b><span>✓ خلص</span></div></div>
+    ${lateBlock(P)}
     <div class="dttl">الأقسام</div><div class="dcats">`;
   const by = {}; P.forEach(p => (by[p.cat || 'من غير قسم'] = by[p.cat || 'من غير قسم'] || []).push(p));
   Object.keys(by).sort((a, b) => by[b].length - by[a].length).forEach(c => {
