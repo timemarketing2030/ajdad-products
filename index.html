@@ -250,7 +250,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '33';
+const APP_V = '34';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -440,6 +440,7 @@ function render() {
   else if (tab.startsWith('d:')) h += viewDoc();
   h += `<div class="foot">${updated ? 'آخر تحديث من الشيتات: ' + new Date(updated).toLocaleString('ar-EG', { hour: 'numeric', minute: '2-digit', day: 'numeric', month: 'short' }) + ' — بيتحدّث كل 5 دقايق' : ''}</div>`;
   $('#view').innerHTML = h;
+  gulfify($('#view')); gulfify($('#tabs'));
   const va = $('#va'); if (va) va.onchange = e => { viewAs = e.target.value; tab = !viewAs ? (me.role === 'owner' ? 'progress' : 'team') : viewAs === 'owner' ? 'progress' : 'mine'; render(); };
   const q = $('#fq'); if (q) { q.oninput = e => { ui.q = e.target.value; renderList(); }; }
   ['#fc', '#fs'].forEach(id => { const el = $(id); if (el) el.onchange = e => { ui[id === '#fc' ? 'cat' : 'st'] = e.target.value; renderList(); }; });
@@ -648,7 +649,26 @@ function watchMyEdits() {
   }, () => {});
 }
 let toastT;
-function toast(msg) { let el = $('#toast'); if (!el) { el = document.createElement('div'); el.id = 'toast'; document.body.appendChild(el); } el.textContent = msg; el.className = 'show'; clearTimeout(toastT); toastT = setTimeout(() => el.className = '', 3500); }
+/* ---------- 🇸🇦 بالخليجي لأبو فهد وأبو علي (كلام التطبيق بس — مش اللي جوه الشيتات) ---------- */
+const GULF = [
+  ['دلوقتي', 'الحين'], ['لسه', 'للحين'], ['مفيش', 'ما فيه'], ['مش', 'مو'], ['عايز', 'تبي'], ['عاوز', 'تبي'], ['كام', 'كم'],
+  ['إزاي', 'كيف'], ['ازاي', 'كيف'], ['ليه', 'ليش'], ['لفين', 'لوين'], ['فين', 'وين'], ['كده', 'كذا'], ['كدا', 'كذا'], ['علشان', 'عشان'],
+  ['بتاعة', 'حقت'], ['بتاع', 'حق'], ['حاجات', 'أشياء'], ['حاجة', 'شي'], ['مستنيين', 'ينتظرون'], ['مستنية', 'تنتظر'], ['مستني', 'ينتظر'],
+  ['خالص', 'أبد'], ['برضه', 'بعد'], ['امتى', 'متى'], ['ابعت', 'أرسل'], ['متسجلش', 'ما انحفظ'], ['اتسجل', 'انحفظ'], ['اتسجلت', 'انحفظت'],
+  ['بيتسجل', 'ينحفظ'], ['هيظهر', 'بيطلع'], ['هتظهر', 'بتطلع'], ['بيظهر', 'يطلع'], ['بتظهر', 'تطلع'], ['اتعمل', 'انسوى'], ['اتعملت', 'انسوت'],
+  ['يتعمل', 'ينسوى'], ['بيتحدّث', 'يتحدّث'], ['كتير', 'وايد'], ['ده', 'هذا'], ['دي', 'هذي'], ['دول', 'هذول'], ['إيه', 'وش'], ['ايه', 'وش'],
+  ['مين', 'منو'], ['كمان', 'بعد'], ['زي', 'مثل'], ['أوي', 'وايد'], ['شوية', 'شوي'], ['حلو', 'زين'], ['خلّي', 'خل'], ['هنا', 'هنا']
+].map(([a, b]) => [new RegExp('(^|[\\s،.؛:!؟?()«»"\'—\\-/•])' + a + '(?=$|[\\s،.؛:!؟?()«»"\'—\\-/•])', 'g'), '$1' + b]);
+const gulfRole = () => me && ['owner', 'abuali'].includes(viewAs || me.role);
+function gulfText(t) { let o = t, prev; do { prev = o; GULF.forEach(([re, b]) => { o = o.replace(re, b); }); } while (o !== prev); return o; }
+function gulfify(root) {
+  if (!gulfRole() || !root) return;
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: n => n.parentElement && n.parentElement.closest('#sheet,textarea,input,[data-noxl],script,style') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
+  const L = []; while (w.nextNode()) L.push(w.currentNode);
+  L.forEach(n => { const t = gulfText(n.nodeValue); if (t !== n.nodeValue) n.nodeValue = t; });
+}
+(function () { const obs = new MutationObserver(ms => { if (!gulfRole()) return; ms.forEach(m => m.addedNodes.forEach(n => gulfify(n.nodeType === 3 ? n.parentElement : n))); }); const go = () => ['#view', '#tabs', '#toast'].forEach(sel => { const el = document.querySelector(sel); if (el && !el.__gx) { el.__gx = 1; obs.observe(el, { childList: true, subtree: true }); } }); go(); setInterval(go, 1500); })();
+function toast(msg) { let el = $('#toast'); if (!el) { el = document.createElement('div'); el.id = 'toast'; document.body.appendChild(el); } el.textContent = gulfRole() ? gulfText(msg) : msg; el.className = 'show'; clearTimeout(toastT); toastT = setTimeout(() => el.className = '', 3500); }
 function viewMine(role, T) {
   const who = viewAs ? NAMES[viewAs] : me.name;
   if (BOSS(role)) {
