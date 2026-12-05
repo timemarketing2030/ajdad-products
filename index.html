@@ -304,7 +304,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '48';
+const APP_V = '49';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -458,6 +458,17 @@ function tasksFor(role) {
         T.push({ kind: 'prod', title: '🎬 ' + who, name: s.val(r, iName), meta: v, links: [[s.url(r, iDoc), '📄 السيناريو'], [s.url(r, iDir), '📁 فولدر التصوير']], find: v, ftab: 'mona_vid', flabel: 'افتحي في الفيديوهات' }); });
     }
   }
+  // 🔁 أبو علي رجّع المنتج بـ«مطلوب تعديل» وحدّد مين يعدّل ← كارت عند الشخص ده بالظبط
+  const ME = FIXWHO[role];
+  if (ME) (data.products || []).filter(p => p.fix && fixParse(p.fix).who.includes(ME)).forEach(p => {
+    const f = fixParse(p.fix), t = { kind: 'prod', title: '🔁 أبو علي طالب تعديل', name: p.name, meta: p.sku + (p.cat ? ' • ' + p.cat : ''), warn: '📝 ' + (f.text || 'مطلوب تعديل'), tone: 'bad' };
+    if (role === 'aliaa') { if (p.descSt === 'تم') t.links = [[p.links.descDoc, '✍️ عدّلي في ملف الوصف']]; else { t.doc = p.sku; t.dkey = 'aly_doc'; } }
+    if (role === 'christina') { if (p.seoSt === 'تم') t.links = [[p.links.seoDoc, '🔎 عدّلي في ملف السيو']]; else { t.doc = p.sku; t.dkey = 'chr_doc'; } }
+    if (role === 'abdullah') t.rv = p.sku;
+    if (role === 'designer') t.up = p.sku;
+    if (role === 'rehab') { t.find = p.sku; t.ftab = 'din_prod'; t.flabel = 'افتحي في المنتجات'; }
+    T.unshift(t);
+  });
   return T;
 }
 
@@ -1337,6 +1348,9 @@ function viewReqs() {
   });
   return h;
 }
+const FIXWHO = { aliaa: 'عليا', christina: 'كرستينا', designer: 'أحمد', rehab: 'رحاب', abdullah: 'عبدالله' };
+function fixParse(note) { const m = String(note || '').match(/^↩️\s*([^:]+):\s*([\s\S]*)$/); return m ? { who: m[1].split(/\s*[+،,]\s*/).map(x => x.trim()).filter(Boolean), text: m[2].trim() } : { who: [], text: String(note || '').trim() }; }
+const apvWho = {};
 /* 📦 منتجاتي: كل واحد بيشوف المنتجات اللي عدّت عليه — علشان لو هيعدّل حاجة قبل اعتماد أبو علي */
 const MYP = {
   aliaa: p => !!(p.links.descDoc || p.descSt), christina: p => !!(p.links.seoDoc || p.seoSt), abdullah: p => !!(p.seoSt || p.review),
@@ -1460,7 +1474,8 @@ function viewApprove() {
     }
     if (!r) { h += '</div></div></div>'; return; }
     const ap = v(r, iAppr), note = iNote >= 0 ? v(r, iNote) : '', pe = iAppr >= 0 && myEdits['abu_price|' + r.r + '|' + price.colIdx[iAppr]];
-    h += `<div class="apvbar">${iNote >= 0 ? `<textarea data-apn="${r.r}" placeholder="📝 ملاحظاتك للفريق (لازم لو مطلوب تعديل — اكتب مين يعدّل إيه)" ${can ? '' : 'disabled'}>${esc(note)}</textarea>` : ''}
+    const fp = fixParse(note); if (!apvWho[sku]) apvWho[sku] = new Set(fp.who);
+    h += `<div class="apvbar"><div style="flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px;align-items:center"><b style="font-size:13.5px">🔁 لو محتاج تعديل — مين يعدّل؟</b>${Object.values(FIXWHO).map(n => `<button type="button" class="cp${apvWho[sku].has(n) ? ' on' : ''}" data-who="${esc(sku)}|${n}" ${can ? '' : 'disabled'}>${n}</button>`).join('')}</div>${iNote >= 0 ? `<textarea data-apn="${r.r}" data-sku="${esc(sku)}" placeholder="📝 اكتب المطلوب بالظبط (لازم مع «مطلوب تعديل»)" ${can ? '' : 'disabled'}>${esc(fp.text)}</textarea>` : ''}
       ${pe ? `<span class="est ${/conflict|error/.test(pe.status) ? 'bad' : pe.status === 'applied' ? 'ok' : 'w'}">${/conflict|error/.test(pe.status) ? '⚠️ ' + esc(pe.msg || '') : pe.status === 'applied' ? '✓ اتسجل: ' + esc(pe.value) : '⏳ بيتسجل: ' + esc(pe.value)}</span>` : ap ? `<span class="pill p-wait">${esc(ap)}</span>` : ''}
       <span class="spacer" style="flex:1"></span>
       <button class="go" data-apa="${r.r}|معتمد" ${can ? '' : 'disabled'}>✅ معتمد</button><button class="go soft" data-apa="${r.r}|مطلوب تعديل" ${can ? '' : 'disabled'}>🔁 مطلوب تعديل</button><button class="go soft" data-apa="${r.r}|مرفوض" ${can ? '' : 'disabled'}>⛔ مرفوض</button></div>`;
@@ -1482,14 +1497,18 @@ function bindApprove() {
   root.querySelectorAll('[data-apa]').forEach(b => b.onclick = () => {
     const [rr, val] = b.dataset.apa.split('|'), t = sheets.abu_price, row = t && t.rows.find(x => String(x.r) === rr); if (!row) return toast('حدّث الصفحة وجرب تاني');
     const iAppr = t.head.findIndex(x => /الاعتماد النهائي/.test(x)), iNote = t.head.findIndex((x, j) => j > iAppr && /^✏️ ملاحظات$/.test(x.trim()));
-    const na = root.querySelector(`[data-apn="${rr}"]`), note = na ? na.value.trim() : '';
+    const na = root.querySelector(`[data-apn="${rr}"]`), sku = na ? na.dataset.sku : '', who = [...(apvWho[sku] || [])];
+    let note = na ? na.value.trim() : '';
+    if (val === 'مطلوب تعديل' && !who.length) return toast('اختار مين يعدّل الأول (عليا / كرستينا / أحمد …)');
     if (val === 'مطلوب تعديل' && iNote >= 0 && !note) return toast('اكتب للفريق المطلوب تعديله في الملاحظات الأول');
+    if (val === 'مطلوب تعديل') note = '↩️ ' + who.join(' + ') + ': ' + note;
     if (val === 'مرفوض' && !confirm('ترفض المنتج ده؟')) return;
     const curNote = iNote >= 0 ? String((Array.isArray(row.c[iNote]) ? row.c[iNote][0] : row.c[iNote]) ?? '') : '';
     if (iNote >= 0 && note !== curNote.trim()) saveEdit('abu_price', row, iNote, curNote, note);
     saveEdit('abu_price', row, iAppr, String((Array.isArray(row.c[iAppr]) ? row.c[iAppr][0] : row.c[iAppr]) ?? ''), val);
     toast(val === 'معتمد' ? '✅ اتعمد' : val === 'مرفوض' ? '⛔ اترفض' : '🔁 رجع للفريق بملاحظاتك'); render();
   });
+  root.querySelectorAll('[data-who]').forEach(b => b.onclick = () => { const [sku, n] = b.dataset.who.split('|'), S2 = apvWho[sku] || (apvWho[sku] = new Set()); S2.has(n) ? S2.delete(n) : S2.add(n); b.classList.toggle('on', S2.has(n)); });
   root.querySelectorAll('[data-lb]').forEach(im => im.onclick = () => {
     const [sku, k] = im.dataset.lb.split('|'), g = thumbs['gal:' + sku]; let L = []; try { L = JSON.parse(g.gal); } catch (e) {} let i = +k;
     const box = document.createElement('div'); box.className = 'lbx';

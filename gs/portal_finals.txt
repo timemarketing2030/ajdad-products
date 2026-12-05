@@ -144,3 +144,16 @@ function finWrite_(val) {
   doc.saveAndClose();
   return '';
 }
+
+/** 🔁 «مطلوب تعديل» من أبو علي: الملاحظة (وفيها مين يعدّل «↩️ عليا + كرستينا: …») ← p.fix علشان تظهر كارت عند الشخص ده */
+function finFixes_(products) {
+  var sh = SpreadsheetApp.openById(PORTAL_FILES_.ABU).getSheets().filter(function (s) { return s.getSheetId() === 5; })[0];
+  if (!sh || sh.getLastRow() < 3) return;
+  var W = sh.getLastColumn(), head = sh.getRange(2, 1, 1, W).getDisplayValues()[0].map(String);
+  var iSku = head.findIndex(function (h) { return /^🔒 SKU/.test(h.trim()); }), iAp = head.findIndex(function (h) { return /الاعتماد النهائي/.test(h); });
+  var iNote = head.findIndex(function (h, j) { return j > iAp && /^✏️ ملاحظات$/.test(h.trim()); });
+  if (iSku < 0 || iAp < 0 || iNote < 0) return;
+  var v = sh.getRange(3, 1, sh.getLastRow() - 2, W).getDisplayValues(), fix = {};
+  v.forEach(function (r) { var s = String(r[iSku]).trim(); if (s && /مطلوب تعديل/.test(r[iAp])) fix[s] = String(r[iNote]).trim() || 'مطلوب تعديل'; });
+  products.forEach(function (p) { if (fix[p.sku]) p.fix = fix[p.sku]; });
+}
