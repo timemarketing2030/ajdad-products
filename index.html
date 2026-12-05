@@ -304,7 +304,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '50';
+const APP_V = '51';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -318,9 +318,23 @@ function tasksFor(role) {
   const R = data.requests, P = data.products.filter(p => !/معتمد|مرفوض/.test(p.approve)), T = [];
   const req = (r, title, link, tone) => T.push({ kind: 'req', title, name: r.name, meta: r.code + ' • ' + r.path, link, tone });
   const prod = (p, title, link, tone) => T.push({ kind: 'prod', title, name: p.name, meta: p.sku + (p.cat ? ' • ' + p.cat : ''), link, tone });
+  const S = key => {
+    watchSheet(key); const t = sheets[key]; if (!t) return null;
+    const col = re => t.head.findIndex(h => re.test(h));
+    const val = (r, i) => i < 0 ? '' : String((Array.isArray(r.c[i]) ? r.c[i][0] : r.c[i]) ?? '').trim();
+    const url = (r, i) => { if (i < 0) return ''; const c = r.c[i]; return Array.isArray(c) ? (c[1] || '') : /^https?:\/\/\S+$/.test(String(c).trim()) ? String(c).trim() : ''; };
+    return { t, key, col, val, url, act: (r, i, label, value, x) => ({ label, tab: key, row: r.r, i, value, ...(x || {}) }) };
+  };
   if (role === 'abuali') {
-    R.filter(r => /دورك/.test(r.stage)).forEach(r => T.push({ kind: 'req', title: 'سعّر اقتراحات عبدالله وضيف المنتجات', name: r.name, meta: r.code + ' • ' + r.path, find: r.code, ftab: 'abu_price', flabel: 'افتح في التسعير' }));
-    R.filter(r => /اختار القسم/.test(r.stage)).forEach(r => T.push({ kind: 'req', title: 'اختار القسم الرئيسي والفرعي للطلب', name: r.name, meta: r.code + ' • ' + r.path, find: r.code, ftab: 'abu_reqs', flabel: 'افتح في الطلبات', tone: 'bad' }));
+    const pz = S('abu_price'), rq = S('abu_reqs');
+    const suggOf = code => { if (!pz) return []; const iC = pz.col(/كود الطلب/), iS = pz.col(/اقتراحات عبدالله/), h = pz.t.rows.find(x => pz.val(x, iC) === code && pz.val(x, iS)); return h ? pz.val(h, iS).split('\n').map(x => x.replace(/^🔹\s*/, '').split(/\s*←\s*/)[0].trim()).filter(Boolean) : []; };
+    R.filter(r => /دورك/.test(r.stage)).forEach(r => T.push({ kind: 'req', title: 'سعّر اقتراحات عبدالله وضيف المنتجات', name: r.name, meta: r.code + ' • ' + r.path, price: { code: r.code, sugg: suggOf(r.code) } }));
+    R.filter(r => /اختار القسم/.test(r.stage)).forEach(r => {
+      const t = { kind: 'req', title: 'اختار القسم الرئيسي والفرعي للطلب', name: r.name, meta: r.code + ' • ' + r.path, tone: 'bad' };
+      if (rq) { const iC = rq.col(/كود الطلب/), row = rq.t.rows.find(x => rq.val(x, iC) === r.code), i1 = rq.col(/القسم الرئيسي/), i2 = rq.col(/^✏️ الفرعي/), i3 = rq.col(/فرعي الفرعي/); if (row && i1 >= 0 && i2 >= 0) t.catPick = { row: row.r, i: [i1, i2, i3] }; }
+      if (!t.catPick) { t.find = r.code; t.ftab = 'abu_reqs'; t.flabel = 'افتح في الطلبات'; }
+      T.push(t);
+    });
     P.filter(p => /جاهز/.test(p.ready) && !/⏳/.test(p.ready)).forEach(p => prod(p, 'الفريق خلّص — اعتمد المنتج', p.links.price));
   }
   if (role === 'abuali') {
@@ -342,21 +356,17 @@ function tasksFor(role) {
         if (!/^(①|②|🆕|⚠️ ناقص|⛔ نزل وناقص)/.test(todo) || /^(📦|➕)/.test(val(r, iW)) || r.c.some(x => /^➕ اضغط/.test(String(Array.isArray(x) ? x[0] : x)))) return;
         const name = val(r, iFull) || (val(r, iName).includes(val(r, iW)) ? val(r, iName) : val(r, iName) + ' ' + val(r, iW)).trim() || '—', profit = parseFloat(val(r, iProfit));
         const base = { kind: 'prod', name, meta: [val(r, iSku), val(r, iCode), isNaN(profit) ? '' : 'ربح ' + profit].filter(Boolean).join(' • '), warn: profit < 0 ? '⚠️ الربح بالسالب' : '', find: val(r, iSku) || val(r, iCode) };
-        if (/^①/.test(todo) && needNotes(r)) T.push({ ...base, title: '✏️ كمّل بيانات المنتج في التسعير', note: '🌸 النوتات العطرية (الافتتاحية / القلب / القاعدة) — من غيرها المنتج مش هينزل للفريق', tone: 'bad' });
+        const iCost = col(/^✏️ التكلفة/), fields = [[col(/^✏️ الوزن/), 'الوزن / الحجم (مثلاً 100 مل)'], [iCost, 'التكلفة'], [iCost >= 0 ? iCost + 1 : -1, 'السعر قبل الخصم'], [iCost >= 0 ? iCost + 2 : -1, 'السعر بعد الخصم (على المتجر)']];
+        const iShip = col(/شحن مجاني/), fill = (extra) => fields.concat(extra || []).filter(([i]) => i >= 0 && !val(r, i).trim()).map(([i, ph]) => ({ label: '💾 حفظ', tab: 'abu_price', row: r.r, i, value: '', input: ph }))
+          .concat(iShip >= 0 && !val(r, iShip).trim() ? [{ label: '🚚 شحن مجاني', tab: 'abu_price', row: r.r, i: iShip, value: 'نعم', soft: 1 }, { label: 'من غير شحن مجاني', tab: 'abu_price', row: r.r, i: iShip, value: 'لا', soft: 1 }] : []);
+        if (/^①/.test(todo) && needNotes(r)) T.push({ ...base, find: '', title: '✏️ كمّل بيانات المنتج', note: '🌸 النوتات العطرية — من غيرها المنتج مش هينزل للفريق', tone: 'bad', acts: iN.filter(i => i >= 0 && !val(r, i).trim()).map(i => ({ label: '💾 حفظ', tab: 'abu_price', row: r.r, i, value: '', input: '🌸 ' + t.head[i].replace(/^✏️\s*🌸?\s*/, '') })) });
         else if (/^①/.test(todo)) T.push({ ...base, title: '🚀 نزّل المنتج للفريق (جاهز للمرحلة الأولى)', acts: [{ label: '🚀 نزّله للفريق', tab: 'abu_price', row: r.r, i: iStage, value: 'TRUE' }] });
         else if (/^②/.test(todo)) T.push({ ...base, find: '', title: '✅ الفريق خلّص — راجع واعتمد', apv: val(r, iSku) });
-        else T.push({ ...base, title: '✏️ كمّل بيانات المنتج في التسعير', note: todo.replace(/^\S+\s*/, '').replace(/^(نزل و)?ناقص:\s*/, ''), tone: 'bad' });
+        else { const a = fill(); T.push({ ...base, find: a.length ? '' : base.find, title: '✏️ كمّل بيانات المنتج', note: todo.replace(/^\S+\s*/, '').replace(/^(نزل و)?ناقص:\s*/, ''), tone: 'bad', acts: a }); }
       });
     }
   }
   /* ---- باقي الفريق: الكروت من تاب كل واحد في شيته (نفس «دورك؟») والأزرار بتكتب في نفس الخانات ---- */
-  const S = key => {
-    watchSheet(key); const t = sheets[key]; if (!t) return null;
-    const col = re => t.head.findIndex(h => re.test(h));
-    const val = (r, i) => i < 0 ? '' : String((Array.isArray(r.c[i]) ? r.c[i][0] : r.c[i]) ?? '').trim();
-    const url = (r, i) => { if (i < 0) return ''; const c = r.c[i]; return Array.isArray(c) ? (c[1] || '') : /^https?:\/\/\S+$/.test(String(c).trim()) ? String(c).trim() : ''; };
-    return { t, key, col, val, url, act: (r, i, label, value, x) => ({ label, tab: key, row: r.r, i, value, ...(x || {}) }) };
-  };
   const idle = todo => !todo || /^(✔️|↳|⏳)/.test(todo) || /مستني/.test(todo);
   const dropProd = () => { for (let k = T.length - 1; k >= 0; k--) if (T[k].kind === 'prod') T.splice(k, 1); };
   const hint = todo => todo.replace(/^(✅|🔁|⚠️|🔗|📝)\s*(دورك:?)?\s*/, '');
@@ -500,6 +510,10 @@ function render() {
     T = [['progress', '📊 الإنجاز'], ['team', '👥 الفريق'], ['reqs', 'كل الطلبات'], ['prods', 'كل المنتجات'], ['done', '✨ اللي خلصت']].concat(sheetsT);
     if (me.role === 'admin' && !viewAs) T.splice(1, 0, ['approve', '✅ الاعتماد', apvList().length]), T.push(['salla', '🛒 الرفع على سلة']);   // لإسلام بس
   } else {   // الفريق: شغلي الأول، وبعده شيتاتي، وبعدها الصورة الكاملة
+    if (role === 'abuali') {   // نفس ترتيب الشغل: الطلبات ← التسعير ← الاعتماد ← الفيديو
+      const sh = k => sheetsT.find(x => x[0] === 's:' + k), lab = (k, l) => sh(k) ? [[sh(k)[0], l]] : [];
+      T = [['mine', 'مطلوب مني', mine.length]].concat(lab('abu_reqs', '📥 الطلبات'), lab('abu_price', '💰 التسعير'), [['approve', '✅ الاعتماد', apvList().length]], lab('abu_vid', '🎬 الفيديو'), sheetsT.filter(x => !/^s:abu_(reqs|price|vid)$/.test(x[0])), [['reqs', 'كل الطلبات'], ['prods', 'كل المنتجات'], ['done', '✨ اللي خلصت']]);
+    } else
     T = [['mine', 'مطلوب مني', mine.length]].concat(role === 'abuali' ? [['approve', '✅ الاعتماد', apvList().length]] : [], sheetsT, (MYDONE[role] ? [['edit', '✏️ قبل الاعتماد', editList(role).length]] : []), [['reqs', 'كل الطلبات']], role === 'abuali' ? [['prods', 'كل المنتجات']] : [], [['done', '✨ اللي خلصت']]);
   }
   if (!T.some(x => x[0] === tab) && !/^[dr]:/.test(tab)) tab = T[0][0];   // التاب مش موجود للدور ده ← أول تاب
@@ -538,6 +552,13 @@ function render() {
       if (!k && !confirm('مش شايف صور في فولدر المنتج لسه — تقفله «تم» برضه؟')) return;
       if (k) saveEdit(a.tab, row, a.count.i, '', String(k)); }
     saveEdit(a.tab, row, a.i, cur, a.value).then(render); render();
+  });
+  document.querySelectorAll('[data-npc]').forEach(b => b.onclick = () => { np.open = true; np.code = b.dataset.npc; np.name = b.dataset.npn || ''; render(); setTimeout(() => { const f = $('#npForm'); if (f) { f.scrollIntoView({ behavior: 'smooth', block: 'start' }); const n = $(np.name ? '#npWeight' : '#npName'); if (n) n.focus(); } }, 50); });
+  document.querySelectorAll('[data-catpick]').forEach(sel => sel.onchange = () => {
+    const c = JSON.parse(sel.dataset.catpick), sh = sheets.abu_reqs, row = sh && sh.rows.find(x => x.r === c.row); if (!row || !sel.value) return;
+    const parts = sel.value.split('›').map(x => x.trim()); if (!confirm('القسم: ' + sel.value + ' — تمام؟')) { sel.value = ''; return; }
+    c.i.forEach((i, k) => { if (i < 0) return; const cur = String((Array.isArray(row.c[i]) ? row.c[i][0] : row.c[i]) ?? ''); if ((parts[k] || '') !== cur) saveEdit('abu_reqs', row, i, cur, parts[k] || ''); });
+    toast('🗂️ القسم بيتسجل في الطلبات…'); render();
   });
   document.querySelectorAll('[data-bulk]').forEach(b => b.onclick = () => {   // ⚡ نفس الزرار لكل الكروت مرة واحدة
     const L = JSON.parse(b.dataset.bulk); if (!confirm(b.dataset.ask)) return;
@@ -818,10 +839,12 @@ function viewMine(role, T) {
           : `<button class="go${a.soft ? ' soft' : ''}" data-act="${esc(JSON.stringify(a))}">${esc(a.label)}</button>`;
         return (bad && same ? `<span class="emsg">⚠️ ${esc(pe.msg || 'متسجلش')}</span>` : '') + btn;
       }).join('');
-      h += `<div class="card task${t.acts || t.find || t.rv || t.apv ? ' col' : ''}${t.sugg ? ' wide' : ''}${t.tone ? ' tone-' + t.tone : ''}"><div class="what"><div class="t">${esc(t.name || '—')}</div><div class="m">${esc(t.meta)}${t.warn ? ` <span style="color:var(--bad)">${esc(t.warn)}</span>` : ''}</div>${t.note ? `<div class="m" style="color:var(--bad)">ناقص: ${esc(t.note)}</div>` : ''}${t.hint && !t.title.includes(t.hint) ? `<div class="m hint">${esc(t.hint)}</div>` : ''}</div><div class="acts">`
+      h += `<div class="card task${t.acts || t.find || t.rv || t.apv || t.price || t.catPick ? ' col' : ''}${t.sugg ? ' wide' : ''}${t.tone ? ' tone-' + t.tone : ''}"><div class="what"><div class="t">${esc(t.name || '—')}</div><div class="m">${esc(t.meta)}${t.warn ? ` <span style="color:var(--bad)">${esc(t.warn)}</span>` : ''}</div>${t.note ? `<div class="m" style="color:var(--bad)">ناقص: ${esc(t.note)}</div>` : ''}${t.hint && !t.title.includes(t.hint) ? `<div class="m hint">${esc(t.hint)}</div>` : ''}</div><div class="acts">`
         + (t.links && t.links.some(l => l[0]) ? `<span class="links" style="margin:0;flex-basis:100%">${t.links.map(l => link(l[0], l[1])).join('')}</span>` : '')
         + (t.rev ? `<span class="links" style="margin:0;flex-basis:100%">${link(t.rev.final, '📋 الصفحة الجاهزة')}${link(t.rev.descDoc, '✍️ الوصف')}${link(t.rev.seoDoc, '🔎 السيو')}${link(t.rev.images, '📸 الصور')}${link(t.rev.store, '🏪 على المتجر')}</span>` : '')
         + (t.sugg ? suggPanel(t.sugg) : '')
+        + (t.price ? `<div style="flex-basis:100%">${t.price.sugg.length ? '<div class="k" style="margin-bottom:6px">💡 اقتراحات عبدالله — اضغط على اقتراح يتسعّر:</div><div class="cps" style="margin:0 0 8px">' + t.price.sugg.map(n => `<button type="button" class="cp" data-npc="${esc(t.price.code)}" data-npn="${esc(n)}">${esc(n)}</button>`).join('') + '</div>' : ''}<button class="go" data-npc="${esc(t.price.code)}" data-npn="">💰 سعّر منتج للطلب ده</button></div>` : '')
+        + (t.catPick ? `<select class="sq" style="flex-basis:100%" data-catpick="${esc(JSON.stringify(t.catPick))}"><option value="">🗂️ اختار القسم…</option>${[...new Set((data.cats || []))].sort().map(c => `<option>${esc(c)}</option>`).join('')}</select>` : '')
         + (t.up ? `<label class="dropz" data-drop="${esc(t.up)}"><input type="file" accept="image/*" multiple hidden data-up="${esc(t.up)}"><b>⬆️ اسحب الصور هنا أو اضغط تختارها</b><span>${(thumbs[t.up] || {}).n ? '📸 في الفولدر دلوقتي: ' + thumbs[t.up].n + ' صورة' : 'بتترفع على فولدر المنتج على الدرايف'}</span></label><span class="dst" style="flex-basis:100%;white-space:normal">${esc(upText(t.up))}</span>` : '') + (t.rv ? `<button class="go" data-rv="${esc(t.rv)}">👀 راجع السيو هنا</button>` : '') + (t.apv ? `<button class="go" data-apv="${esc(t.apv)}">🔍 افتح المنتج كامل واعتمده</button>` : '') + (t.doc ? `<button class="go" data-doc="${esc(t.doc)}" data-dkey="${t.dkey || 'aly_doc'}">${t.docBtn || DOCS[t.dkey || 'aly_doc'].btn}</button>` : '') + acts + (t.find && !t.doc && !t.rv ? `<button class="go soft" data-find="${esc(t.find)}" data-ftab="${esc(t.ftab || 'abu_price')}">${esc(t.flabel || 'افتح في التسعير')}</button>` : '')
         + (t.link ? `<a class="go${t.acts ? ' soft' : ''}" href="${esc(t.link)}" target="_blank" rel="noopener">افتح ↗</a>` : '') + '</div></div>';
     });
