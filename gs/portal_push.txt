@@ -1,0 +1,66 @@
+/* =====================================================================
+ * 📲 إشعارات الموبايل للفريق (Firebase Cloud Messaging)
+ *  - التطبيق بيبعت توكن الموبايل كـ edit (tab='push') ← بيتحفظ هنا (مش في Firestore)
+ *  - لما الشغل اللي على حد يزيد في تاب من تاباته ← إشعار «جالك شغل جديد»
+ *  - كل يوم الصبح: ملخص لأبو علي (الاعتماد / التسعير / الطلبات)
+ * ===================================================================== */
+var PUSH_APP_URL_ = 'https://timemarketing2030.github.io/ajdad-products/';
+function pushSave_(e) {
+  var v = JSON.parse(e.value || '{}'); if (!v.token) return 'مفيش توكن';
+  var P = PropertiesService.getScriptProperties(), T = JSON.parse(P.getProperty('PUSH_TOK') || '{}');
+  T[v.token] = { email: String(e.by || '').toLowerCase(), at: new Date().toISOString(), ua: String(v.ua || '').slice(0, 60) };
+  P.setProperty('PUSH_TOK', JSON.stringify(T)); return '';
+}
+function pushRoleEmails_(roles) {
+  return PORTAL_MEMBERS_.filter(function (m) { return roles.indexOf(m.role) !== -1; }).map(function (m) { return m.email.toLowerCase(); });
+}
+/** يبعت إشعار لإيميلات معيّنة (كل الموبايلات المسجّلة ليهم) */
+function pushTo_(emails, title, body, tag) {
+  var P = PropertiesService.getScriptProperties(), T = JSON.parse(P.getProperty('PUSH_TOK') || '{}'), dead = 0, sent = 0;
+  Object.keys(T).forEach(function (tok) {
+    if (emails.indexOf(T[tok].email) === -1) return;
+    var r = UrlFetchApp.fetch('https://fcm.googleapis.com/v1/projects/' + PORTAL_PROJECT_ + '/messages:send', {
+      method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() },
+      payload: JSON.stringify({ message: { token: tok, notification: { title: title, body: body }, webpush: { notification: { icon: PUSH_APP_URL_ + 'icon.svg', tag: tag || 'ajdad', renotify: true, dir: 'rtl', lang: 'ar' }, fcm_options: { link: PUSH_APP_URL_ } } } })
+    });
+    var c = r.getResponseCode();
+    if (c === 200) sent++;
+    else if (c === 404 || /UNREGISTERED|INVALID_ARGUMENT/.test(r.getContentText())) { delete T[tok]; dead++; }
+    else Logger.log('push ' + c + ': ' + r.getContentText().slice(0, 200));
+  });
+  if (dead) P.setProperty('PUSH_TOK', JSON.stringify(T));
+  return sent;
+}
+/** عدد الحاجات اللي «دورك» عليها في التاب (من عمود «دورك؟» / «المطلوب منك») */
+function pushCount_(d) {
+  if (!d || !d.head) return 0;
+  var i = d.head.findIndex(function (h) { return /دورك|المطلوب منك/.test(h); }); if (i < 0) return 0;
+  return d.rows.filter(function (r) { var v = String(Array.isArray(r.c[i]) ? r.c[i][0] : (r.c[i] == null ? '' : r.c[i])).trim(); return v && /دورك|^[①②🆕⚠✏🔁🔗🏪]/.test(v) && !/⏳|✔|خلص|مستني/.test(v); }).length;
+}
+/** بعد أي تحديث لتاب: لو الشغل زاد ← إشعار لأصحاب التاب */
+function pushCheck_(t, d) {
+  try {
+    if (!t || !t.roles || t.key === 'draft') return;
+    var P = PropertiesService.getScriptProperties(), C = JSON.parse(P.getProperty('PUSH_CNT') || '{}'), n = pushCount_(d), old = C[t.key];
+    C[t.key] = n; P.setProperty('PUSH_CNT', JSON.stringify(C));
+    if (old == null || n <= old || portalNight_()) return;
+    var add = n - old;
+    pushTo_(pushRoleEmails_(t.roles), '📥 جالك شغل جديد', (add === 1 ? 'حاجة جديدة' : add + ' حاجات جديدة') + ' في «' + t.title + '» — عليك ' + n + ' دلوقتي', 'tab-' + t.key);
+  } catch (err) { Logger.log('pushCheck ' + t.key + ': ' + err); }
+}
+/** ☀️ ملخص الصبح لأبو علي */
+function pushMorning() {
+  try {
+    var price = JSON.parse(portalGetJson_('tabs/abu_price') || '{}'), reqs = (JSON.parse(portalGetJson_('board/products') || '{}').requests) || [];
+    var i = (price.head || []).findIndex(function (h) { return /المطلوب منك/.test(h); }), a = 0, p = 0;
+    (price.rows || []).forEach(function (r) { var v = String(Array.isArray(r.c[i]) ? r.c[i][0] : (r.c[i] || '')).trim(); if (/^②/.test(v)) a++; else if (v && !/⏳|✔|خلص/.test(v)) p++; });
+    var cat = reqs.filter(function (r) { return /اختار القسم/.test(r.stage || ''); }).length, turn = reqs.filter(function (r) { return /دورك/.test(r.stage || ''); }).length;
+    if (!a && !p && !cat && !turn) return;
+    var parts = []; if (a) parts.push('✅ ' + a + ' للاعتماد'); if (p + turn) parts.push('💰 ' + (p + turn) + ' للتسعير'); if (cat) parts.push('🗂️ ' + cat + ' طلب يبي قسم');
+    pushTo_(pushRoleEmails_(['abuali']), '☀️ صباح الخير يا أبو علي', 'عندك اليوم: ' + parts.join(' • '), 'morning');
+  } catch (err) { Logger.log('morning: ' + err); }
+}
+function pushSetup() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'pushMorning') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('pushMorning').timeBased().atHour(9).nearMinute(5).everyDays(1).inTimezone('Asia/Riyadh').create();
+}

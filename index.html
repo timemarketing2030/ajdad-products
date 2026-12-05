@@ -304,7 +304,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '57';
+const APP_V = '58';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -577,7 +577,8 @@ function render() {
   document.querySelectorAll('[data-doc]').forEach(b => b.onclick = () => { tab = 'd:' + (b.dataset.dkey || 'aly_doc') + ':' + b.dataset.doc; render(); scrollTo(0, 0); });
   bindNewReq(); bindSugg(); bindRule();
   document.querySelectorAll('[data-jump]').forEach(el => el.onclick = () => { const t = document.getElementById(el.dataset.jump); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
-  const nb = $('#ntfOn'); if (nb) nb.onclick = () => Notification.requestPermission().then(() => { render(); if (Notification.permission === 'granted') toast('الإشعارات اتفعّلت ✓ — سيب التطبيق مفتوح في تاب'); });
+  const nb = $('#ntfOn'); if (nb) nb.onclick = () => enablePush(false);
+  if (!render.pushTried && me && pushOn() && 'Notification' in window && Notification.permission === 'granted') { render.pushTried = 1; enablePush(true); }   // التوكن بيتجدّد لوحده
   clearTimeout(window.__ntf); window.__ntf = setTimeout(notifyCheck, 800);
   document.querySelectorAll('input[data-up]').forEach(inp => inp.onchange = () => { const fs = [...inp.files]; if (fs.length) uploadImages(inp.dataset.up, fs); });
   if (document.querySelector('input[data-up]')) { watchUps(); if (!unsubThumbs) unsubThumbs = onSnapshot(query(collection(db, 'thumbs'), where('img', '>', '')), s => { const m = {}; s.docs.forEach(d => { const x = d.data(); m[x.sku || d.id] = x; }); thumbs = m; if (tab === 'mine' || (tab === 'approve' && !apvEdit)) render(); }, () => {}); }
@@ -1198,7 +1199,29 @@ function notifyCheck() {
   if (!fresh.length || !('Notification' in window) || Notification.permission !== 'granted') return;
   try { const n = new Notification('أرض الأجداد — عليك ' + (fresh.length === 1 ? 'حاجة جديدة' : fresh.length + ' حاجات جديدة'), { body: fresh.slice(0, 3).map(t => t.title + ' — ' + t.name).join('\n'), tag: 'ajdad-tasks' }); n.onclick = () => { window.focus(); tab = 'mine'; render(); n.close(); }; } catch (e) {}
 }
-const notifyBtn = () => ('Notification' in window) && Notification.permission === 'default' && !viewAs ? '<button class="go soft" id="ntfOn" style="margin-bottom:12px">🔔 فعّل الإشعارات — يوصلك تنبيه لما ييجي عليك شغل</button>' : '';
+/* 📲 إشعارات الموبايل (حتى والتطبيق مقفول): التوكن بيتبعت للبوابة كـ«تعديل» خاص — والبوابة هي اللي بتبعت الإشعار */
+const VAPID = 'BHZSaIv3SCJnKGthXExdp3aGuOZjEcxmZl8vzKc4ETZvg9C62Guqpc4DEQm5pDL7nUbLyiYe-WOsXV4Asy2p_E8';
+const pushKey = () => 'pushTok:' + (me && me.email);
+const pushOn = () => { try { return !!localStorage.getItem(pushKey()); } catch (e) { return false; } };
+async function enablePush(silent) {
+  try {
+    if (!('serviceWorker' in navigator) || !('Notification' in window)) { if (!silent) toast(/iPhone|iPad/.test(navigator.userAgent) ? 'على الآيفون: من سفاري دوس «مشاركة» ← «إضافة للشاشة الرئيسية»، وافتح التطبيق من الأيقونة وفعّل من هناك' : 'المتصفح ده مش بيدعم الإشعارات'); return; }
+    const perm = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
+    if (perm !== 'granted') { if (!silent) toast('الإشعارات اترفضت من المتصفح — فعّلها من إعدادات الموقع'); render(); return; }
+    const M = await import('https://www.gstatic.com/firebasejs/12.9.0/firebase-messaging.js');
+    if (!(await M.isSupported())) { if (!silent) toast(/iPhone|iPad/.test(navigator.userAgent) ? 'على الآيفون: ضيف التطبيق للشاشة الرئيسية الأول وافتحه من الأيقونة' : 'المتصفح ده مش بيدعم إشعارات الموبايل'); return; }
+    const reg = await navigator.serviceWorker.register('firebase-messaging-sw.js');
+    const token = await M.getToken(M.getMessaging(app), { vapidKey: VAPID, serviceWorkerRegistration: reg });
+    if (!token) return;
+    let old = ''; try { old = localStorage.getItem(pushKey()) || ''; } catch (e) {}
+    if (old !== token) await addDoc(collection(db, 'edits'), { tab: 'push', row: 0, col: 0, old: '', value: JSON.stringify({ token, ua: navigator.userAgent.slice(0, 120) }), sig: '[]', by: me.email, at: new Date().toISOString(), status: 'pending' });
+    try { localStorage.setItem(pushKey(), token); } catch (e) {}
+    if (!silent) toast('📲 الإشعارات اتفعّلت — هيوصلك تنبيه على الموبايل لما ييجي عليك شغل، حتى والتطبيق مقفول');
+    M.onMessage(M.getMessaging(app), p => { const n = p.notification || {}; toast((n.title || '') + ' — ' + (n.body || '')); });
+    render();
+  } catch (e) { if (!silent) toast('مقدرتش أفعّل الإشعارات: ' + (e.code || e.message)); }
+}
+const notifyBtn = () => ('Notification' in window || /iPhone|iPad/.test(navigator.userAgent)) && !viewAs && !pushOn() ? '<button class="go soft" id="ntfOn" style="margin-bottom:12px">📲 فعّل إشعارات الموبايل — يوصلك تنبيه لما ييجي عليك شغل (حتى والتطبيق مقفول)</button>' : '';
 /* ---------- 💡 اقتراحات عبدالله: يكتبها في الكارت ويحفظها مرة واحدة (البوابة بتكتبها في صفوف الطلب في شيته) ---------- */
 const sg = {};   // كود الطلب ← اقتراحات لسه متحفظتش
 function suggList(code) {
