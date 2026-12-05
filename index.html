@@ -853,13 +853,13 @@ function viewReview() {
   h += `<p class="sub"><b>${esc(v(r, D.name))}</b> • ${esc(D.sku)} • ${esc(v(r, D.cat))} • كرستينا: ${esc(v(r, D.chr))}<br>اقرا اللي كتبته كرستينا. لو حاجة محتاجة تتغير اكتب تعديلك تحتها (اختياري) — بيتحفظ لوحده لما تخرج من الخانة. وفي الآخر دوس موافق أو مطلوب تعديل.</p><div class="card" id="rvform">`;
   D.F.forEach(f => {
     h += `<div class="df"><label>${esc(f.label)}</label><div class="dlock">${esc(v(r, f.c)).replace(/\n/g, '<br>') || '<span style="opacity:.5">— فاضي —</span>'}</div>`;
-    if (f.e >= 0) { const s = docState(t, r, f.e); h += `<textarea data-rf="${f.e}" rows="1" dir="auto" placeholder="✏️ تعديلك على ${esc(f.label)} (سيبها فاضية لو تمام)" ${can ? '' : 'disabled'}>${esc(s.value)}</textarea><div class="dfoot"><span data-rs="${f.e}">${rvTag(s)}</span></div>`; }
+    if (f.e >= 0) { const s = docState(t, r, f.e); h += `<textarea data-rf="${f.e}" rows="1" dir="auto" placeholder="✏️ تعديلك على ${esc(f.label)} (سيبها فاضية لو تمام)" ${can ? '' : 'disabled'}>${esc(s.value)}</textarea><div class="dfoot" style="min-height:22px"><span data-rs="${f.e}">${rvTag(s)}</span></div>`; }
     h += '</div>';
   });
-  if (D.note >= 0) { const s = docState(t, r, D.note); h += `<div class="df"><label>💬 ملاحظاتك لكرستينا</label><textarea data-rf="${D.note}" rows="2" dir="auto" placeholder="لو مطلوب تعديل اكتبلها إيه بالظبط" ${can ? '' : 'disabled'}>${esc(s.value)}</textarea><div class="dfoot"><span data-rs="${D.note}">${rvTag(s)}</span></div></div>`; }
+  if (D.note >= 0) { const s = docState(t, r, D.note); h += `<div class="df"><label>💬 ملاحظاتك لكرستينا</label><textarea data-rf="${D.note}" rows="2" dir="auto" placeholder="لو مطلوب تعديل اكتبلها إيه بالظبط" ${can ? '' : 'disabled'}>${esc(s.value)}</textarea><div class="dfoot" style="min-height:22px"><span data-rs="${D.note}">${rvTag(s)}</span></div></div>`; }
   if (D.rev >= 0) {
     const s = docState(t, r, D.rev);
-    h += `<div class="row2" style="margin-top:14px;flex-wrap:wrap;gap:8px">${s.value ? `<span class="dst ok" style="flex-basis:100%">مراجعتك: ${esc(s.value)}</span>` : ''}${rvTag(s)}<button class="go" data-rd="موافق" ${can ? '' : 'disabled'}>✅ موافق</button><button class="go soft" data-rd="مطلوب تعديل" ${can ? '' : 'disabled'}>📝 مطلوب تعديل</button></div>`;
+    h += `<div class="row2" style="margin-top:14px;flex-wrap:wrap;gap:8px">${s.value ? `<span class="dst ok" style="flex-basis:100%">مراجعتك: ${esc(s.value)}</span>` : ''}<span data-rs="${D.rev}" style="flex-basis:100%;min-height:22px">${rvTag(s)}</span><button class="go" data-rd="موافق" ${can ? '' : 'disabled'}>✅ موافق</button><button class="go soft" data-rd="مطلوب تعديل" ${can ? '' : 'disabled'}>📝 مطلوب تعديل</button></div>`;
   } else h += '<p class="sub">⚠️ خانة «مراجعتك» مش ظاهرة للتطبيق لسه — بتتحدّث خلال دقايق.</p>';
   return h + '</div>';
 }
@@ -881,7 +881,11 @@ function bindReview() {
     toast(val === 'موافق' ? '✅ اتسجلت موافقتك' : '📝 اتبعت لكرستينا'); tab = 'mine'; render(); scrollTo(0, 0);
   });
 }
-function refreshReview() { if (!$('#rvform')) return render(); if (!document.querySelector('#rvform textarea:focus') && !document.querySelector('#rvform textarea[data-dirty]')) { const y = scrollY; render(); scrollTo(0, y); } }
+function refreshReview() {   // من غير ما نعيد رسم الصفحة (علشان الزرار اللي بيدوس عليه ميضيعش)
+  if (!$('#rvform')) return render();
+  const D = reviewData(); if (!D || !D.r) return;
+  document.querySelectorAll('#rvform [data-rs]').forEach(sp => { const s = docState(D.t, D.r, +sp.dataset.rs); sp.innerHTML = rvTag(s); const ta = document.querySelector(`#rvform textarea[data-rf="${sp.dataset.rs}"]`); if (ta && document.activeElement !== ta && !ta.dataset.dirty && s.st !== 'bad' && ta.value !== s.value) { ta.value = s.value; autoH(ta); } });
+}
 /* ---------- 🔗 هيبرة الوصف (كرستينا): تحددي الكلمة في النص ← تحطي اللينك ← تحفظي كله مرة واحدة ---------- */
 const isHypRow = k => /^(📝 الوصف \(من عليا\)|🔗 )/.test(k);
 const hyp = { q: [], sel: null, sku: '' };
