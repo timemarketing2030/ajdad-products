@@ -1,0 +1,39 @@
+/* =====================================================================
+ * 📂 شغل المنتج جوه التطبيق: الوصف / السيو / الملف النهائي بيتعرضوا كـ HTML نضيف
+ *  - التطبيق بيطلب (edit tab='view') ← بنصدّر الدوكس HTML وننضفه ← thumbs/view_<sku>_<kind>
+ *  - الصور: نفس جاليري الاعتماد (thumbs/gal_<sku>)
+ * ===================================================================== */
+var VIEW_LINK_ = { desc: 'descDoc', seo: 'seoDoc', final: 'final' };
+function viewEdit_(e) {
+  var v = {}; try { v = JSON.parse(e.value || '{}'); } catch (err) { return 'بيانات بايظة'; }
+  if (!portalMemberOk_(e.by)) return 'مش من الفريق';
+  var pr = JSON.parse(portalGetJson_('board/products') || '{}').products || [], p = pr.filter(function (x) { return x.sku === v.sku; })[0];
+  if (!p) return 'المنتج مش موجود';
+  if (v.kind === 'imgs') { finGallery_(p, {}); return ''; }
+  var url = p.links && p.links[VIEW_LINK_[v.kind]]; if (!url) return 'الملف لسه متعملش';
+  var id = (String(url).match(/\/d\/([\w-]{20,})/) || String(url).match(/[?&]id=([\w-]{20,})/) || [])[1]; if (!id) return 'لينك مش مفهوم';
+  var r = UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files/' + id + '/export?mimeType=text%2Fhtml', { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true });
+  if (r.getResponseCode() !== 200) return 'مقدرتش أفتح الملف (' + r.getResponseCode() + ')';
+  var html = viewClean_(r.getContentText('UTF-8'));
+  var ts = ''; try { ts = DriveApp.getFileById(id).getLastUpdated().toISOString(); } catch (err) {}
+  portalPut_('thumbs/view_' + encodeURIComponent(p.sku + '_' + v.kind), { sku: 'view:' + p.sku, kind: v.kind, html: html, at: new Date().toISOString(), edited: ts });
+  return '';
+}
+function portalMemberOk_(email) {
+  email = String(email || '').toLowerCase();
+  return PORTAL_MEMBERS_.some(function (m) { return m.email.toLowerCase() === email; });
+}
+/** HTML الدوكس ← تاجات بسيطة بس (من غير ستايلات وسكريبتات وصور) */
+function viewClean_(h) {
+  var b = (h.match(/<body[^>]*>([\s\S]*)<\/body>/i) || [, h])[1];
+  b = b.replace(/<(script|style|head)[\s\S]*?<\/\1>/gi, '').replace(/<img[^>]*>/gi, '').replace(/<!--[\s\S]*?-->/g, '');
+  b = b.replace(/<a\b[^>]*href="([^"]*)"[^>]*>/gi, function (m, u) {
+    var q = String(u).replace(/&amp;/g, '&').match(/[?&]q=([^&]+)/);   // جوجل بيلف اللينكات بـ google.com/url?q=
+    var real = q && /google\.com\/url/.test(u) ? decodeURIComponent(q[1]) : u;
+    return /^https?:/i.test(real) ? '<a href="' + real.replace(/"/g, '&quot;') + '" target="_blank" rel="noopener">' : '<a>';
+  });
+  b = b.replace(/<(\/?)(p|h[1-6]|ul|ol|li|table|tbody|thead|tr|td|th|b|strong|i|em|br|hr|a)\b(?![^>]*href)[^>]*>/gi, '<$1$2>');
+  b = b.replace(/<(?!\/?(p|h[1-6]|ul|ol|li|table|tbody|thead|tr|td|th|b|strong|i|em|br|hr|a)\b)[^>]*>/gi, '');
+  b = b.replace(/<p>\s*<\/p>/g, '').replace(/\n{3,}/g, '\n\n');
+  return b.slice(0, 450000);
+}
