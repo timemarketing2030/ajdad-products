@@ -309,7 +309,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '63';
+const APP_V = '64';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -368,6 +368,13 @@ function tasksFor(role) {
         else if (/^①/.test(todo)) T.push({ ...base, title: '🚀 نزّل المنتج للفريق (جاهز للمرحلة الأولى)', acts: [{ label: '🚀 نزّله للفريق', tab: 'abu_price', row: r.r, i: iStage, value: 'TRUE' }] });
         else if (/^②/.test(todo)) T.push({ ...base, find: '', title: '✅ الفريق خلّص — راجع واعتمد', apv: val(r, iSku) });
         else { const a = fill(); T.push({ ...base, find: a.length ? '' : base.find, title: '✏️ كمّل بيانات المنتج', note: todo.replace(/^\S+\s*/, '').replace(/^(نزل و)?ناقص:\s*/, ''), tone: 'bad', acts: a }); }
+      });
+      // 🚻 الجنس — مهم في العطور: كل منتج عطر من غير جنس ياخد كارت بـ3 أزرار
+      const iG = col(/الجنس/);
+      if (iG >= 0) t.rows.forEach(r => {
+        const sku = val(r, iSku), rq = R.find(x => x.code === val(r, iCode)), todo = val(r, iTodo);
+        if (!sku || val(r, iG).trim() || !rq || !/^(العطور|مخمريات)/.test(rq.path || '') || /⛔|مرفوض/.test(todo)) return;
+        T.push({ kind: 'prod', name: val(r, iFull) || val(r, iName) || sku, meta: sku + ' • ' + val(r, iCode), title: '🚻 حدد الجنس (مهم في العطور)', find: '', acts: ['رجالي', 'نسائي', 'للجنسين'].map(g => ({ label: g, tab: 'abu_price', row: r.r, i: iG, value: g, soft: g !== 'للجنسين' ? 1 : 0 })) });
       });
     }
   }
@@ -489,11 +496,12 @@ function tasksFor(role) {
 }
 
 /* ---------- المسار لكل منتج ---------- */
+const genderPill = p => p.gender ? `<span class="pill p-ok">🚻 ${esc(p.gender)}</span>` : /^(العطور|مخمريات)/.test(p.cat || '') ? '<span class="pill p-bad">🚻 الجنس؟</span>' : '';
 function steps(p) {
   const s = (label, st) => `<span class="pill p-${st}">${st === 'ok' ? '✓' : st === 'bad' ? '!' : st === 'wait' ? '…' : '○'} ${label}</span>`;
   const seo = p.seoSt === 'تم' ? 'ok' : /اتعدّل/.test(p.seoSt) ? 'bad' : p.seoSt ? 'wait' : 'idle';
   const rev = p.review === 'موافق' ? 'ok' : p.review === 'مطلوب تعديل' ? 'bad' : 'idle';
-  return s('السيو', seo) + s('مراجعة عبدالله', rev) + s('الوصف', p.descSt === 'تم' ? 'ok' : p.descSt ? 'wait' : 'idle')
+  return genderPill(p) + s('السيو', seo) + s('مراجعة عبدالله', rev) + s('الوصف', p.descSt === 'تم' ? 'ok' : p.descSt ? 'wait' : 'idle')
     + s('المتجر', p.dinSt === 'تم' ? 'ok' : 'idle') + s('الصور', p.imgSt === 'تم' ? 'ok' : p.links.images ? 'wait' : 'idle')
     + s('الاعتماد', /معتمد/.test(p.approve) ? 'ok' : /مرفوض/.test(p.approve) ? 'bad' : /جاهز/.test(p.ready) && !/⏳/.test(p.ready) ? 'wait' : 'idle');
 }
@@ -889,6 +897,7 @@ function viewDoc() {
   const pr = sheets[D.prod], isDone = pr && pr.rows.some(r => { const g = re => { const i = pr.head.findIndex(x => re.test(x)), c = r.c[i]; return String((Array.isArray(c) ? c[0] : c) ?? '').trim(); }; return g(/SKU/) === sku && g(/^✏️ الحالة/) === 'تم'; });
   const can = !isDone && me.role !== 'owner' && viewAs !== 'owner' && (me.role === 'admin' || (!viewAs && (d.t.roles || []).includes(me.role)));
   if (isDone) h += '<div class="card" style="margin-bottom:12px;border-color:var(--gold)">👁 معاينة للقراءة بس — المنتج ده حالته «تم». المنتج اللي لسه شغال بيتكتب فيه عادي.</div>';
+  if (p.gender || /^(العطور|مخمريات)/.test(p.cat || '')) h += `<div class="card" style="margin-bottom:12px;border-color:var(--gold)">🚻 <b>الجنس: ${p.gender ? esc(p.gender) : 'لسه أبو علي ما حدده'}</b>${p.gender ? ' — اكتبيه في المواصفات: «• مناسب لـ: ' + esc(p.gender === 'للجنسين' ? 'الجنسين (رجالي ونسائي)' : p.gender) + '»' : ''}</div>`;
   h += hyperBlock(d, sku, can);
   h += '<div class="card" id="docform">';
   d.rows.forEach(r => {
@@ -1110,6 +1119,7 @@ function newReqBlock() {
       <div class="grid2">${F('npWeight', 'الوزن / الحجم', 'مثلاً: 100 مل', np.weight, 1)}${F('npCost', 'التكلفة', '0', np.cost, 1)}${F('npBefore', 'السعر قبل الخصم', '0', np.before, 1)}${F('npAfter', 'السعر بعد الخصم (على المتجر)', '0', np.after, 1)}</div>
       <div class="df"><label>شحن مجاني؟</label><select id="npShip" class="sq"><option value="">—</option><option ${np.ship === 'نعم' ? 'selected' : ''}>نعم</option><option ${np.ship === 'لا' ? 'selected' : ''}>لا</option></select></div>
       <div id="npProfit" class="k" style="margin:-4px 0 10px;font-size:14px">${npProfitTxt()}</div>
+      <div class="df"><label>🚻 الجنس ${perf ? '(مهم في العطور)' : '(اختياري)'}</label><select id="npGender" class="sq"><option value="">—</option>${['رجالي', 'نسائي', 'للجنسين'].map(g => `<option ${np.gender === g ? 'selected' : ''}>${g}</option>`).join('')}</select></div>
       ${perf ? '<h3 class="dh">🌸 النوتات العطرية (لازم للعطور والمخمريات)</h3>' + F('npTop', 'الافتتاحية (المقدمة)', '', np.top) + F('npHeart', 'القلب', '', np.heart) + F('npBase', 'القاعدة', '', np.base) : ''}
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="go" id="npSave">سجّل المنتج في التسعير</button><button class="go soft" id="npCancel">إلغاء</button><small style="color:var(--muted)">الربح و«ناقص إيه» بيتحسبوا في الشيت زي العادة — وبعدها تضغط «🚀 نزّله للفريق» من الكارت.</small></div></div>`;
   }
@@ -1127,7 +1137,7 @@ function bindNewReq() {
   const pf = $('#npForm');
   if (pf) {
     const g = id => { const el = $('#' + id); return el ? el.value : ''; };
-    const keepP = () => { np.name = g('npName'); np.weight = g('npWeight'); np.cost = g('npCost'); np.before = g('npBefore'); np.after = g('npAfter'); np.ship = g('npShip'); if ($('#npTop')) { np.top = g('npTop'); np.heart = g('npHeart'); np.base = g('npBase'); } };
+    const keepP = () => { np.name = g('npName'); np.weight = g('npWeight'); np.cost = g('npCost'); np.before = g('npBefore'); np.after = g('npAfter'); np.ship = g('npShip'); np.gender = g('npGender'); if ($('#npTop')) { np.top = g('npTop'); np.heart = g('npHeart'); np.base = g('npBase'); } };
     pf.oninput = () => { keepP(); const pp = $('#npProfit'); if (pp) pp.innerHTML = npProfitTxt(); };
     pf.onchange = ev => { keepP(); if (ev.target.id === 'npCode') { np.code = ev.target.value; render(); } };
     pf.querySelectorAll('textarea').forEach(ta => { autoH(ta); ta.addEventListener('input', () => autoH(ta)); });
@@ -1136,7 +1146,7 @@ function bindNewReq() {
       keepP();
       if (!np.code) return toast('اختار الطلب');
       if (!np.name.trim()) return toast('اكتب اسم المنتج');
-      const value = JSON.stringify({ code: np.code, name: np.name.trim(), weight: np.weight, cost: np.cost, before: np.before, after: np.after, ship: np.ship, top: np.top, heart: np.heart, base: np.base });
+      const value = JSON.stringify({ code: np.code, name: np.name.trim(), weight: np.weight, cost: np.cost, before: np.before, after: np.after, ship: np.ship, gender: np.gender, top: np.top, heart: np.heart, base: np.base });
       myEdits['abu_price|0|0'] = { value, status: 'pending' };
       Object.assign(np, { open: false, name: '', weight: '', cost: '', before: '', after: '', top: '', heart: '', base: '' }); render();
       try { await addDoc(collection(db, 'edits'), { tab: 'abu_price', row: 0, col: 0, old: '', value, sig: '[]', by: me.email, at: new Date().toISOString(), status: 'pending' }); }
@@ -1298,7 +1308,7 @@ function progList(P) {
   else if (/^s\d+$/.test(progSel)) { const i = +progSel.slice(1); L = P.filter(p => stOf(p) === i); ttl = 'واقف عند: ' + STAGES[i][0]; }
   else if (/^c:/.test(progSel)) { const c = progSel.slice(2); L = P.filter(p => (p.cat || 'من غير قسم') === c); ttl = '📁 ' + c.split('›').pop().trim(); }
   const lk = (u, t) => u ? `<a href="${esc(u)}" target="_blank" rel="noopener">${t}</a>` : '';
-  return `<div class="dsel"><div class="dselh"><b>${esc(ttl)}</b> <span>${L.length} منتج</span><button data-psel="">✕</button></div>${L.length ? L.map(p => { const i = stOf(p), pc = Math.round(pctOf(p) * 100); return `<div class="dselr"><div class="dsn"><b>${esc(p.name)}</b><small>${esc(p.sku)}${p.cat && !/^c:/.test(progSel) ? ' • ' + esc(p.cat.split('›').pop().trim()) : ''}</small></div><div class="dsw">${i < 0 ? '✓ خلص' : '⏳ ' + esc(STAGES[i][0])}${p.where && i >= 0 ? `<small>${esc(String(p.where).replace(/^⏳\s*/, ''))}</small>` : ''}</div><div class="dsp"><i style="width:${pc}%"></i></div><div class="dsl">${lk(p.links.images, '📸 الصور')}${lk(p.links.final, '📋 الملف')}${lk(p.links.store || (salla[p.sku] && salla[p.sku].url), '🛒 المتجر')}</div></div>`; }).join('') : '<div class="dz" style="padding:10px">مفيش منتجات هنا</div>'}</div>`;
+  return `<div class="dsel"><div class="dselh"><b>${esc(ttl)}</b> <span>${L.length} منتج</span><button data-psel="">✕</button></div>${L.length ? L.map(p => { const i = stOf(p), pc = Math.round(pctOf(p) * 100); return `<div class="dselr"><div class="dsn"><b>${esc(p.name)}</b><small>${esc(p.sku)}${p.cat && !/^c:/.test(progSel) ? ' • ' + esc(p.cat.split('›').pop().trim()) : ''}${p.gender ? ' • 🚻 ' + esc(p.gender) : ''}</small></div><div class="dsw">${i < 0 ? '✓ خلص' : '⏳ ' + esc(STAGES[i][0])}${p.where && i >= 0 ? `<small>${esc(String(p.where).replace(/^⏳\s*/, ''))}</small>` : ''}</div><div class="dsp"><i style="width:${pc}%"></i></div><div class="dsl">${lk(p.links.images, '📸 الصور')}${lk(p.links.final, '📋 الملف')}${lk(p.links.store || (salla[p.sku] && salla[p.sku].url), '🛒 المتجر')}</div></div>`; }).join('') : '<div class="dz" style="padding:10px">مفيش منتجات هنا</div>'}</div>`;
 }
 function lateBlock(P) {
   const now = Date.now(), L = P.filter(p => pctOf(p) < 1 && p.since && now - p.since > 2 * 864e5 && !/معتمد/.test(p.approve || '')).sort((a, b) => a.since - b.since);
@@ -1584,7 +1594,7 @@ function viewApprove() {
     h += `<div class="card" id="apv-${esc(sku)}" style="margin-bottom:16px${apvFocus === sku ? ';outline:2px solid var(--gold)' : ''}"><div class="apv"><div class="side">`;
     h += imgs.length ? `<div class="gal">${imgs.map((x, k) => `<img class="${k === 0 ? 'big' : ''}" src="${x.src}" data-lb="${sku}|${k}" alt="" title="${k === 0 ? 'الصورة الرئيسية (1)' : 'صورة ' + (k + 1)}">`).join('')}</div><div class="k" style="margin-top:6px">⭐ الكبيرة هي الرئيسية (رقم 1) والباقي بالترتيب • 📸 ${g.n} صورة${g.n > imgs.length ? ' (ظاهر ' + imgs.length + ')' : ''} ${link(p.links.images, 'افتح الفولدر ↗')}</div>`
       : one ? `<div class="gal"><img class="big" src="${one}" alt=""></div><div class="k" style="margin-top:6px">⏳ باقي الصور بتتجهّز… ${link(p.links.images, 'افتح الفولدر ↗')}</div>` : `<div class="card empty" style="box-shadow:none">📸 الصور لسه بتتجهّز ${link(p.links.images, 'افتح الفولدر ↗')}</div>`;
-    h += `<div class="kv"><b>السعر</b><span>${esc(f.price || p.before || '—')} ر.س</span><b>بعد الخصم</b><span>${esc(f.sale || p.price || '—')} ر.س</span><b>التكلفة</b><span>${esc(f.cost || p.cost || '—')} ر.س</span><b>صافي الربح</b><span style="font-weight:800;color:${profit < 0 ? 'var(--bad)' : 'var(--ok)'}">${esc(p.profit || '—')}${profit < 0 ? ' ⚠️ بالسالب' : ''}</span><b>شحن مجاني</b><span>${esc(f.ship || p.ship || '—')}</span><b>القسم</b><span>${esc(p.cat || '')}</span></div>`;
+    h += `<div class="kv"><b>السعر</b><span>${esc(f.price || p.before || '—')} ر.س</span><b>بعد الخصم</b><span>${esc(f.sale || p.price || '—')} ر.س</span><b>التكلفة</b><span>${esc(f.cost || p.cost || '—')} ر.س</span><b>صافي الربح</b><span style="font-weight:800;color:${profit < 0 ? 'var(--bad)' : 'var(--ok)'}">${esc(p.profit || '—')}${profit < 0 ? ' ⚠️ بالسالب' : ''}</span><b>شحن مجاني</b><span>${esc(f.ship || p.ship || '—')}</span><b>🚻 الجنس</b><span>${p.gender ? esc(p.gender) : '<span style="color:var(--bad)">— لسه متحددش</span>'}</span><b>القسم</b><span>${esc(p.cat || '')}</span></div>`;
     h += `<div class="links">${link(p.links.final, '📋 الملف النهائي ↗')}${link(p.links.price, 'التسعير ↗')}</div></div><div>`;
     h += `<h2>${esc(f.name || p.name || sku)}</h2><div class="k">${esc(sku)} • ${esc(p.cat || '')}</div>`;
     if (!F) h += '<div class="card empty" style="box-shadow:none;margin-top:12px">⏳ الملف النهائي بيتجهّز للتطبيق — بيظهر هنا خلال دقايق</div>';
