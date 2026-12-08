@@ -313,7 +313,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '66';
+const APP_V = '67';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -503,7 +503,7 @@ function tasksFor(role) {
 
 /* ---------- المسار لكل منتج ---------- */
 const genderPill = p => p.gender ? `<span class="pill p-ok">🚻 ${esc(p.gender)}</span>` : /^(العطور|مخمريات)/.test(p.cat || '') ? '<span class="pill p-bad">🚻 الجنس؟</span>' : '';
-const OLDG = k => k === 'reqs' || k === 'prods' || /^s:\w+_vid$/.test(k);   // 🗂️ تابات «الداشبورد القديمة»
+const OLDG = k => /^s:/.test(k);   // 🗂️ «الداشبورد القديمة» = كل تابات الجداول (الشيتات) — كل واحد بيشوف جداوله بس
 let oldLast = '';
 function steps(p) {
   const s = (label, st) => `<span class="pill p-${st}">${st === 'ok' ? '✓' : st === 'bad' ? '!' : st === 'wait' ? '…' : '○'} ${label}</span>`;
@@ -539,7 +539,7 @@ function render() {
     T = [['mine', 'مطلوب مني', mine.length]].concat(role === 'abuali' ? [['approve', '✅ الاعتماد', apvList().length]] : [], sheetsT, (MYDONE[role] ? [['edit', '✏️ قبل الاعتماد', editList(role).length]] : []), [['reqs', 'كل الطلبات']], role === 'abuali' ? [['prods', 'كل المنتجات']] : [], [['done', '✨ اللي خلصت']]);
   }
   if (!T.some(x => x[0] === tab) && !/^[dr]:/.test(tab)) tab = T[0][0];   // التاب مش موجود للدور ده ← أول تاب
-  // 🗂️ الداشبورد القديمة: كل الطلبات + كل المنتجات + 🎬 الفيديو — في تاب واحد، وكل واحد بيشوف اللي عنده منهم بس
+  // 🗂️ الداشبورد القديمة: كل تابات الجداول في تاب واحد، وجوّاه زرار لكل جدول عند الشخص ده
   const G = T.filter(x => OLDG(x[0])), inOld = OLDG(tab);
   if (inOld) oldLast = tab;
   let TB = T;
@@ -547,7 +547,7 @@ function render() {
   $('#tabs').innerHTML = TB.map(([k, l, n, o]) => `<button data-t="${k}" class="${(o ? inOld : tab === k) ? 'on' : ''}">${l}${n ? `<span class="n">${n}</span>` : ''}</button>`).join('');
   let h = '';
   if (boss) h += `<div class="viewas">👁️ شوف التطبيق بعين:<select id="va"><option value="">نفسي (${esc(ROLES[me.role])})</option>${(me.role === 'admin' ? ['owner'] : []).concat(WORKERS).map(w => `<option value="${w}" ${viewAs === w ? 'selected' : ''}>${NAMES[w]}</option>`).join('')}</select></div>`;
-  if (data && inOld && G.length > 1) h += `<div class="subtabs">${G.map(([k, l]) => `<button data-t="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+  if (data && inOld && G.length) h += `<div class="subtabs">${G.map(([k, l]) => `<button data-t="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
   if (!data) h += '<div class="spin"></div>';
   else if (tab === 'mine') h += viewMine(role, mine);
   else if (tab === 'reqs') h += viewReqs();
