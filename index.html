@@ -52,7 +52,7 @@ button{font:inherit;cursor:pointer}
 .tabs .n{display:inline-block;min-width:20px;padding:0 6px;margin-inline-start:6px;border-radius:999px;background:var(--gold-soft);color:var(--gold);font-size:12px;line-height:20px;text-align:center}
 main{padding:18px 0 60px}
 .segs{display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px;margin-bottom:4px;scrollbar-width:thin}.segs.sm{margin-bottom:10px}.seg{flex:0 0 auto;font:inherit;font-size:13.5px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:7px 14px;cursor:pointer;white-space:nowrap}.seg small{opacity:.65;margin-inline-start:3px}.seg.on{background:var(--brand);color:#fff8ee;border-color:var(--brand)}.segs.sm .seg{font-size:12.5px;padding:5px 12px}.segs.sm .seg.on{background:var(--gold-soft);color:var(--ink);border-color:var(--gold);font-weight:700}
-.pcard .ph{display:flex;gap:10px;align-items:center}.pcard .ph img,.pcard .noimg{width:52px;height:52px;border-radius:10px;object-fit:cover;flex:0 0 auto;background:var(--gold-soft);display:grid;place-items:center;font-size:22px}.pcard .pn{flex:1;min-width:0}.pcard .pn b{display:block;line-height:1.35}.pct{font-weight:800;font-size:14px;color:var(--brand2)}.pct.ok{color:var(--ok)}.pct.bad{color:var(--bad)}.pcard.late{border-color:var(--bad)}.pcard.flash{box-shadow:0 0 0 3px var(--gold)}
+.pcard .phd{display:flex;gap:10px;align-items:center}.pcard .phd img,.pcard .noimg{width:52px;height:52px;border-radius:10px;object-fit:cover;flex:0 0 auto;background:var(--gold-soft);display:grid;place-items:center;font-size:22px}.pcard .pn{flex:1;min-width:0}.pcard .pn b{display:block;line-height:1.35}.pct{font-weight:800;font-size:14px;color:var(--brand2)}.pct.ok{color:var(--ok)}.pct.bad{color:var(--bad)}.pcard.late{border-color:var(--bad)}.pcard.flash{box-shadow:0 0 0 3px var(--gold)}
 .mb{display:block;height:6px;border-radius:9px;background:var(--line);overflow:hidden;flex:1 1 60px}.mb i{display:block;height:100%;background:linear-gradient(90deg,var(--gold),var(--ok));border-radius:9px}.mb.big{margin:10px 0 2px}
 .rqps{display:flex;flex-direction:column;gap:6px;margin-top:10px}.rqpl{display:flex;align-items:center;gap:8px;font:inherit;font-size:13px;text-align:start;border:1px solid var(--line);background:var(--bg,transparent);color:var(--ink);border-radius:10px;padding:7px 10px;cursor:pointer}.rqpl .nm{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rqpl b{font-size:12px;min-width:34px;text-align:end}.rqst{margin-top:6px}
 .nbox{margin-top:10px;border-top:1px dashed var(--line);padding-top:8px}.nbox summary{cursor:pointer;font-weight:700;font-size:13.5px}.nbox .n{background:var(--bad);color:#fff;border-radius:999px;padding:0 7px;font-size:12px;margin-inline-start:4px}
@@ -317,7 +317,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '69';
+const APP_V = '70';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -1415,7 +1415,7 @@ function viewDone() {
       const up = salla[p.sku], img = (up && up.img) || (thumbs[p.sku] || {}).img, b = parseFloat(p.before), a = parseFloat(p.price);
       const off = b > a && a > 0 ? Math.round((1 - a / b) * 100) : 0, url = (up && up.url) || p.links.store || p.links.final;
       h += `<a class="pc" ${url ? `href="${esc(url)}" target="_blank" rel="noopener"` : ''}>
-        <div class="ph">${img ? `<img loading="lazy" src="${esc(img)}" alt="${esc(p.name)}">` : '<span>📦</span>'}${off ? `<b class="off">-${off}%</b>` : ''}${p.ship === 'نعم' ? '<b class="shp">🚚 شحن مجاني</b>' : ''}</div>
+        <div class="phd">${img ? `<img loading="lazy" src="${esc(img)}" alt="${esc(p.name)}">` : '<span>📦</span>'}${off ? `<b class="off">-${off}%</b>` : ''}${p.ship === 'نعم' ? '<b class="shp">🚚 شحن مجاني</b>' : ''}</div>
         <div class="pb"><div class="pn">${esc(p.name)}</div>
         <div class="pp"><bdi class="now">${esc(p.price)}</bdi> <small>ر.س</small>${off ? ` <s><bdi>${esc(p.before)}</bdi></s>` : ''}</div>
         <div class="pm"><span>${esc(p.sku)}</span><span class="st ${up ? (up.status === 'منشور' ? 'ok' : 'wait') : ''}">${up ? (up.status === 'منشور' ? '🟢 على المتجر' : '📝 مسودة على سلة') : '⏳ لسه مترفعش'}</span></div></div></a>`;
@@ -1674,7 +1674,7 @@ function renderList() {
   const card = p => {
     const pct = Math.round(pctOf(p) * 100), img = (thumbs[p.sku] || {}).img, late = isLate(p), ok = /معتمد/.test(p.approve);
     return `<div class="card pcard${late ? ' late' : ''}" id="pc-${esc(p.sku)}">
-    <div class="ph">${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : '<span class="noimg">📦</span>'}<div class="pn"><b>${esc(p.name)}</b><div class="k">${esc(p.sku)} • ${esc((p.cat || '').split('›').pop().trim())}${p.price ? ' • <bdi>' + esc(p.price) + '</bdi> ر.س' : ''}${p.profit ? ` • ربح <bdi dir="ltr" style="color:${parseFloat(p.profit) < 0 ? 'var(--bad)' : 'var(--ok)'}">${esc(p.profit)}</bdi>` : ''}${p.ship === 'نعم' ? ' • 🚚' : ''}</div></div><span class="pct ${ok ? 'ok' : late ? 'bad' : ''}">${ok ? '✅' : pct + '%'}</span></div>
+    <div class="phd">${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : '<span class="noimg">📦</span>'}<div class="pn"><b>${esc(p.name)}</b><div class="k">${esc(p.sku)} • ${esc((p.cat || '').split('›').pop().trim())}${p.price ? ' • <bdi>' + esc(p.price) + '</bdi> ر.س' : ''}${p.profit ? ` • ربح <bdi dir="ltr" style="color:${parseFloat(p.profit) < 0 ? 'var(--bad)' : 'var(--ok)'}">${esc(p.profit)}</bdi>` : ''}${p.ship === 'نعم' ? ' • 🚚' : ''}</div></div><span class="pct ${ok ? 'ok' : late ? 'bad' : ''}">${ok ? '✅' : pct + '%'}</span></div>
     <div class="mb big"><i style="width:${pct}%"></i></div>
     <div class="steps">${steps(p)}</div>
     ${p.where && !ok ? `<div class="k" style="margin-top:6px">📍 ${esc(p.where)}${late ? ` <span style="color:var(--bad)">• ⏰ واقف ${Math.floor((Date.now() - p.since) / 864e5)} يوم</span>` : ''}</div>` : ''}
