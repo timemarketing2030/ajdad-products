@@ -323,7 +323,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '77';
+const APP_V = '78';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -1752,8 +1752,8 @@ const MYP = {
 function prodsOf(role) { return data.products; }
 function myBtns(p, role) {
   const ok = /معتمد/.test(p.approve), b = [];
-  if (role === 'aliaa') b.push(p.descSt === 'تم' ? link(p.links.descDoc, '✍️ عدّلي في ملف الوصف ↗') : `<button class="go" data-doc="${esc(p.sku)}" data-dkey="aly_doc">✍️ الوصف هنا</button>`);
-  if (role === 'christina') b.push(p.seoSt === 'تم' ? link(p.links.seoDoc, '🔎 عدّلي في ملف السيو ↗') : `<button class="go" data-doc="${esc(p.sku)}" data-dkey="chr_doc">🔎 السيو هنا</button>`);
+  if (role === 'aliaa') b.push(p.descSt === 'تم' ? `<button class="go" data-reopen="${esc(p.sku)}" data-dkey="aly_doc">✏️ عدّلي الوصف هنا</button>` : `<button class="go" data-doc="${esc(p.sku)}" data-dkey="aly_doc">✍️ الوصف هنا</button>`);
+  if (role === 'christina') b.push(p.seoSt === 'تم' ? `<button class="go" data-reopen="${esc(p.sku)}" data-dkey="chr_doc">✏️ عدّلي السيو هنا</button>` : `<button class="go" data-doc="${esc(p.sku)}" data-dkey="chr_doc">🔎 السيو هنا</button>`);
   if (role === 'abdullah') b.push(`<button class="go" data-rv="${esc(p.sku)}">👀 مراجعة السيو</button>`);
   if (role === 'designer') b.push(`<label class="go" style="cursor:pointer"><input type="file" accept="image/*" multiple hidden data-up="${esc(p.sku)}">📸 ارفع صور</label>`);
   if (role === 'rehab') b.push(`<button class="go soft" data-find="${esc(p.sku)}" data-ftab="din_prod">🏪 افتحي في المنتجات</button>`);
