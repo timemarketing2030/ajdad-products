@@ -305,7 +305,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '60';
+const APP_V = '61';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -1518,8 +1518,8 @@ function openApv(sku) { tab = 'approve'; apvFocus = sku; render(); setTimeout(()
 
 /* ---------- ✅ الاعتماد (أبو علي): المنتج كامل في كارت واحد — الصور + البيانات + الملف النهائي (وصف وسيو) ويعدّل فيه ويعتمد ---------- */
 let apvFocus = '', apvEdit = null;
-const galSubs = {};   // 📸 صور المنتج كلها بتتقري لكل منتج لوحده (مش مع الصور المصغّرة بتاعة باقي التطبيق)
-function watchGal(sku) { if (!sku || galSubs[sku]) return; galSubs[sku] = onSnapshot(doc(db, 'thumbs', 'gal_' + sku), d => { if (!d.exists()) return; thumbs['gal:' + sku] = d.data(); if (tab === 'approve' && !apvEdit) { const y = scrollY; render(); scrollTo(0, y); } }, () => {}); }
+const galSubs = {}, gals = {};   // 📸 صور المنتج كلها بتتقري لكل منتج لوحده (مش مع الصور المصغّرة بتاعة باقي التطبيق)
+function watchGal(sku) { if (!sku || galSubs[sku]) return; galSubs[sku] = onSnapshot(doc(db, 'thumbs', 'gal_' + sku), d => { if (!d.exists()) return; gals[sku] = d.data(); if (tab === 'approve' && !apvEdit) { const y = scrollY; render(); scrollTo(0, y); } }, () => {}); }
 const FIN_F = [['subtitle', 'العنوان الفرعي (35 حرف بالكتير)'], ['tags', 'الوسوم'], ['title', 'عنوان صفحة المنتج (Page Title)'], ['url', 'رابط صفحة المنتج (SEO Page URL)', 1], ['mdesc', 'وصف صفحة المنتج (Page Description)'], ['alt', 'Alt الصور'], ['schema', 'السكيما (Schema)', 1]];
 function apvRows() {   // صفوف التسعير اللي «② الفريق خلّص — راجع واعتمد»
   const t = sheets.abu_price; if (!t) return [];
@@ -1559,7 +1559,7 @@ function viewApprove() {
   rows.forEach(({ r, sku, demo: isDemo }) => {
     const p = (data.products || []).find(x => x.sku === sku) || { links: {} }, F = fin[sku], f = (F && F.f) || {}, can = canAll && !isDemo;
     if (isDemo) h += '<div class="card" style="margin-bottom:8px;border-color:var(--gold)">👁 <b>معاينة لشكل الصفحة</b> — ده منتج اتعمد قبل كده، معروض علشان تشوف الشكل بس (مفيش تعديل ولا اعتماد عليه).</div>';
-    const g = thumbs['gal:' + sku], imgs = g && g.gal ? (() => { try { return JSON.parse(g.gal); } catch (e) { return []; } })() : [];
+    const g = gals[sku], imgs = g && g.gal ? (() => { try { return JSON.parse(g.gal); } catch (e) { return []; } })() : [];
     const one = (thumbs[sku] || {}).img, profit = parseFloat(p.profit);
     h += `<div class="card" id="apv-${esc(sku)}" style="margin-bottom:16px${apvFocus === sku ? ';outline:2px solid var(--gold)' : ''}"><div class="apv"><div class="side">`;
     h += imgs.length ? `<div class="gal">${imgs.map((x, k) => `<img class="${k === 0 ? 'big' : ''}" src="${x.src}" data-lb="${sku}|${k}" alt="" title="${k === 0 ? 'الصورة الرئيسية (1)' : 'صورة ' + (k + 1)}">`).join('')}</div><div class="k" style="margin-top:6px">⭐ الكبيرة هي الرئيسية (رقم 1) والباقي بالترتيب • 📸 ${g.n} صورة${g.n > imgs.length ? ' (ظاهر ' + imgs.length + ')' : ''} ${link(p.links.images, 'افتح الفولدر ↗')}</div>`
@@ -1626,7 +1626,7 @@ function bindApprove() {
   });
   root.querySelectorAll('[data-who]').forEach(b => b.onclick = () => { const [sku, n] = b.dataset.who.split('|'), S2 = apvWho[sku] || (apvWho[sku] = new Set()); S2.has(n) ? S2.delete(n) : S2.add(n); b.classList.toggle('on', S2.has(n)); });
   root.querySelectorAll('[data-lb]').forEach(im => im.onclick = () => {
-    const [sku, k] = im.dataset.lb.split('|'), g = thumbs['gal:' + sku]; let L = []; try { L = JSON.parse(g.gal); } catch (e) {} let i = +k;
+    const [sku, k] = im.dataset.lb.split('|'), g = gals[sku]; let L = []; try { L = JSON.parse(g.gal); } catch (e) {} let i = +k;
     const box = document.createElement('div'); box.className = 'lbx';
     const show = () => { box.innerHTML = `<img src="${L[i].src}" alt=""><div style="display:flex;gap:14px;align-items:center"><button class="go soft" data-n="-1">→</button><span style="color:#fff">${i + 1} / ${L.length}</span><button class="go soft" data-n="1">←</button><a href="https://drive.google.com/file/d/${L[i].id}/view" target="_blank" rel="noopener">الصورة بالحجم الكامل ↗</a></div>`; };
     show(); box.onclick = e => { const n = e.target.closest('[data-n]'); if (n) { i = (i + +n.dataset.n + L.length) % L.length; show(); return; } if (e.target === box) box.remove(); };
