@@ -9,7 +9,13 @@ function pushSave_(e) {
   var v = JSON.parse(e.value || '{}'); if (!v.token) return 'مفيش توكن';
   var P = PropertiesService.getScriptProperties(), T = JSON.parse(P.getProperty('PUSH_TOK') || '{}');
   T[v.token] = { email: String(e.by || '').toLowerCase(), at: new Date().toISOString(), ua: String(v.ua || '').slice(0, 60) };
-  P.setProperty('PUSH_TOK', JSON.stringify(T)); return '';
+  P.setProperty('PUSH_TOK', JSON.stringify(T)); try { pushBoard_(); } catch (err) {} return '';
+}
+/** 🔔 مين مفعّل الإشعارات (عدد الأجهزة لكل دور) ← board/push للتطبيق */
+function pushBoard_() {
+  var T = JSON.parse(PropertiesService.getScriptProperties().getProperty('PUSH_TOK') || '{}'), out = {};
+  Object.keys(T).forEach(function (k) { var m = PORTAL_MEMBERS_.filter(function (x) { return x.email.toLowerCase() === T[k].email; })[0]; if (m) out[m.role] = (out[m.role] || 0) + 1; });
+  portalPut_('board/push', { json: JSON.stringify(out), updated: new Date().toISOString() });
 }
 function pushRoleEmails_(roles) {
   return PORTAL_MEMBERS_.filter(function (m) { return roles.indexOf(m.role) !== -1; }).map(function (m) { return m.email.toLowerCase(); });
