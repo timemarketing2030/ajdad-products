@@ -51,6 +51,9 @@ button{font:inherit;cursor:pointer}
 .tabs button.on{color:var(--ink);border-bottom-color:var(--gold)}
 .tabs .n{display:inline-block;min-width:20px;padding:0 6px;margin-inline-start:6px;border-radius:999px;background:var(--gold-soft);color:var(--gold);font-size:12px;line-height:20px;text-align:center}
 main{padding:18px 0 60px}
+.nbox{margin-top:10px;border-top:1px dashed var(--line);padding-top:8px}.nbox summary{cursor:pointer;font-weight:700;font-size:13.5px}.nbox .n{background:var(--bad);color:#fff;border-radius:999px;padding:0 7px;font-size:12px;margin-inline-start:4px}
+.nitem{border-bottom:1px solid var(--line);padding:8px 0;font-size:13.5px}.ntext{white-space:pre-wrap;margin:4px 0}.nsts{display:flex;flex-wrap:wrap;gap:6px}.nst{font-size:12px;border-radius:999px;padding:2px 9px;border:1px solid var(--line)}.nst.ok{color:var(--ok);border-color:var(--ok)}.nst.w{color:#b7791f;border-color:#b7791f}.nst.bad{color:var(--bad);border-color:var(--bad)}
+.nform{display:flex;flex-direction:column;gap:8px;margin-top:8px}.nform textarea{border:1px solid var(--line);border-radius:10px;padding:8px 10px;font:inherit;background:var(--card);color:var(--ink)}.nform .go{align-self:flex-start}
 .subtabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}.subtabs button{font:inherit;font-size:13.5px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:6px 14px;cursor:pointer}.subtabs button.on{background:var(--gold-soft);border-color:var(--gold);font-weight:700}
 .viewas{display:flex;align-items:center;gap:8px;background:var(--gold-soft);border:1px solid var(--gold);color:var(--ink);border-radius:var(--r);padding:8px 12px;margin-bottom:14px;font-size:14px}
 .viewas select{margin-inline-start:auto;font:inherit;border:1px solid var(--line);border-radius:8px;padding:4px 8px;background:var(--card);color:var(--ink)}
@@ -310,7 +313,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '65';
+const APP_V = '66';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -486,11 +489,13 @@ function tasksFor(role) {
   const ME = FIXWHO[role];
   if (ME) (data.products || []).filter(p => p.fix && fixParse(p.fix).who.includes(ME)).forEach(p => {
     const f = fixParse(p.fix), t = { kind: 'prod', title: '🔁 أبو علي طالب تعديل', name: p.name, meta: p.sku + (p.cat ? ' • ' + p.cat : ''), warn: '📝 ' + (f.text || 'مطلوب تعديل'), tone: 'bad' };
-    if (role === 'aliaa') { if (p.descSt === 'تم') t.links = [[p.links.descDoc, '✍️ عدّلي في ملف الوصف']]; else { t.doc = p.sku; t.dkey = 'aly_doc'; } }
-    if (role === 'christina') { if (p.seoSt === 'تم') t.links = [[p.links.seoDoc, '🔎 عدّلي في ملف السيو']]; else { t.doc = p.sku; t.dkey = 'chr_doc'; } }
-    if (role === 'abdullah') t.rv = p.sku;
-    if (role === 'designer') t.up = p.sku;
-    if (role === 'rehab') { t.find = p.sku; t.ftab = 'din_prod'; t.flabel = 'افتحي في المنتجات'; }
+    fixActs(t, p, role); T.unshift(t);
+  });
+  // 📝 ملاحظات إسلام / أبو علي / أبو فهد ← فوق خالص لحد ما يدوس «خلصت التعديل»
+  notes.filter(n => !n.closed && n.to.includes(role) && !(n.done || {})[role]).sort((a, b) => a.at < b.at ? 1 : -1).forEach(n => {
+    const p = (data.products || []).find(x => x.sku === n.sku) || { sku: n.sku, links: {} };
+    const t = { kind: 'prod', title: '📝 ملاحظات ليك — لازم تتعمل', name: n.name || p.name || n.sku || 'ملاحظة عامة', meta: (n.sku ? n.sku + ' • ' : '') + 'من ' + n.from + ' • ' + noteTime(n.at), warn: '📝 ' + n.text, tone: 'bad', nid: n.id };
+    if (n.sku && p.name) fixActs(t, p, role);
     T.unshift(t);
   });
   return T;
@@ -598,6 +603,8 @@ function render() {
   const sd = $('#sd'); if (sd) sd.onchange = e => { sv.done = e.target.checked; paintSheet(); };
   if (tab.startsWith('s:')) paintSheet();
   document.querySelectorAll('[data-doc]').forEach(b => b.onclick = () => { tab = 'd:' + (b.dataset.dkey || 'aly_doc') + ':' + b.dataset.doc; render(); scrollTo(0, 0); });
+  bindNotes(document);
+  if (tab === 'mine' && !viewAs) notes.forEach(n => { if (!n.closed && n.to.includes(me.role) && !(n.seen || {})[me.role]) noteAck(n.id, 'seen'); });   // 👁 فتح التطبيق وشاف الملاحظة ← بيتسجل بالساعة
   bindNewReq(); bindSugg(); bindRule();
   document.querySelectorAll('[data-jump]').forEach(el => el.onclick = () => { const t = document.getElementById(el.dataset.jump); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
   document.querySelectorAll('[data-psel]').forEach(el => el.onclick = () => { const v = el.dataset.psel; progSel = progSel === v ? '' : v; const y = scrollY; render(); scrollTo(0, y); setTimeout(() => { const d = document.querySelector('.dsel'); if (d && progSel) d.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }, 40); });
@@ -837,6 +844,7 @@ function viewMine(role, T) {
   let h = `<h1>${viewAs ? 'مطلوب من ' + esc(who) : 'أهلاً ' + esc(who) + ' 👋'}</h1><p class="sub">${esc(ROLES[role] || '')}${T.length ? ' — عليك ' + T.length + ' حاجة' : ''}</p>`;
   h += notifyBtn();
   if (role === 'abuali') h += rulePanel() + newReqBlock();
+  if (canNote() && role === me.role) h += notesBlock();
   if (me.role === 'admin' && role === 'aliaa') {   // 👁 إسلام: معاينة شكل محرر الوصف على منتج خلصان (للقراءة بس)
     watchSheet('aly_doc');
     const dt = sheets.aly_doc, i0 = dt ? dt.head.findIndex(x => /^🔒 SKU/.test(x)) : -1, busy = T.map(x => x.doc).filter(Boolean);
@@ -871,7 +879,7 @@ function viewMine(role, T) {
         + (t.sugg ? suggPanel(t.sugg) : '')
         + (t.price ? `<div style="flex-basis:100%">${t.price.sugg.length ? '<div class="k" style="margin-bottom:6px">💡 اقتراحات عبدالله — اضغط على اقتراح يتسعّر:</div><div class="cps" style="margin:0 0 8px">' + t.price.sugg.map(n => `<button type="button" class="cp" data-npc="${esc(t.price.code)}" data-npn="${esc(n)}">${esc(n)}</button>`).join('') + '</div>' : ''}<button class="go" data-npc="${esc(t.price.code)}" data-npn="">💰 سعّر منتج للطلب ده</button></div>` : '')
         + (t.catPick ? `<select class="sq" style="flex-basis:100%" data-catpick="${esc(JSON.stringify(t.catPick))}"><option value="">🗂️ اختار القسم…</option>${[...new Set((data.cats || []))].sort().map(c => `<option>${esc(c)}</option>`).join('')}</select>` : '')
-        + (t.up ? `<label class="dropz" data-drop="${esc(t.up)}"><input type="file" accept="image/*" multiple hidden data-up="${esc(t.up)}"><b>⬆️ اسحب الصور هنا أو اضغط تختارها</b><span>${(thumbs[t.up] || {}).n ? '📸 في الفولدر دلوقتي: ' + thumbs[t.up].n + ' صورة' : 'بتترفع على فولدر المنتج على الدرايف'}</span></label><span class="dst" style="flex-basis:100%;white-space:normal">${esc(upText(t.up))}</span>` : '') + (t.rv ? `<button class="go" data-rv="${esc(t.rv)}">👀 راجع السيو هنا</button>` : '') + (t.apv ? `<button class="go" data-apv="${esc(t.apv)}">🔍 افتح المنتج كامل واعتمده</button>` : '') + (t.doc ? `<button class="go" data-doc="${esc(t.doc)}" data-dkey="${t.dkey || 'aly_doc'}">${t.docBtn || DOCS[t.dkey || 'aly_doc'].btn}</button>` : '') + acts + (t.find && !t.doc && !t.rv ? `<button class="go soft" data-find="${esc(t.find)}" data-ftab="${esc(t.ftab || 'abu_price')}">${esc(t.flabel || 'افتح في التسعير')}</button>` : '')
+        + (t.up ? `<label class="dropz" data-drop="${esc(t.up)}"><input type="file" accept="image/*" multiple hidden data-up="${esc(t.up)}"><b>⬆️ اسحب الصور هنا أو اضغط تختارها</b><span>${(thumbs[t.up] || {}).n ? '📸 في الفولدر دلوقتي: ' + thumbs[t.up].n + ' صورة' : 'بتترفع على فولدر المنتج على الدرايف'}</span></label><span class="dst" style="flex-basis:100%;white-space:normal">${esc(upText(t.up))}</span>` : '') + (t.rv ? `<button class="go" data-rv="${esc(t.rv)}">👀 راجع السيو هنا</button>` : '') + (t.apv ? `<button class="go" data-apv="${esc(t.apv)}">🔍 افتح المنتج كامل واعتمده</button>` : '') + (t.doc ? `<button class="go" data-doc="${esc(t.doc)}" data-dkey="${t.dkey || 'aly_doc'}">${t.docBtn || DOCS[t.dkey || 'aly_doc'].btn}</button>` : '') + (t.reopen ? `<button class="go" data-reopen="${esc(t.reopen)}" data-dkey="${t.dkey}">✏️ ${t.dkey === 'chr_doc' ? 'افتحي السيو' : 'افتحي الوصف'} للتعديل هنا</button>` : '') + acts + (t.nid ? `<button class="go" data-ndone="${esc(t.nid)}">✅ خلصت التعديل</button>` : '') + (t.find && !t.doc && !t.rv ? `<button class="go soft" data-find="${esc(t.find)}" data-ftab="${esc(t.ftab || 'abu_price')}">${esc(t.flabel || 'افتح في التسعير')}</button>` : '')
         + (t.link ? `<a class="go${t.acts ? ' soft' : ''}" href="${esc(t.link)}" target="_blank" rel="noopener">افتح ↗</a>` : '') + '</div></div>';
     });
     h += '</div>';
@@ -918,6 +926,10 @@ function viewDoc() {
     const s = docState(d.t, r, d.I.val, /^🔗 هيبرة جديدة/.test(key));
     h += `<div class="df"><label>${esc(key)}</label><textarea data-dr="${r.r}" rows="1" dir="auto" ${can ? '' : 'disabled'}>${esc(s.value)}</textarea><div class="dfoot">${hint ? `<small>${esc(hint)}</small>` : ''}<span data-ds="${r.r}">${docTag(s)}</span></div></div>`;
   });
+  if (can && pr) {   // ✅ خلصت ← «تم» (نفس اللي بيحصل في الشيت: لو التشيك ناقص بيرجع السبب)
+    const iS = pr.head.findIndex(x => /^🔒 SKU/.test(x)), iSt = pr.head.findIndex(x => /^✏️ الحالة/.test(x)), rr = pr.rows.find(x => cv(x, iS) === sku), pe = rr && myEdits[D.prod + '|' + rr.r + '|' + pr.colIdx[iSt]];
+    h += `<div class="row2" style="margin-top:14px;gap:8px;flex-wrap:wrap">${pe ? `<span class="${/conflict|error/.test(pe.status) ? 'emsg' : 'dst'}" style="flex-basis:100%">${/conflict|error/.test(pe.status) ? '⚠️ ' + esc(pe.msg || 'متسجلش') : pe.status === 'applied' ? '✓ اتسجل «' + esc(pe.value) + '»' : '⏳ بيتسجل «' + esc(pe.value) + '»…'}</span>` : ''}<button class="go" data-docdone="${esc(sku)}" data-dkey="${key}">✅ خلصت — علّم «تم»</button></div>`;
+  }
   return h + '</div>';
 }
 /* ---------- 👀 مراجعة سيو كرستينا جوه التطبيق (عبدالله) — نفس خانات تاب «مراجعة السيو» ---------- */
@@ -1344,6 +1356,7 @@ function viewProgress() {
     <div class="dttl">المنتجات اللي في الطريق واقفة فين</div>
     <div class="dflow">${STAGES.map((s, i) => `<div class="dstep${at[i] ? ' on' : ''}${progSel === 's' + i ? ' sel' : ''}" data-psel="s${i}"><b>${at[i]}</b><span>${s[0]}</span></div>`).join('<i>‹</i>')}<i>‹</i><div class="dstep done${progSel === 'done' ? ' sel' : ''}" data-psel="done"><b>${live}</b><span>✓ خلص</span></div></div>
     ${/^c:/.test(progSel) ? '' : progList(P)}
+    ${notesBlock()}
     ${lateBlock(P)}
     <div class="dttl">الأقسام <small style="opacity:.6;font-weight:400">— اضغط على قسم أو مرحلة تشوف منتجاتها</small></div><div class="dcats">`;
   const by = {}; P.forEach(p => (by[p.cat || 'من غير قسم'] = by[p.cat || 'من غير قسم'] || []).push(p));
@@ -1476,6 +1489,85 @@ function viewReqs() {
   });
   return h;
 }
+/* 🔓 تعديل جزء خلصان (حالته «تم») جوه التطبيق: الحالة بترجع «جاري» ← نفس الفورم ونفس التشيك، ولما تخلص بتعلّم «تم» تاني (وكرستينا بيجيلها «الوصف اتعدّل» لوحده) */
+function fixActs(t, p, role) {
+  if (role === 'aliaa') { if (p.descSt === 'تم') { t.reopen = p.sku; t.dkey = 'aly_doc'; t.links = [[p.links.descDoc, '📄 ملف الدوكس']]; } else { t.doc = p.sku; t.dkey = 'aly_doc'; } }
+  if (role === 'christina') { if (p.seoSt === 'تم') { t.reopen = p.sku; t.dkey = 'chr_doc'; t.links = [[p.links.seoDoc, '📄 ملف الدوكس']]; } else { t.doc = p.sku; t.dkey = 'chr_doc'; } }
+  if (role === 'abdullah') t.rv = p.sku;
+  if (role === 'designer') t.up = p.sku;
+  if (role === 'rehab') { t.find = p.sku; t.ftab = 'din_prod'; t.flabel = 'افتحي في المنتجات'; }
+  return t;
+}
+const cv = (r, i) => i < 0 || !r ? '' : String((Array.isArray(r.c[i]) ? r.c[i][0] : r.c[i]) ?? '').trim();
+async function docStatusRow(dkey, sku) {
+  const D = DOCS[dkey]; watchSheet(D.prod);
+  for (let k = 0; k < 25 && !sheets[D.prod]; k++) await new Promise(r => setTimeout(r, 300));
+  const t = sheets[D.prod]; if (!t) return null;
+  const iS = t.head.findIndex(h => /^🔒 SKU/.test(h)), iSt = t.head.findIndex(h => /^✏️ الحالة/.test(h));
+  const r = t.rows.find(x => cv(x, iS) === sku);
+  return r && iSt >= 0 ? { D, t, r, iSt, cur: cv(r, iSt) } : null;
+}
+async function reopenDoc(sku, dkey) {
+  const x = await docStatusRow(dkey, sku);
+  if (!x) return toast('مش لاقي المنتج في الشيت — حدّث الصفحة وجرب تاني');
+  if (x.cur === 'تم') { await saveEdit(x.D.prod, x.r, x.iSt, x.cur, 'جاري'); toast('🔓 اتفتح للتعديل — الفورم بيجهز خلال دقيقة أو اتنين'); }
+  tab = 'd:' + dkey + ':' + sku; render(); scrollTo(0, 0);
+}
+async function docDone(sku, dkey) {
+  const x = await docStatusRow(dkey, sku);
+  if (!x) return toast('مش لاقي المنتج في الشيت — حدّث الصفحة وجرب تاني');
+  if (x.cur === 'تم') return toast('✓ متعلّم «تم» خلاص');
+  await saveEdit(x.D.prod, x.r, x.iSt, x.cur, 'تم'); toast('⏳ بيتسجل «تم» — لو التشيك فيه حاجة ناقصة هيرجعلك السبب');
+  render();
+}
+/* 📝 الملاحظات */
+let notes = [], unsubNotes = null;
+const nSel = {}, nAckSent = {};
+const NOTE_TO = { aliaa: 'عليا', christina: 'كرستينا', abdullah: 'عبدالله', designer: 'أحمد', rehab: 'رحاب', abuali: 'أبو علي' };
+const noteTime = iso => { try { return new Date(iso).toLocaleString('ar-EG', { weekday: 'short', hour: 'numeric', minute: '2-digit' }); } catch (e) { return ''; } };
+const canNote = () => !viewAs && ['admin', 'abuali', 'owner'].includes(me.role);
+function noteStatus(n) {
+  return n.to.map(r => { const d = (n.done || {})[r], s = (n.seen || {})[r];
+    return `<span class="nst ${d ? 'ok' : s ? 'w' : 'bad'}">${esc(NOTE_TO[r] || NAMES[r] || r)}: ${d ? '✅ خلّص ' + esc(noteTime(d)) : s ? '👁 شافها ' + esc(noteTime(s)) + ' — لسه ما خلصش' : '⏳ لسه ما فتحش'}</span>`; }).join('');
+}
+function noteItem(n, withProd) {
+  return `<div class="nitem"><div><b>${withProd ? esc(n.name || n.sku || 'ملاحظة عامة') + ' — ' : ''}من ${esc(n.from)}</b> <span class="k">${esc(noteTime(n.at))}</span>${n.closed ? ' <span class="k">• اتقفلت</span>' : ''}</div><div class="ntext">${esc(n.text)}</div><div class="nsts">${noteStatus(n)}</div></div>`;
+}
+function noteBox(p) {
+  if (!canNote()) return '';
+  const L = notes.filter(n => n.sku === p.sku), open = L.filter(n => !n.closed && n.to.some(r => !(n.done || {})[r])).length;
+  const sel = nSel[p.sku] = nSel[p.sku] || new Set();
+  const who = Object.keys(NOTE_TO).filter(r => r !== me.role);
+  return `<details class="nbox"${L.length && open ? ' open' : ''}><summary>📝 ملاحظة على الشغل${open ? ` <span class="n">${open} مفتوحة</span>` : ''}</summary>${L.map(n => noteItem(n)).join('')}
+    <div class="nform"><div class="cps">${who.map(r => `<button type="button" class="cp${sel.has(r) ? ' on' : ''}" data-nto="${esc(p.sku)}|${r}">${NOTE_TO[r]}</button>`).join('')}</div>
+    <textarea data-ntext="${esc(p.sku)}" rows="2" dir="auto" placeholder="اكتب الملاحظة بالظبط — هتوصله إشعار وتظهر فوق خالص في «مطلوب مني» لحد ما يخلّصها"></textarea>
+    <button class="go" data-nsend="${esc(p.sku)}" data-nname="${esc(p.name)}">📨 ابعت الملاحظة</button></div></details>`;
+}
+function notesBlock() {   // للي بيبعت: كل الملاحظات المفتوحة مين شافها ومين خلّصها
+  const mine = me.role === 'admin' || me.role === 'owner' ? notes : notes.filter(n => n.fromRole === me.role);
+  const L = mine.filter(n => !n.closed && n.to.some(r => !(n.done || {})[r])).sort((a, b) => a.at < b.at ? 1 : -1);
+  if (!L.length) return '';
+  return `<div class="dttl">📝 ملاحظات لسه ما خلصتش (${L.length})</div><div class="card" style="padding:4px 14px;margin-bottom:14px">${L.slice(0, 30).map(n => noteItem(n, true)).join('')}</div>`;
+}
+async function noteSend(sku, name) {
+  const ta = document.querySelector(`textarea[data-ntext="${CSS.escape(sku)}"]`), text = ta ? ta.value.trim() : '', to = [...(nSel[sku] || [])];
+  if (!to.length) return toast('اختار مين الأول');
+  if (!text) return toast('اكتب الملاحظة');
+  try { await addDoc(collection(db, 'edits'), { tab: 'note', row: 0, col: 0, old: '', value: JSON.stringify({ sku, name, to, text }), sig: '[]', by: me.email, at: new Date().toISOString(), status: 'pending' }); ta.value = ''; nSel[sku] = new Set(); toast('📨 اتبعتت — هتوصلهم إشعار خلال دقيقة'); }
+  catch (e) { toast('مقدرتش أبعت: ' + (e.code || e.message)); }
+}
+async function noteAck(id, act) {
+  if (nAckSent[id + act]) return; nAckSent[id + act] = 1;
+  try { await addDoc(collection(db, 'edits'), { tab: 'note_ack', row: 0, col: 0, old: '', value: JSON.stringify({ id, act }), sig: '[]', by: me.email, at: new Date().toISOString(), status: 'pending' }); }
+  catch (e) { delete nAckSent[id + act]; toast('مقدرتش أسجل: ' + (e.code || e.message)); }
+}
+function bindNotes(root) {
+  root.querySelectorAll('[data-nto]').forEach(b => b.onclick = () => { const [sku, r] = b.dataset.nto.split('|'), S = nSel[sku] = nSel[sku] || new Set(); S.has(r) ? S.delete(r) : S.add(r); b.classList.toggle('on', S.has(r)); });
+  root.querySelectorAll('[data-nsend]').forEach(b => b.onclick = () => noteSend(b.dataset.nsend, b.dataset.nname || ''));
+  root.querySelectorAll('[data-ndone]').forEach(b => b.onclick = () => { if (viewAs) return toast('ده بعين حد تاني — هو اللي يدوس'); noteAck(b.dataset.ndone, 'done'); b.outerHTML = '<span class="go wait">⏳ بيتسجل…</span>'; });
+  root.querySelectorAll('[data-reopen]').forEach(b => b.onclick = () => reopenDoc(b.dataset.reopen, b.dataset.dkey || 'aly_doc'));
+  root.querySelectorAll('[data-docdone]').forEach(b => b.onclick = () => docDone(b.dataset.docdone, b.dataset.dkey || 'aly_doc'));
+}
 const FIXWHO = { aliaa: 'عليا', christina: 'كرستينا', designer: 'أحمد', rehab: 'رحاب', abdullah: 'عبدالله' };
 function fixParse(note) { const m = String(note || '').match(/^↩️\s*([^:]+):\s*([\s\S]*)$/); return m ? { who: m[1].split(/\s*[+،,]\s*/).map(x => x.trim()).filter(Boolean), text: m[2].trim() } : { who: [], text: String(note || '').trim() }; }
 const apvWho = {};
@@ -1486,8 +1578,8 @@ const MYDONE = {
 };
 function editList(role) { const d = MYDONE[role]; return d && data ? (data.products || []).filter(p => !/معتمد|مرفوض/.test(p.approve) && d[0](p)) : []; }
 function editBtn(p, role) {
-  if (role === 'aliaa') return link(p.links.descDoc, '✍️ عدّلي الوصف') || '';
-  if (role === 'christina') return link(p.links.seoDoc, '🔎 عدّلي السيو') || '';
+  if (role === 'aliaa') return `<button class="go" data-reopen="${esc(p.sku)}" data-dkey="aly_doc">✏️ عدّلي الوصف هنا</button>${link(p.links.descDoc, '📄 الدوكس')}`;
+  if (role === 'christina') return `<button class="go" data-reopen="${esc(p.sku)}" data-dkey="chr_doc">✏️ عدّلي السيو هنا</button>${link(p.links.seoDoc, '📄 الدوكس')}`;
   if (role === 'abdullah') return `<button class="go" data-rv="${esc(p.sku)}">👀 عدّل المراجعة</button>`;
   if (role === 'designer') return `<label class="go" style="cursor:pointer"><input type="file" accept="image/*" multiple hidden data-up="${esc(p.sku)}">📸 ضيف / بدّل صور</label>${link(p.links.images, '📁 الفولدر')}`;
   if (role === 'rehab') return `<button class="go" data-find="${esc(p.sku)}" data-ftab="din_prod">🏪 عدّلي في المنتجات</button>`;
@@ -1543,8 +1635,9 @@ function renderList() {
     ${p.where ? `<div class="k" style="margin-top:8px">📍 ${esc(p.where)}</div>` : ''}
     <div class="links">${link(p.links.price, 'التسعير')}${link(p.links.seoDoc, 'ملف السيو')}${link(p.links.descDoc, 'ملف الوصف')}${link(p.links.images, 'الصور')}${link(p.links.final, '📋 الملف النهائي')}${link(p.links.store, 'على المتجر')}</div>
     ${myBtns(p, role)}
+    ${noteBox(p)}
   </div>`).join('') : '<div class="card empty">مفيش منتجات بالفلتر ده</div>';
-  bindCommon(el);
+  bindCommon(el); bindNotes(el);
 }
 
 function bindCommon(root) {
@@ -1729,6 +1822,11 @@ onAuthStateChanged(auth, async u => {
   if (unsubThumbs) { unsubThumbs(); unsubThumbs = null; }
   if (unsubIdx) unsubIdx();
   unsubIdx = onSnapshot(doc(db, 'board', 'tabs'), s => { if (!s.exists()) return; try { tabIndex = JSON.parse(s.data().json); } catch (e) { return; } render(); });
+  unsubNotes = onSnapshot(doc(db, 'board', 'notes'), s => {
+    try { notes = s.exists() ? (JSON.parse(s.data().json).items || []) : []; } catch (e) { return; }
+    const a = document.activeElement; if (a && a.matches && a.matches('textarea,input')) return;   // ما نمسحش اللي بيتكتب
+    render(); if (tab === 'prods') renderList();
+  }, () => {});
   unsub = onSnapshot(doc(db, 'board', 'products'), s => {
     if (!s.exists()) return;
     const d = s.data();

@@ -1,0 +1,66 @@
+/* =====================================================================
+ * 📝 ملاحظات على الشغل (إسلام / أبو علي / أبو فهد ← أي حد في الفريق)
+ *  - التطبيق بيبعت الملاحظة كـ edit (tab='note') ← بتتحفظ في board/notes + إشعار موبايل فوري للي رايحاله
+ *  - اللي رايحاله بيفتح التطبيق ← «شافها» بيتسجل لوحده بالساعة (tab='note_ack', act=seen)
+ *  - لما يخلص بيدوس «خلصت التعديل» ← بيتسجل بالساعة + إشعار للي بعتها
+ *  - كمان «مطلوب تعديل» من صفحة الاعتماد بيبعت إشعار للي اتحدد (fixPush_)
+ * ===================================================================== */
+var NOTE_SENDERS_ = ['admin', 'abuali', 'owner'];
+function noteMember_(email) {
+  email = String(email || '').toLowerCase();
+  return PORTAL_MEMBERS_.filter(function (m) { return m.email.toLowerCase() === email; })[0] || null;
+}
+function noteEdit_(e) {
+  var me = noteMember_(e.by); if (!me) return 'مش من الفريق';
+  var v = {}; try { v = JSON.parse(e.value || '{}'); } catch (err) { return 'بيانات بايظة'; }
+  var B = {}; try { B = JSON.parse(portalGetJson_('board/notes') || '{}'); } catch (err) {}
+  var N = B.items || [], now = new Date().toISOString(), push = null;
+  if (e.tab === 'note') {
+    if (NOTE_SENDERS_.indexOf(me.role) === -1) return 'الملاحظات من إسلام وأبو علي وأبو فهد بس';
+    var to = (v.to || []).filter(function (r) { return /^[a-z]+$/.test(r) && r !== me.role; });
+    var text = String(v.text || '').trim().slice(0, 1500);
+    if (!to.length || !text) return 'اختار مين واكتب الملاحظة';
+    if (N.some(function (x) { return x.id === e._id; })) return '';
+    N.push({ id: e._id, sku: String(v.sku || ''), name: String(v.name || '').slice(0, 120), to: to, text: text, from: me.name, fromRole: me.role, fromEmail: me.email.toLowerCase(), at: e.at || now, seen: {}, done: {} });
+    push = [pushRoleEmails_(to), '📝 ملاحظة من ' + me.name, (v.name ? v.name + ': ' : '') + text.slice(0, 140), 'note-' + e._id];
+  } else {   // note_ack
+    var n = N.filter(function (x) { return x.id === v.id; })[0];
+    if (!n) return 'الملاحظة مش موجودة';
+    if (v.act === 'close') {
+      if (me.email.toLowerCase() !== n.fromEmail && me.role !== 'admin') return 'اللي بعتها بس يقفلها';
+      n.closed = now;
+    } else {
+      if (n.to.indexOf(me.role) === -1) return '';   // حد تاني (إسلام بيشوف بعين حد) ← ما يتسجلش
+      n.seen = n.seen || {}; n.done = n.done || {};
+      if (!n.seen[me.role]) n.seen[me.role] = now;
+      if (v.act === 'done' && !n.done[me.role]) {
+        n.done[me.role] = now;
+        push = [[n.fromEmail], '✅ ' + me.name + ' خلّص ملاحظتك', (n.name ? n.name + ': ' : '') + n.text.slice(0, 120), 'note-done-' + n.id];
+      }
+    }
+  }
+  // نشيل القديم: اللي اتقفل أو كله خلص من أكتر من 14 يوم
+  var cut = Date.now() - 14 * 864e5;
+  N = N.filter(function (x) {
+    var allDone = x.to.every(function (r) { return x.done && x.done[r]; });
+    var t = x.closed || (allDone ? x.to.map(function (r) { return x.done[r]; }).sort().pop() : '');
+    return !t || Date.parse(t) > cut;
+  }).slice(-200);
+  portalPut_('board/notes', { json: JSON.stringify({ items: N }), updated: now });
+  if (push) { try { pushTo_(push[0], push[1], push[2], push[3]); } catch (err) { Logger.log('note push: ' + err); } }
+  return '';
+}
+/** 🔁 «مطلوب تعديل» من الاعتماد ← إشعار فوري للي أبو علي حدده (مرة واحدة لكل ملاحظة) */
+function fixPush_(products) {
+  var P = PropertiesService.getScriptProperties(), raw = P.getProperty('FIX_SENT'), old = JSON.parse(raw || '{}'), cur = {};
+  var R = { 'عليا': 'aliaa', 'كرستينا': 'christina', 'عبدالله': 'abdullah', 'أحمد': 'designer', 'رحاب': 'rehab' };
+  products.forEach(function (p) {
+    if (!p.fix) return;
+    cur[p.sku] = p.fix;
+    if (raw == null || old[p.sku] === p.fix) return;   // أول مرة بنحفظ بس من غير إشعارات
+    var m = String(p.fix).match(/^↩️\s*([^:]+):\s*([\s\S]*)$/), who = m ? m[1].split(/\s*[+،,]\s*/) : [], text = m ? m[2] : p.fix;
+    var roles = who.map(function (w) { return R[w.trim()]; }).filter(Boolean);
+    if (roles.length && !portalNight_()) pushTo_(pushRoleEmails_(roles), '🔁 أبو علي طالب تعديل', p.name + ': ' + String(text).slice(0, 140), 'fix-' + p.sku);
+  });
+  P.setProperty('FIX_SENT', JSON.stringify(cur));
+}
