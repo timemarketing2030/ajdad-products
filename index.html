@@ -51,6 +51,10 @@ button{font:inherit;cursor:pointer}
 .tabs button.on{color:var(--ink);border-bottom-color:var(--gold)}
 .tabs .n{display:inline-block;min-width:20px;padding:0 6px;margin-inline-start:6px;border-radius:999px;background:var(--gold-soft);color:var(--gold);font-size:12px;line-height:20px;text-align:center}
 main{padding:18px 0 60px}
+.segs{display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px;margin-bottom:4px;scrollbar-width:thin}.segs.sm{margin-bottom:10px}.seg{flex:0 0 auto;font:inherit;font-size:13.5px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:7px 14px;cursor:pointer;white-space:nowrap}.seg small{opacity:.65;margin-inline-start:3px}.seg.on{background:var(--brand);color:#fff8ee;border-color:var(--brand)}.segs.sm .seg{font-size:12.5px;padding:5px 12px}.segs.sm .seg.on{background:var(--gold-soft);color:var(--ink);border-color:var(--gold);font-weight:700}
+.pcard .ph{display:flex;gap:10px;align-items:center}.pcard .ph img,.pcard .noimg{width:52px;height:52px;border-radius:10px;object-fit:cover;flex:0 0 auto;background:var(--gold-soft);display:grid;place-items:center;font-size:22px}.pcard .pn{flex:1;min-width:0}.pcard .pn b{display:block;line-height:1.35}.pct{font-weight:800;font-size:14px;color:var(--brand2)}.pct.ok{color:var(--ok)}.pct.bad{color:var(--bad)}.pcard.late{border-color:var(--bad)}.pcard.flash{box-shadow:0 0 0 3px var(--gold)}
+.mb{display:block;height:6px;border-radius:9px;background:var(--line);overflow:hidden;flex:1 1 60px}.mb i{display:block;height:100%;background:linear-gradient(90deg,var(--gold),var(--ok));border-radius:9px}.mb.big{margin:10px 0 2px}
+.rqps{display:flex;flex-direction:column;gap:6px;margin-top:10px}.rqpl{display:flex;align-items:center;gap:8px;font:inherit;font-size:13px;text-align:start;border:1px solid var(--line);background:var(--bg,transparent);color:var(--ink);border-radius:10px;padding:7px 10px;cursor:pointer}.rqpl .nm{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rqpl b{font-size:12px;min-width:34px;text-align:end}.rqst{margin-top:6px}
 .nbox{margin-top:10px;border-top:1px dashed var(--line);padding-top:8px}.nbox summary{cursor:pointer;font-weight:700;font-size:13.5px}.nbox .n{background:var(--bad);color:#fff;border-radius:999px;padding:0 7px;font-size:12px;margin-inline-start:4px}
 .nitem{border-bottom:1px solid var(--line);padding:8px 0;font-size:13.5px}.ntext{white-space:pre-wrap;margin:4px 0}.nsts{display:flex;flex-wrap:wrap;gap:6px}.nst{font-size:12px;border-radius:999px;padding:2px 9px;border:1px solid var(--line)}.nst.ok{color:var(--ok);border-color:var(--ok)}.nst.w{color:#b7791f;border-color:#b7791f}.nst.bad{color:var(--bad);border-color:var(--bad)}
 .nform{display:flex;flex-direction:column;gap:8px;margin-top:8px}.nform textarea{border:1px solid var(--line);border-radius:10px;padding:8px 10px;font:inherit;background:var(--card);color:var(--ink)}.nform .go{align-self:flex-start}
@@ -313,7 +317,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '68';
+const APP_V = '69';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -566,6 +570,9 @@ function render() {
   $('#view').innerHTML = h;
   try { const on = document.querySelector('#tabs .on'); if (on) on.scrollIntoView({ block: 'nearest', inline: 'center' }); } catch (e) {}
   gulfify($('#view')); gulfify($('#tabs'));
+  document.querySelectorAll('[data-rqc]').forEach(b => b.onclick = () => { rqCat = b.dataset.rqc; render(); });
+  document.querySelectorAll('[data-rqs]').forEach(b => b.onclick = () => { rqSt = b.dataset.rqs; render(); });
+  document.querySelectorAll('[data-gop]').forEach(b => b.onclick = () => { ui.q = b.dataset.gop; ui.cat = ''; ui.st = 'all'; ui.stSet = 1; ui.jump = b.dataset.gop; tab = 'prods'; render(); renderList(); scrollTo(0, 0); });
   document.querySelectorAll('#view .subtabs button[data-t]').forEach(b => b.onclick = () => { tab = b.dataset.t; render(); if (tab === 'prods') renderList(); });
   const va = $('#va'); if (va) va.onchange = e => { viewAs = e.target.value; tab = !viewAs ? (me.role === 'owner' ? 'progress' : 'team') : viewAs === 'owner' ? 'progress' : 'mine'; render(); };
   const q = $('#fq'); if (q) { q.oninput = e => { ui.q = e.target.value; renderList(); }; }
@@ -1472,23 +1479,30 @@ function viewSalla() {
   }
   return h;
 }
-function viewReqs() {
-  const R = data.requests, by = {};
-  R.forEach(r => (by[r.path || 'من غير قسم'] = by[r.path || 'من غير قسم'] || []).push(r));
-  let h = `<h1>الطلبات</h1><p class="sub">${R.length} طلب — كل طلب بيعدّي على عبدالله وكرستينا وبعدين أبو علي يسعّر</p>`;
-  Object.keys(by).sort((a, b) => by[a].every(r => /اتعمل منه/.test(r.stage)) - by[b].every(r => /اتعمل منه/.test(r.stage))).forEach(cat => {
-    const L = by[cat], nd = L.filter(r => /اتعمل منه/.test(r.stage)).length;
-    h += `<div class="catttl">📁 ${esc(cat)} <span class="k">— ${L.length} طلب${nd ? ' • ✅ ' + nd + ' خلص' : ''}</span></div><div class="cards">`;
-    L.forEach(r => {
-      h += `<div class="card"><div class="row"><b>${esc(r.name || '—')}</b><span class="spacer"></span><span class="k">${esc(r.code)}</span></div>`
-        + (r.notes ? `<div class="k" style="margin-top:4px">📝 ${esc(r.notes)}</div>` : '')
-        + `<div class="steps">${reqSteps(r)}</div><div class="k" style="margin-top:8px">${esc(r.stage)}</div>`
-        + (data.products || []).filter(p => p.req === r.code).map(p => `<div class="rqp"><div class="row"><b>📦 ${esc(p.name)}</b><span class="spacer"></span><span class="k">${esc(p.sku)}</span></div><div class="steps">${steps(p)}</div>${p.where ? `<div class="k">${esc(p.where)}</div>` : ''}<div class="links">${link(p.links.descDoc, '✍️ الوصف')}${link(p.links.seoDoc, '🔎 السيو')}${link(p.links.images, '📸 الصور')}${link(p.links.final, '📋 الملف النهائي')}</div></div>`).join('')
-        + `<div class="links">${link(r.links.abu, 'أبو علي')}${link(r.links.abd, 'عبدالله')}${link(r.links.chr, 'كرستينا')}${link(r.links.price, 'التسعير')}</div></div>`;
-    });
-    h += '</div>';
+let rqCat = '', rqSt = 'w';
+function viewReqs() {   // 📋 الطلبات: قسم قسم (أزرار فوق) بدل ليستة طويلة
+  const R = data.requests || [], P = data.products || [];
+  const isDone = r => /اتعمل منه/.test(r.stage), cnt = {};
+  R.forEach(r => { const c = r.path || 'من غير قسم'; cnt[c] = cnt[c] || { n: 0, d: 0 }; cnt[c].n++; if (isDone(r)) cnt[c].d++; });
+  const cats = Object.keys(cnt).sort((a, b) => (cnt[a].n === cnt[a].d) - (cnt[b].n === cnt[b].d) || cnt[b].n - cnt[a].n);
+  if (rqCat && !cnt[rqCat]) rqCat = '';
+  const inCat = R.filter(r => !rqCat || (r.path || 'من غير قسم') === rqCat);
+  const L = inCat.filter(r => rqSt === 'all' || (rqSt === 'd' ? isDone(r) : !isDone(r)));
+  const nW = inCat.filter(r => !isDone(r)).length, nD = inCat.length - nW;
+  let h = `<h1>📋 الطلبات</h1><p class="sub">${R.length} طلب — كل طلب بيعدّي على عبدالله وكرستينا وبعدين أبو علي يسعّر ويتعمل منه منتجات</p>
+    <div class="segs">${[['', 'الكل', R.length, R.filter(isDone).length]].concat(cats.map(c => [c, c.split('›').pop().trim(), cnt[c].n, cnt[c].d])).map(([k, l, n, d]) => `<button class="seg${rqCat === k ? ' on' : ''}" data-rqc="${esc(k)}" title="${esc(k)}">${esc(l)} <small>${d}/${n}</small></button>`).join('')}</div>
+    <div class="segs sm">${[['w', '⏳ لسه شغالة', nW], ['d', '✅ اتعمل منها منتجات', nD], ['all', 'الكل', inCat.length]].map(([k, l, n]) => `<button class="seg${rqSt === k ? ' on' : ''}" data-rqs="${k}">${l} <small>${n}</small></button>`).join('')}</div>`;
+  if (!L.length) return h + '<div class="card empty">👌 مفيش طلبات هنا</div>';
+  h += '<div class="cards">';
+  L.forEach(r => {
+    const PP = P.filter(p => p.req === r.code);
+    h += `<div class="card rq"><div class="row"><b>${esc(r.name || '—')}</b><span class="spacer"></span><span class="k">${esc(r.code)}</span></div>`
+      + `<div class="k" style="margin-top:2px">${esc((r.path || '').split('›').pop().trim())}${r.notes ? ' • 📝 ' + esc(r.notes) : ''}</div>`
+      + `<div class="steps">${reqSteps(r)}</div><div class="k rqst">${esc(r.stage)}</div>`
+      + (PP.length ? `<div class="rqps">${PP.map(p => { const pc = Math.round(pctOf(p) * 100); return `<button class="rqpl" data-gop="${esc(p.sku)}"><span class="nm">📦 ${esc(p.name)}</span><span class="k">${esc(p.sku)}</span><span class="mb"><i style="width:${pc}%"></i></span><b>${pc}%</b></button>`; }).join('')}</div>` : '')
+      + `<div class="links">${link(r.links.abu, 'أبو علي')}${link(r.links.abd, 'عبدالله')}${link(r.links.chr, 'كرستينا')}${link(r.links.price, 'التسعير')}</div></div>`;
   });
-  return h;
+  return h + '</div>';
 }
 /* 🔓 تعديل جزء خلصان (حالته «تم») جوه التطبيق: الحالة بترجع «جاري» ← نفس الفورم ونفس التشيك، ولما تخلص بتعلّم «تم» تاني (وكرستينا بيجيلها «الوصف اتعدّل» لوحده) */
 function fixActs(t, p, role) {
@@ -1634,32 +1648,47 @@ function myBtns(p, role) {
   if (role === 'abuali' && /جاهز/.test(p.ready) && !/⏳/.test(p.ready) && !/معتمد|مرفوض/.test(p.approve)) b.push(`<button class="go" data-apv="${esc(p.sku)}">✅ راجع واعتمد</button>`);
   return role === 'abuali' && b.length && !ok ? `<div class="mybtns">${b.join('')}</div>` : '';
 }
-function viewProds(role) {
-  const P = prodsOf(role), mineOnly = false;
-  if (mineOnly && !ui.stSet) { ui.st = 'w'; ui.stSet = 1; }
-  const cats = [...new Set(P.map(p => p.cat).filter(Boolean))];
-  return `<h1>${mineOnly ? '📦 منتجاتي' : 'المنتجات'}</h1><p class="sub">${mineOnly ? P.length + ' منتج عدّى عليك — تقدر تعدّل فيهم لحد ما أبو علي يعتمدهم' : P.length + ' منتج — حالة كل منتج عند كل واحد في الفريق'}</p>
-    <div class="filters"><input id="fq" placeholder="🔎 دوّر بالاسم أو SKU" value="${esc(ui.q)}">
-    <select id="fc"><option value="">كل الأقسام</option>${cats.map(c => `<option ${ui.cat === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
-    <select id="fs"><option value="">كل الحالات</option><option value="w" ${ui.st === 'w' ? 'selected' : ''}>لسه شغال</option><option value="a" ${ui.st === 'a' ? 'selected' : ''}>اتعمد</option></select></div>
-    <div class="cards" id="plist"></div>`;
+function viewProds(role) {   // 📦 المنتجات: أزرار الأقسام والحالة فوق ← كروت مرتبة (الشغال الأول)
+  const P = prodsOf(role) || [];
+  const cats = [...new Set(P.map(p => p.cat).filter(Boolean))].sort((a, b) => P.filter(p => p.cat === b).length - P.filter(p => p.cat === a).length);
+  if (ui.cat && !cats.includes(ui.cat)) ui.cat = '';
+  if (!ui.stSet) { ui.st = 'w'; ui.stSet = 1; }
+  if (!unsubThumbs) unsubThumbs = onSnapshot(query(collection(db, 'thumbs'), where('img', '>', '')), s => { const m = {}; s.docs.forEach(d => { const x = d.data(); m[x.sku || d.id] = x; }); thumbs = m; if (tab === 'prods') renderList(); }, () => {});
+  return `<h1>📦 المنتجات</h1><p class="sub">${P.length} منتج — اضغط على قسم أو حالة، أو دوّر بالاسم</p>
+    <div class="filters"><input id="fq" placeholder="🔎 دوّر بالاسم أو SKU" value="${esc(ui.q)}"></div>
+    <div class="segs" id="pcats"></div><div class="segs sm" id="psts"></div>
+    <div id="plist"></div>`;
 }
+const isLate = p => pctOf(p) < 1 && p.since && Date.now() - p.since > 2 * 864e5 && !/معتمد/.test(p.approve || '');
 function renderList() {
   const el = $('#plist'); if (!el) return;
-  const q = ui.q.trim().toLowerCase();
-  const role = viewAs || me.role;
-  const L = prodsOf(role).filter(p => (!q || (p.name + ' ' + p.sku).toLowerCase().includes(q)) && (!ui.cat || p.cat === ui.cat)
-    && (!ui.st || (ui.st === 'a' ? /معتمد/.test(p.approve) : !/معتمد|مرفوض/.test(p.approve))));
-  el.innerHTML = L.length ? L.map(p => `<div class="card">
-    <div class="row"><b>${esc(p.name)}</b><span class="spacer"></span><span class="k">${esc(p.sku)}</span></div>
-    <div class="row k" style="margin-top:2px">${esc(p.cat)}${p.price ? ' • <bdi>' + esc(p.price) + '</bdi> ر.س' : ''}${p.profit ? ` • ربح <bdi dir="ltr" style="color:${parseFloat(p.profit) < 0 ? 'var(--bad)' : 'var(--ok)'}">${esc(p.profit)}</bdi>` : ''}${p.ship === 'نعم' ? ' • 🚚 شحن مجاني' : ''}</div>
+  const q = ui.q.trim().toLowerCase(), role = viewAs || me.role, A = prodsOf(role) || [];
+  const byQ = A.filter(p => !q || (p.name + ' ' + p.sku).toLowerCase().includes(q));
+  const cats = [...new Set(A.map(p => p.cat).filter(Boolean))].sort((a, b) => A.filter(p => p.cat === b).length - A.filter(p => p.cat === a).length);
+  const inCat = byQ.filter(p => !ui.cat || p.cat === ui.cat);
+  const ST = { w: [p => !/معتمد|مرفوض/.test(p.approve), '⏳ لسه شغال'], late: [isLate, '⏰ متأخر'], a: [p => /معتمد/.test(p.approve), '✅ اتعمد'], all: [() => true, 'الكل'] };
+  const pc = $('#pcats'), ps = $('#psts');
+  if (pc) pc.innerHTML = [['', 'كل الأقسام']].concat(cats.map(c => [c, c.split('›').pop().trim()])).map(([k, l]) => { const n = byQ.filter(p => !k || p.cat === k).length; return `<button class="seg${ui.cat === k ? ' on' : ''}" data-pc="${esc(k)}" title="${esc(k)}">${esc(l)} <small>${n}</small></button>`; }).join('');
+  if (ps) ps.innerHTML = Object.keys(ST).map(k => `<button class="seg${ui.st === k ? ' on' : ''}" data-ps="${k}">${ST[k][1]} <small>${inCat.filter(ST[k][0]).length}</small></button>`).join('');
+  const L = inCat.filter((ST[ui.st] || ST.all)[0]).sort((a, b) => pctOf(a) - pctOf(b) || (b.since || 0) - (a.since || 0));
+  const card = p => {
+    const pct = Math.round(pctOf(p) * 100), img = (thumbs[p.sku] || {}).img, late = isLate(p), ok = /معتمد/.test(p.approve);
+    return `<div class="card pcard${late ? ' late' : ''}" id="pc-${esc(p.sku)}">
+    <div class="ph">${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : '<span class="noimg">📦</span>'}<div class="pn"><b>${esc(p.name)}</b><div class="k">${esc(p.sku)} • ${esc((p.cat || '').split('›').pop().trim())}${p.price ? ' • <bdi>' + esc(p.price) + '</bdi> ر.س' : ''}${p.profit ? ` • ربح <bdi dir="ltr" style="color:${parseFloat(p.profit) < 0 ? 'var(--bad)' : 'var(--ok)'}">${esc(p.profit)}</bdi>` : ''}${p.ship === 'نعم' ? ' • 🚚' : ''}</div></div><span class="pct ${ok ? 'ok' : late ? 'bad' : ''}">${ok ? '✅' : pct + '%'}</span></div>
+    <div class="mb big"><i style="width:${pct}%"></i></div>
     <div class="steps">${steps(p)}</div>
-    ${p.where ? `<div class="k" style="margin-top:8px">📍 ${esc(p.where)}</div>` : ''}
-    <div class="links">${link(p.links.price, 'التسعير')}${link(p.links.seoDoc, 'ملف السيو')}${link(p.links.descDoc, 'ملف الوصف')}${link(p.links.images, 'الصور')}${link(p.links.final, '📋 الملف النهائي')}${link(p.links.store, 'على المتجر')}</div>
+    ${p.where && !ok ? `<div class="k" style="margin-top:6px">📍 ${esc(p.where)}${late ? ` <span style="color:var(--bad)">• ⏰ واقف ${Math.floor((Date.now() - p.since) / 864e5)} يوم</span>` : ''}</div>` : ''}
+    <div class="links">${link(p.links.price, 'التسعير')}${link(p.links.seoDoc, 'السيو')}${link(p.links.descDoc, 'الوصف')}${link(p.links.images, 'الصور')}${link(p.links.final, '📋 النهائي')}${link(p.links.store, '🛒 المتجر')}</div>
     ${myBtns(p, role)}
     ${noteBox(p)}
-  </div>`).join('') : '<div class="card empty">مفيش منتجات بالفلتر ده</div>';
+  </div>`; };
+  if (!L.length) { el.innerHTML = '<div class="card empty">مفيش منتجات هنا</div>'; }
+  else if (ui.cat) el.innerHTML = `<div class="cards">${L.map(card).join('')}</div>`;
+  else { const G = {}; L.forEach(p => (G[p.cat || 'من غير قسم'] = G[p.cat || 'من غير قسم'] || []).push(p)); el.innerHTML = Object.keys(G).sort((a, b) => cats.indexOf(a) - cats.indexOf(b)).map(c => `<div class="catttl">📁 ${esc(c)} <span class="k">— ${G[c].length}</span></div><div class="cards">${G[c].map(card).join('')}</div>`).join(''); }
+  document.querySelectorAll('[data-pc]').forEach(b => b.onclick = () => { ui.cat = b.dataset.pc; renderList(); });
+  document.querySelectorAll('[data-ps]').forEach(b => b.onclick = () => { ui.st = b.dataset.ps; renderList(); });
   bindCommon(el); bindNotes(el);
+  if (ui.jump) { const t = document.getElementById('pc-' + ui.jump); ui.jump = ''; if (t) { t.scrollIntoView({ block: 'center' }); t.classList.add('flash'); } }
 }
 
 function bindCommon(root) {
