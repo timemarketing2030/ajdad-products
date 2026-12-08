@@ -181,7 +181,7 @@ table.sheet{border-collapse:separate;border-spacing:0;font-size:12.5px;min-width
 .cards .card.wide{grid-column:1/-1}
 .dlate{display:grid;gap:6px;margin-bottom:18px}.dlate>div{display:flex;gap:10px;align-items:center;background:rgba(220,60,60,.12);border:1px solid rgba(220,60,60,.35);border-radius:12px;padding:9px 12px}.dlate b{flex:1}.dlate span{opacity:.75;font-size:13px}.dlate em{font-style:normal;font-weight:800;color:#ff7b7b}
 .apv{display:grid;grid-template-columns:minmax(260px,380px) 1fr;gap:18px;align-items:start}.apv h2{margin:0 0 2px;font-size:19px}
-.apv .side{position:sticky;top:8px}.gal{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.gal img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;cursor:zoom-in;background:#eee}.gal .big{grid-column:1/-1;aspect-ratio:4/3}
+.apv .side{position:sticky;top:8px}.gal{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.gal img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;cursor:zoom-in;background:#eee}.gal .big{grid-column:1/-1;aspect-ratio:4/3}.gal .gf{margin:0;position:relative}.gal .gf.big{aspect-ratio:auto}.gal .gf.big img{aspect-ratio:4/3}.gal .gf figcaption{position:absolute;top:6px;inset-inline-start:6px;background:rgba(34,24,12,.78);color:#fff8ee;font-size:12px;font-weight:700;border-radius:20px;padding:1px 8px;pointer-events:none}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:13.5px;margin:12px 0}.kv b{font-weight:600;color:var(--muted)}
 .fsec{border-top:1px solid var(--line);padding-top:12px;margin-top:12px}.fsec>h3{margin:0 0 8px;font-size:15px}
 .fv{position:relative;background:rgba(120,100,70,.07);border-radius:10px;padding:8px 38px 8px 11px;line-height:1.8;font-size:14px;white-space:pre-wrap;margin:4px 0}.fv.ltr{direction:ltr;text-align:left}
@@ -319,7 +319,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '72';
+const APP_V = '73';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -1773,7 +1773,7 @@ function viewApprove() {
     const g = gals[sku], imgs = g && g.gal ? (() => { try { return JSON.parse(g.gal); } catch (e) { return []; } })() : [];
     const one = (thumbs[sku] || {}).img, profit = parseFloat(p.profit);
     h += `<div class="card" id="apv-${esc(sku)}" style="margin-bottom:16px${apvFocus === sku ? ';outline:2px solid var(--gold)' : ''}"><div class="apv"><div class="side">`;
-    h += imgs.length ? `<div class="gal">${imgs.map((x, k) => `<img class="${k === 0 ? 'big' : ''}" src="${x.src}" data-lb="${sku}|${k}" alt="" title="${k === 0 ? 'الصورة الرئيسية (1)' : 'صورة ' + (k + 1)}">`).join('')}</div><div class="k" style="margin-top:6px">⭐ الكبيرة هي الرئيسية (رقم 1) والباقي بالترتيب • 📸 ${g.n} صورة${g.n > imgs.length ? ' (ظاهر ' + imgs.length + ')' : ''} ${link(p.links.images, 'افتح الفولدر ↗')}</div>`
+    h += imgs.length ? `<div class="gal">${imgs.map((x, k) => `<figure class="gf${k === 0 ? ' big' : ''}"><img src="${x.src}" data-lb="${sku}|${k}" alt="" title="${esc(x.n || '')}"><figcaption>${k === 0 ? '⭐ ' : ''}${esc(String(x.n || k + 1).replace(/\.[a-z]+$/i, ''))}</figcaption></figure>`).join('')}</div><div class="k" style="margin-top:6px">⭐ الكبيرة هي الرئيسية (رقم 1) والباقي بالترتيب • 📸 ${g.n} صورة${g.n > imgs.length ? ' (ظاهر ' + imgs.length + ')' : ''} ${link(p.links.images, 'افتح الفولدر ↗')}</div>`
       : one ? `<div class="gal"><img class="big" src="${one}" alt=""></div><div class="k" style="margin-top:6px">⏳ باقي الصور بتتجهّز… ${link(p.links.images, 'افتح الفولدر ↗')}</div>` : `<div class="card empty" style="box-shadow:none">📸 الصور لسه بتتجهّز ${link(p.links.images, 'افتح الفولدر ↗')}</div>`;
     h += `<div class="kv"><b>السعر</b><span>${esc(f.price || p.before || '—')} ر.س</span><b>بعد الخصم</b><span>${esc(f.sale || p.price || '—')} ر.س</span><b>التكلفة</b><span>${esc(f.cost || p.cost || '—')} ر.س</span><b>صافي الربح</b><span style="font-weight:800;color:${profit < 0 ? 'var(--bad)' : 'var(--ok)'}">${esc(p.profit || '—')}${profit < 0 ? ' ⚠️ بالسالب' : ''}</span><b>شحن مجاني</b><span>${esc(f.ship || p.ship || '—')}</span><b>🚻 الجنس</b><span>${p.gender ? esc(p.gender) : '<span style="color:var(--bad)">— لسه متحددش</span>'}</span><b>القسم</b><span>${esc(p.cat || '')}</span></div>`;
     h += `<div class="links">${link(p.links.final, '📋 الملف النهائي ↗')}${link(p.links.price, 'التسعير ↗')}</div></div><div>`;
