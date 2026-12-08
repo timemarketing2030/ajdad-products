@@ -206,7 +206,10 @@ button.stat{font:inherit;color:inherit;cursor:pointer;text-align:inherit}button.
 .dstep{flex:1;min-width:84px;text-align:center;border-radius:12px;padding:10px 6px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);opacity:.45}.dstep b{display:block;font-size:26px;font-weight:800}.dstep span{font-size:11.5px;opacity:.8;white-space:nowrap}
 .dstep.on{opacity:1;border-color:rgba(255,200,87,.55);background:rgba(255,200,87,.09)}.dstep.on b{color:#ffc857}.dstep.done{opacity:1;border-color:rgba(62,232,181,.55);background:rgba(62,232,181,.09)}.dstep.done b{color:#3ee8b5}
 .dcats{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}.dcat{display:flex;align-items:center;gap:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);border-radius:14px;padding:10px 12px}
-.dcat[data-jump]{cursor:pointer}
+.dcat[data-jump],[data-psel]{cursor:pointer}.dstep.sel,.dcat.sel{outline:2px solid #ffc857;opacity:1}
+.dsel{background:rgba(255,255,255,.05);border:1px solid rgba(255,200,87,.35);border-radius:14px;padding:6px 12px;margin:-6px 0 18px}.dselh{display:flex;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.08)}.dselh span{opacity:.6;font-size:13px}.dselh button{margin-inline-start:auto;background:none;border:0;color:inherit;font-size:16px;cursor:pointer;opacity:.7}
+.dselr{display:grid;grid-template-columns:1.6fr 1.2fr 90px auto;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid rgba(255,255,255,.06)}.dselr:last-child{border:0}.dsn b{display:block;font-size:14px}.dsn small,.dsw small{display:block;opacity:.6;font-size:11.5px}.dsw{font-size:13px;color:#ffc857}.dsp{height:6px;background:rgba(255,255,255,.1);border-radius:9px;overflow:hidden}.dsp i{display:block;height:100%;background:#3ee8b5}.dsl{display:flex;gap:8px;flex-wrap:wrap}.dsl a{color:inherit;font-size:12.5px;opacity:.85;text-decoration:none;border:1px solid rgba(255,255,255,.15);border-radius:8px;padding:3px 7px}
+@media (max-width:620px){.dselr{grid-template-columns:1fr 1fr}.dsp{grid-column:1/-1}.dsl{grid-column:1/-1}}
 .dgh{margin:16px 0 8px;font-weight:700;font-size:15px;scroll-margin-top:120px}.dgh span{font-size:12px;background:rgba(62,232,181,.15);color:#3ee8b5;border-radius:10px;padding:1px 8px;margin-inline-start:6px}
 .dgal{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:10px}
 .dpc{display:block;text-decoration:none;color:inherit;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);border-radius:12px;overflow:hidden}
@@ -305,7 +308,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '61';
+const APP_V = '62';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -578,6 +581,7 @@ function render() {
   document.querySelectorAll('[data-doc]').forEach(b => b.onclick = () => { tab = 'd:' + (b.dataset.dkey || 'aly_doc') + ':' + b.dataset.doc; render(); scrollTo(0, 0); });
   bindNewReq(); bindSugg(); bindRule();
   document.querySelectorAll('[data-jump]').forEach(el => el.onclick = () => { const t = document.getElementById(el.dataset.jump); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+  document.querySelectorAll('[data-psel]').forEach(el => el.onclick = () => { const v = el.dataset.psel; progSel = progSel === v ? '' : v; const y = scrollY; render(); scrollTo(0, y); setTimeout(() => { const d = document.querySelector('.dsel'); if (d && progSel) d.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }, 40); });
   const nb = $('#ntfOn'); if (nb) nb.onclick = () => enablePush(false);
   if (!render.pushTried && me && pushOn() && 'Notification' in window && Notification.permission === 'granted') { render.pushTried = 1; enablePush(true); }   // التوكن بيتجدّد لوحده
   clearTimeout(window.__ntf); window.__ntf = setTimeout(notifyCheck, 800);
@@ -1283,6 +1287,18 @@ function ring(pc, size, w) {
     <circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="url(#rg${size})" stroke-width="${w}" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - v)}" transform="rotate(-90 ${size / 2} ${size / 2})"/></svg>`;
 }
 /* ⏰ مين متأخر: منتج واقف في نفس المكان أكتر من يومين (الوقت بيتسجل من البوابة أول ما «واقف فين» يتغيّر) */
+/* 🔎 لوحة الإنجاز: اضغط على مرحلة أو قسم ← منتجاته وواقفة فين ولينكاتها */
+let progSel = '';
+function progList(P) {
+  if (!progSel) return '';
+  const stOf = p => STAGES.findIndex(s => !s[1](p));
+  let L = [], ttl = '';
+  if (progSel === 'done') { L = P.filter(p => pctOf(p) === 1); ttl = '✓ اللي خلص'; }
+  else if (/^s\d+$/.test(progSel)) { const i = +progSel.slice(1); L = P.filter(p => stOf(p) === i); ttl = 'واقف عند: ' + STAGES[i][0]; }
+  else if (/^c:/.test(progSel)) { const c = progSel.slice(2); L = P.filter(p => (p.cat || 'من غير قسم') === c); ttl = '📁 ' + c.split('›').pop().trim(); }
+  const lk = (u, t) => u ? `<a href="${esc(u)}" target="_blank" rel="noopener">${t}</a>` : '';
+  return `<div class="dsel"><div class="dselh"><b>${esc(ttl)}</b> <span>${L.length} منتج</span><button data-psel="">✕</button></div>${L.length ? L.map(p => { const i = stOf(p), pc = Math.round(pctOf(p) * 100); return `<div class="dselr"><div class="dsn"><b>${esc(p.name)}</b><small>${esc(p.sku)}${p.cat && !/^c:/.test(progSel) ? ' • ' + esc(p.cat.split('›').pop().trim()) : ''}</small></div><div class="dsw">${i < 0 ? '✓ خلص' : '⏳ ' + esc(STAGES[i][0])}${p.where && i >= 0 ? `<small>${esc(String(p.where).replace(/^⏳\s*/, ''))}</small>` : ''}</div><div class="dsp"><i style="width:${pc}%"></i></div><div class="dsl">${lk(p.links.images, '📸 الصور')}${lk(p.links.final, '📋 الملف')}${lk(p.links.store || (salla[p.sku] && salla[p.sku].url), '🛒 المتجر')}</div></div>`; }).join('') : '<div class="dz" style="padding:10px">مفيش منتجات هنا</div>'}</div>`;
+}
 function lateBlock(P) {
   const now = Date.now(), L = P.filter(p => pctOf(p) < 1 && p.since && now - p.since > 2 * 864e5 && !/معتمد/.test(p.approve || '')).sort((a, b) => a.since - b.since);
   if (!L.length) return '<div class="dttl">⏰ المتأخر</div><div class="dz" style="padding:10px">👌 مفيش منتج واقف أكتر من يومين</div>';
@@ -1305,15 +1321,17 @@ function viewProgress() {
       </div>
     </div>
     <div class="dttl">المنتجات اللي في الطريق واقفة فين</div>
-    <div class="dflow">${STAGES.map((s, i) => `<div class="dstep${at[i] ? ' on' : ''}"><b>${at[i]}</b><span>${s[0]}</span></div>`).join('<i>‹</i>')}<i>‹</i><div class="dstep done"><b>${live}</b><span>✓ خلص</span></div></div>
+    <div class="dflow">${STAGES.map((s, i) => `<div class="dstep${at[i] ? ' on' : ''}${progSel === 's' + i ? ' sel' : ''}" data-psel="s${i}"><b>${at[i]}</b><span>${s[0]}</span></div>`).join('<i>‹</i>')}<i>‹</i><div class="dstep done${progSel === 'done' ? ' sel' : ''}" data-psel="done"><b>${live}</b><span>✓ خلص</span></div></div>
+    ${/^c:/.test(progSel) ? '' : progList(P)}
     ${lateBlock(P)}
-    <div class="dttl">الأقسام</div><div class="dcats">`;
+    <div class="dttl">الأقسام <small style="opacity:.6;font-weight:400">— اضغط على قسم أو مرحلة تشوف منتجاتها</small></div><div class="dcats">`;
   const by = {}; P.forEach(p => (by[p.cat || 'من غير قسم'] = by[p.cat || 'من غير قسم'] || []).push(p));
   Object.keys(by).sort((a, b) => by[b].length - by[a].length).forEach(c => {
     const L = by[c], pc = L.reduce((a, p) => a + pctOf(p), 0) / L.length, lv = L.filter(p => pctOf(p) === 1).length;
-    h += `<div class="dcat" data-jump="dg-${esc(c)}"><div class="dr">${ring(pc, 74, 8)}<b>${Math.round(pc * 100)}%</b></div><div><div class="dn">${esc(c.split('›').pop().trim())}</div><div class="dk">${lv} من ${L.length} خلص</div></div></div>`;
+    h += `<div class="dcat${progSel === 'c:' + c ? ' sel' : ''}" data-psel="c:${esc(c)}"><div class="dr">${ring(pc, 74, 8)}<b>${Math.round(pc * 100)}%</b></div><div><div class="dn">${esc(c.split('›').pop().trim())}</div><div class="dk">${lv} من ${L.length} خلص</div></div></div>`;
   });
   h += '</div>';
+  if (/^c:/.test(progSel)) h += progList(P);
   // ✨ المنتجات اللي خلصت بصورها — حسب القسم
   if (!unsubThumbs) unsubThumbs = onSnapshot(query(collection(db, 'thumbs'), where('img', '>', '')), s => { const m = {}; s.docs.forEach(d => { const x = d.data(); m[x.sku || d.id] = x; }); thumbs = m; if (tab === 'progress' || tab === 'done' || (tab === 'approve' && !apvEdit)) render(); }, () => {});
   const fin = P.filter(p => pctOf(p) === 1);
