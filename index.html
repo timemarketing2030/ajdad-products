@@ -323,7 +323,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '75';
+const APP_V = '76';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -553,6 +553,7 @@ function viewFile() {
   if (k === 'imgs') {
     watchGal(sku);
     const imgs = gals[sku] ? JSON.parse(gals[sku].gal || '[]') : [];
+    if (!imgs.length && gals[sku] && !+gals[sku].n) return h + `<div class="card empty"><div class="big">📭</div>لسه مفيش صور في فولدر المنتج${url ? ` — <a href="${esc(url)}" target="_blank" rel="noopener">افتح الفولدر ↗</a>` : ''}</div>`;
     if (!imgs.length) { askView(sku, 'imgs'); return h + `<div class="card empty"><div class="spin"></div>⏳ بنجهّز الصور… (أقل من دقيقة)${url ? '' : '<br>مفيش فولدر صور للمنتج لسه'}</div>`; }
     return h + `<div class="card"><div class="gal">${imgs.map((x, i) => `<figure class="gf${i === 0 ? ' big' : ''}"><img src="${x.src}" alt="" title="${esc(x.n || '')}"><figcaption>${i === 0 ? '⭐ ' : ''}${esc(String(x.n || i + 1).replace(/\.[a-z]+$/i, ''))}</figcaption></figure>`).join('')}</div><div class="k" style="margin-top:6px">📸 ${gals[sku].n} صورة — الكبيرة هي رقم 1 (الرئيسية)</div></div>`;
   }
