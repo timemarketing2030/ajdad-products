@@ -57,6 +57,8 @@ main{padding:18px 0 60px}
 .rqps{display:flex;flex-direction:column;gap:6px;margin-top:10px}.rqpl{display:flex;align-items:center;gap:8px;font:inherit;font-size:13px;text-align:start;border:1px solid var(--line);background:var(--bg,transparent);color:var(--ink);border-radius:10px;padding:7px 10px;cursor:pointer}.rqpl .nm{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rqpl b{font-size:12px;min-width:34px;text-align:end}.rqst{margin-top:6px}
 .npl{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;max-height:430px;overflow:auto;padding:2px}.npt{display:flex;gap:9px;align-items:center;text-align:start;font:inherit;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:7px;cursor:pointer}.npt:hover{border-color:var(--gold);background:var(--gold-soft)}.npt img,.npt .noimg,.npsel img,.npsel .noimg{width:44px;height:44px;border-radius:9px;object-fit:cover;flex:0 0 auto;background:var(--gold-soft);display:grid;place-items:center;font-size:20px}.npt .nt{min-width:0;display:flex;flex-direction:column}.npt b{font-size:13.5px;line-height:1.3}.npt small{font-size:11.5px;opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .npsel{display:flex;gap:10px;align-items:center;border:2px solid var(--gold);background:var(--gold-soft);border-radius:12px;padding:8px 10px;margin-bottom:12px}
+.wbs{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.wb{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:6px 11px;cursor:pointer;text-decoration:none}.wb:hover{border-color:var(--gold);background:var(--gold-soft)}
+.vframe{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#fff;margin-top:10px}.vframe iframe{width:100%;height:calc(100vh - 230px);min-height:480px;border:0;display:block}
 .nbox{margin-top:10px;border-top:1px dashed var(--line);padding-top:8px}.nbox summary{cursor:pointer;font-weight:700;font-size:13.5px}.nbox .n{background:var(--bad);color:#fff;border-radius:999px;padding:0 7px;font-size:12px;margin-inline-start:4px}
 .nitem{border-bottom:1px solid var(--line);padding:8px 0;font-size:13.5px}.ntext{white-space:pre-wrap;margin:4px 0}.nsts{display:flex;flex-wrap:wrap;gap:6px}.nst{font-size:12px;border-radius:999px;padding:2px 9px;border:1px solid var(--line)}.nst.ok{color:var(--ok);border-color:var(--ok)}.nst.w{color:#b7791f;border-color:#b7791f}.nst.bad{color:var(--bad);border-color:var(--bad)}
 .nform{display:flex;flex-direction:column;gap:8px;margin-top:8px}.nform textarea{border:1px solid var(--line);border-radius:10px;padding:8px 10px;font:inherit;background:var(--card);color:var(--ink)}.nform .go{align-self:flex-start}
@@ -319,7 +321,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '73';
+const APP_V = '74';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -509,6 +511,38 @@ function tasksFor(role) {
 
 /* ---------- المسار لكل منتج ---------- */
 const genderPill = p => p.gender ? `<span class="pill p-ok">🚻 ${esc(p.gender)}</span>` : /^(العطور|مخمريات)/.test(p.cat || '') ? '<span class="pill p-bad">🚻 الجنس؟</span>' : '';
+/* 📂 شغل المنتج جوه التطبيق: الوصف / السيو / الملف النهائي / الصور / التسعير بيتفتحوا هنا (معاينة جوجل) */
+let lastMain = '';
+const gid = u => (String(u || '').match(/\/d\/([\w-]{20,})/) || String(u || '').match(/[?&]id=([\w-]{20,})/) || String(u || '').match(/folders\/([\w-]{20,})/) || [])[1] || '';
+function embedUrl(u) {
+  u = String(u || ''); const id = gid(u); if (!id) return '';
+  if (/folders\//.test(u)) return 'https://drive.google.com/embeddedfolderview?id=' + id + '#grid';
+  if (/spreadsheets/.test(u)) { const g = (u.match(/gid=(\d+)/) || [])[1]; return 'https://docs.google.com/spreadsheets/d/' + id + '/htmlview?rm=minimal' + (g ? '&gid=' + g : ''); }
+  if (/document\/d\//.test(u)) return 'https://docs.google.com/document/d/' + id + '/preview';
+  return 'https://drive.google.com/file/d/' + id + '/preview';
+}
+const VF = { desc: ['✍️ الوصف', 'descDoc'], seo: ['🔎 السيو', 'seoDoc'], final: ['📋 الملف النهائي', 'final'], imgs: ['📸 الصور', 'images'], price: ['💰 التسعير', 'price'] };
+function workBtns(p, role) {   // أزرار شغل المنتج — كلها بتفتح جوه التطبيق
+  role = role || viewAs || me.role;
+  const b = [];
+  Object.keys(VF).forEach(k => { if (p.links && p.links[VF[k][1]]) b.push(`<button class="wb" data-vf="${k}:${esc(p.sku)}">${VF[k][0]}</button>`); });
+  if (p.seoSt || p.review) b.splice(2, 0, `<button class="wb" data-rv="${esc(p.sku)}">👀 مراجعة عبدالله</button>`);
+  if (['abuali', 'admin'].includes(role) && /جاهز/.test(p.ready || '') && !/⏳/.test(p.ready) && !/معتمد|مرفوض/.test(p.approve || '')) b.push(`<button class="wb" data-apv="${esc(p.sku)}">✅ الاعتماد</button>`);
+  if (p.links && p.links.store) b.push(`<a class="wb" href="${esc(p.links.store)}" target="_blank" rel="noopener">🛒 على المتجر ↗</a>`);
+  return b.length ? `<div class="wbs">${b.join('')}</div>` : '';
+}
+function viewFile() {
+  const [, k, sku] = tab.split(':'), p = (data.products || []).find(x => x.sku === sku) || { links: {} }, f = VF[k] || VF.desc, url = p.links[f[1]], src = embedUrl(url);
+  let h = `<div class="shbar"><button class="go soft" id="docback">→ رجوع</button><h1>${f[0]} — ${esc(p.name || sku)}</h1>${url ? `<a class="go soft" href="${esc(url)}" target="_blank" rel="noopener">افتح في جوجل ↗</a>` : ''}</div>`;
+  h += `<div class="steps" style="margin:-4px 0 8px">${p.sku ? steps(p) : ''}</div>${p.sku ? workBtns(p) : ''}`;
+  if (k === 'imgs' && gals[sku] && JSON.parse(gals[sku].gal || '[]').length) {   // 📸 صور المنتج نفسها بالترتيب (من غير جوجل)
+    const imgs = JSON.parse(gals[sku].gal);
+    return h + `<div class="card"><div class="gal">${imgs.map((x, i) => `<figure class="gf${i === 0 ? ' big' : ''}"><img src="${x.src}" alt="" title="${esc(x.n || '')}"><figcaption>${i === 0 ? '⭐ ' : ''}${esc(String(x.n || i + 1).replace(/\.[a-z]+$/i, ''))}</figcaption></figure>`).join('')}</div></div>`;
+  }
+  if (k === 'imgs') watchGal(sku);
+  if (!src) return h + '<div class="card empty">الملف ده لسه متعملش</div>';
+  return h + `<div class="vframe"><iframe src="${esc(src)}" loading="lazy" allow="fullscreen" referrerpolicy="no-referrer-when-downgrade"></iframe></div><p class="sub" style="margin-top:6px">لو ظهرلك «اطلب إذن» أو صفحة فاضية، افتحه في جوجل من الزرار اللي فوق ↗</p>`;
+}
 const OLDG = k => /^s:/.test(k);   // 🗂️ «الداشبورد القديمة» = كل تابات الجداول (الشيتات) — كل واحد بيشوف جداوله بس
 let oldLast = '';
 function steps(p) {
@@ -544,7 +578,8 @@ function render() {
     } else
     T = [['mine', 'مطلوب مني', mine.length]].concat(role === 'abuali' ? [['approve', '✅ الاعتماد', apvList().length]] : [], sheetsT, (MYDONE[role] ? [['edit', '✏️ قبل الاعتماد', editList(role).length]] : []), [['reqs', 'كل الطلبات']], role === 'abuali' ? [['prods', 'كل المنتجات']] : [], [['done', '✨ اللي خلصت']]);
   }
-  if (!T.some(x => x[0] === tab) && !/^[dr]:/.test(tab)) tab = T[0][0];   // التاب مش موجود للدور ده ← أول تاب
+  if (!T.some(x => x[0] === tab) && !/^[drv]:/.test(tab)) tab = T[0][0];
+  if (!/^[drv]:/.test(tab)) lastMain = tab;   // التاب مش موجود للدور ده ← أول تاب
   // 🗂️ الداشبورد القديمة: كل تابات الجداول في تاب واحد، وجوّاه زرار لكل جدول عند الشخص ده
   const G = T.filter(x => OLDG(x[0])), inOld = OLDG(tab);
   if (inOld) oldLast = tab;
@@ -568,6 +603,7 @@ function render() {
   else if (tab.startsWith('s:')) h += viewSheet(tab.slice(2));
   else if (tab.startsWith('d:')) h += viewDoc();
   else if (tab.startsWith('r:')) h += viewReview();
+  else if (tab.startsWith('v:')) h += viewFile();
   h += `<div class="foot">${updated ? 'آخر تحديث من الشيتات: ' + new Date(updated).toLocaleString('ar-EG', { hour: 'numeric', minute: '2-digit', day: 'numeric', month: 'short' }) + ' — بيتحدّث كل 5 دقايق' : ''}</div>`;
   $('#view').innerHTML = h;
   try { const on = document.querySelector('#tabs .on'); if (on) on.scrollIntoView({ block: 'nearest', inline: 'center' }); } catch (e) {}
@@ -614,6 +650,7 @@ function render() {
   if (tab.startsWith('s:')) paintSheet();
   document.querySelectorAll('[data-doc]').forEach(b => b.onclick = () => { tab = 'd:' + (b.dataset.dkey || 'aly_doc') + ':' + b.dataset.doc; render(); scrollTo(0, 0); });
   bindNotes(document);
+  document.querySelectorAll('[data-vf]').forEach(b => b.onclick = () => { tab = 'v:' + b.dataset.vf; render(); scrollTo(0, 0); });
   if (tab === 'mine' && !viewAs) notes.forEach(n => { if (!n.closed && n.to.includes(me.role) && !(n.seen || {})[me.role]) noteAck(n.id, 'seen'); });   // 👁 فتح التطبيق وشاف الملاحظة ← بيتسجل بالساعة
   bindNewReq(); bindSugg(); bindRule();
   document.querySelectorAll('[data-jump]').forEach(el => el.onclick = () => { const t = document.getElementById(el.dataset.jump); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
@@ -623,7 +660,7 @@ function render() {
   clearTimeout(window.__ntf); window.__ntf = setTimeout(notifyCheck, 800);
   document.querySelectorAll('input[data-up]').forEach(inp => inp.onchange = () => { const fs = [...inp.files]; if (fs.length) uploadImages(inp.dataset.up, fs); });
   if (document.querySelector('input[data-up]')) { watchUps(); if (!unsubThumbs) unsubThumbs = onSnapshot(query(collection(db, 'thumbs'), where('img', '>', '')), s => { const m = {}; s.docs.forEach(d => { const x = d.data(); m[x.sku || d.id] = x; }); thumbs = m; if (tab === 'mine' || (tab === 'approve' && !apvEdit)) render(); }, () => {}); }
-  const bk = $('#docback'); if (bk) bk.onclick = () => { tab = 'mine'; render(); };
+  const bk = $('#docback'); if (bk) bk.onclick = () => { tab = lastMain || 'mine'; render(); scrollTo(0, 0); };
   document.querySelectorAll('[data-rv]').forEach(b => b.onclick = () => { tab = 'r:' + b.dataset.rv; render(); scrollTo(0, 0); });
   document.querySelectorAll('[data-apv]').forEach(b => b.onclick = () => openApv(b.dataset.apv));
   bindReview(); bindApprove(); if (tab === 'approve' || tab === 'edit') bindCommon($('#view'));
@@ -1543,6 +1580,7 @@ const nSel = {}, nAckSent = {};
 const NOTE_TO = { aliaa: 'عليا', christina: 'كرستينا', abdullah: 'عبدالله', designer: 'أحمد', rehab: 'رحاب', abuali: 'أبو علي' };
 const noteTime = iso => { try { return new Date(iso).toLocaleString('ar-EG', { weekday: 'short', hour: 'numeric', minute: '2-digit' }); } catch (e) { return ''; } };
 const canNote = () => !viewAs && ['admin', 'abuali', 'owner'].includes(me.role);
+const noteRole = () => viewAs || me.role, notePage = () => ['admin', 'abuali', 'owner'].includes(noteRole());
 function noteStatus(n) {
   return n.to.map(r => { const d = (n.done || {})[r], s = (n.seen || {})[r];
     return `<span class="nst ${d ? 'ok' : s ? 'w' : 'bad'}">${esc(NOTE_TO[r] || NAMES[r] || r)}: ${d ? '✅ خلّص ' + esc(noteTime(d)) : s ? '👁 شافها ' + esc(noteTime(s)) + ' — لسه ما خلصش' : '⏳ لسه ما فتحش'}</span>`; }).join('');
@@ -1560,24 +1598,26 @@ function noteBox(p) {
     <textarea data-ntext="${esc(p.sku)}" rows="2" dir="auto" placeholder="اكتب الملاحظة بالظبط — هتوصله إشعار وتظهر فوق خالص في «مطلوب مني» لحد ما يخلّصها"></textarea>
     <button class="go" data-nsend="${esc(p.sku)}" data-nname="${esc(p.name)}">📨 ابعت الملاحظة</button></div></details>`;
 }
-const notesOpen = () => (me.role === 'admin' || me.role === 'owner' ? notes : notes.filter(n => n.fromRole === me.role)).filter(n => !n.closed && n.to.some(r => !(n.done || {})[r])).length;
+const notesOpen = () => ((noteRole() === 'admin' || noteRole() === 'owner') ? notes : notes.filter(n => n.fromRole === noteRole())).filter(n => !n.closed && n.to.some(r => !(n.done || {})[r])).length;
 let nPick = '';
 function viewNotes() {   // 📝 رجّع شغل لحد: اختار المنتج ← مين ← اكتب ← ابعت
   const P = (data.products || []).filter(p => !/مرفوض/.test(p.approve || '')).sort((a, b) => (/معتمد/.test(a.approve) ? 1 : 0) - (/معتمد/.test(b.approve) ? 1 : 0) || a.sku.localeCompare(b.sku));
   const p = P.find(x => x.sku === nPick);
   let h = `<h1>📝 رجّع شغل / ملاحظة</h1><p class="sub">اختار المنتج واللي هيعدّل واكتب المطلوب — بيوصله إشعار على الموبايل، وبتظهر فوق خالص في «مطلوب مني» بتاعه لحد ما يدوس «خلصت التعديل». وتحت بتشوف مين شاف ومين خلّص بالساعة.</p>`;
   if (!unsubThumbs) unsubThumbs = onSnapshot(query(collection(db, 'thumbs'), where('img', '>', '')), s => { const m = {}; s.docs.forEach(d => { const x = d.data(); m[x.sku || d.id] = x; }); thumbs = m; if (tab === 'notes') renderPick(); }, () => {});
-  if (!canNote()) return h + '<div class="card empty">ده للي بيبعت الملاحظات بس (إسلام / أبو علي / أبو فهد)</div>';
+  if (!notePage()) return h + '<div class="card empty">ده للي بيبعت الملاحظات بس (إسلام / أبو علي / أبو فهد)</div>';
+  if (viewAs) h += `<div class="card" style="margin-bottom:12px;border-color:var(--gold)">👁 ده شكل الصفحة عند ${esc(NAMES[viewAs] || viewAs)} — الإرسال من هنا بيتبعت باسمك انت</div>`;
   h += '<div class="card" style="margin-bottom:14px">';
   if (!nPick) {   // 1️⃣ اختار المنتج: دوّر أو اضغط على قسم ← كروت صغيرة بالصورة
     h += `<label style="font-weight:700">1️⃣ على أنهي منتج؟</label><div class="filters" style="margin:8px 0"><input id="nq" placeholder="🔎 اكتب اسم المنتج أو SKU" value="${esc(nq)}" dir="auto"></div><div class="segs" id="ncats"></div><div id="npl" class="npl"></div><button class="go soft" data-npk="_" style="margin-top:10px">💬 ملاحظة عامة (مش على منتج معيّن)</button></div>`;
     return h + notesLists();
   }
+  if (p) h += `<div class="k" style="font-weight:700;margin:0 0 6px">📂 شغل المنتج — اضغط تفتحه هنا وتشوف اتعمل إيه:</div>${workBtns(p)}<div style="height:10px"></div>`;
   if (p) h += `<div class="npsel">${(thumbs[p.sku] || {}).img ? `<img src="${esc(thumbs[p.sku].img)}" alt="">` : '<span class="noimg">📦</span>'}<div style="flex:1;min-width:0"><b>${esc(p.name)}</b><div class="k">${esc(p.sku)} • ${esc((p.cat || '').split('›').pop().trim())}</div>${p.where ? `<div class="k">📍 ${esc(p.where)}</div>` : ''}</div><button class="go soft" data-npk="">↩ غيّر</button></div>`;
   else h += `<div class="npsel"><span class="noimg">💬</span><div style="flex:1"><b>ملاحظة عامة</b></div><button class="go soft" data-npk="">↩ غيّر</button></div>`;
   const key = nPick || '_', sel = nSel[key] = nSel[key] || new Set();
   if (p && !sel.size && !nSel[key].auto) { nSel[key].auto = 1; Object.keys(NOTE_TO).forEach(r => { if (r !== me.role && (p.where || '').includes(NOTE_TO[r])) sel.add(r); }); }   // اللي المنتج واقف عنده متعلّم لوحده
-  h += `<div class="nform"><label style="font-weight:700">مين يعدّل؟</label><div class="cps">${Object.keys(NOTE_TO).filter(r => r !== me.role).map(r => `<button type="button" class="cp${sel.has(r) ? ' on' : ''}" data-nto="${esc(key)}|${r}">${NOTE_TO[r]}</button>`).join('')}</div>
+  h += `<div class="nform"><label style="font-weight:700">مين يعدّل؟</label><div class="cps">${Object.keys(NOTE_TO).filter(r => r !== noteRole()).map(r => `<button type="button" class="cp${sel.has(r) ? ' on' : ''}" data-nto="${esc(key)}|${r}">${NOTE_TO[r]}</button>`).join('')}</div>
     <textarea data-ntext="${esc(key)}" rows="3" dir="auto" placeholder="اكتب المطلوب بالظبط"></textarea>
     <button class="go" data-nsend="${esc(key)}" data-nname="${esc(p ? p.name : '')}">📨 ابعت</button></div></div>`;
   return h + notesLists();
@@ -1596,7 +1636,7 @@ function renderPick() {   // كروت اختيار المنتج (بتتحدّث 
 }
 function notesLists() {
   let h = '';
-  const mine = me.role === 'admin' || me.role === 'owner' ? notes : notes.filter(n => n.fromRole === me.role);
+  const R = noteRole(), mine = R === 'admin' || R === 'owner' ? notes : notes.filter(n => n.fromRole === R);
   const open = mine.filter(n => !n.closed && n.to.some(r => !(n.done || {})[r])).sort((a, b) => a.at < b.at ? 1 : -1);
   const done = mine.filter(n => !open.includes(n)).sort((a, b) => a.at < b.at ? 1 : -1);
   h += `<div class="dttl">⏳ لسه ما خلصتش (${open.length})</div><div class="card" style="padding:4px 14px;margin-bottom:14px">${open.length ? open.map(n => noteItem(n, true) ).join('') : '<div class="k" style="padding:10px 0">👌 مفيش</div>'}</div>`;
@@ -1704,7 +1744,7 @@ function renderList() {
     <div class="mb big"><i style="width:${pct}%"></i></div>
     <div class="steps">${steps(p)}</div>
     ${p.where && !ok ? `<div class="k" style="margin-top:6px">📍 ${esc(p.where)}${late ? ` <span style="color:var(--bad)">• ⏰ واقف ${Math.floor((Date.now() - p.since) / 864e5)} يوم</span>` : ''}</div>` : ''}
-    <div class="links">${link(p.links.price, 'التسعير')}${link(p.links.seoDoc, 'السيو')}${link(p.links.descDoc, 'الوصف')}${link(p.links.images, 'الصور')}${link(p.links.final, '📋 النهائي')}${link(p.links.store, '🛒 المتجر')}</div>
+    ${workBtns(p, role)}
     ${myBtns(p, role)}
     ${canNote() ? `<button class="go soft" data-npk="${esc(p.sku)}" data-gonotes="1" style="margin-top:8px">📝 رجّع شغل على المنتج ده</button>` : ''}
     ${noteBox(p)}
@@ -1721,6 +1761,7 @@ function renderList() {
 function bindCommon(root) {
   root.querySelectorAll('[data-doc]').forEach(b => b.onclick = () => { tab = 'd:' + (b.dataset.dkey || 'aly_doc') + ':' + b.dataset.doc; render(); scrollTo(0, 0); });
   root.querySelectorAll('[data-rv]').forEach(b => b.onclick = () => { tab = 'r:' + b.dataset.rv; render(); scrollTo(0, 0); });
+  root.querySelectorAll('[data-vf]').forEach(b => b.onclick = () => { tab = 'v:' + b.dataset.vf; render(); scrollTo(0, 0); });
   root.querySelectorAll('[data-apv]').forEach(b => b.onclick = () => openApv(b.dataset.apv));
   root.querySelectorAll('[data-find]').forEach(b => b.onclick = () => { sv.q = b.dataset.find; sv.done = true; tab = 's:' + (b.dataset.ftab || 'abu_price'); render(); scrollTo(0, 0); });
   root.querySelectorAll('input[data-up]').forEach(inp => inp.onchange = () => { const fs = [...inp.files]; if (fs.length) { uploadImages(inp.dataset.up, fs); toast('⬆️ بترفع ' + fs.length + ' صورة على فولدر المنتج'); } });
@@ -1730,7 +1771,7 @@ function openApv(sku) { tab = 'approve'; apvFocus = sku; render(); setTimeout(()
 /* ---------- ✅ الاعتماد (أبو علي): المنتج كامل في كارت واحد — الصور + البيانات + الملف النهائي (وصف وسيو) ويعدّل فيه ويعتمد ---------- */
 let apvFocus = '', apvEdit = null;
 const galSubs = {}, gals = {};   // 📸 صور المنتج كلها بتتقري لكل منتج لوحده (مش مع الصور المصغّرة بتاعة باقي التطبيق)
-function watchGal(sku) { if (!sku || galSubs[sku]) return; galSubs[sku] = onSnapshot(doc(db, 'thumbs', 'gal_' + sku), d => { if (!d.exists()) return; gals[sku] = d.data(); if (tab === 'approve' && !apvEdit) { const y = scrollY; render(); scrollTo(0, y); } }, () => {}); }
+function watchGal(sku) { if (!sku || galSubs[sku]) return; galSubs[sku] = onSnapshot(doc(db, 'thumbs', 'gal_' + sku), d => { if (!d.exists()) return; gals[sku] = d.data(); if ((tab === 'approve' && !apvEdit) || tab === 'v:imgs:' + sku) { const y = scrollY; render(); scrollTo(0, y); } }, () => {}); }
 const FIN_F = [['subtitle', 'العنوان الفرعي (35 حرف بالكتير)'], ['tags', 'الوسوم'], ['title', 'عنوان صفحة المنتج (Page Title)'], ['url', 'رابط صفحة المنتج (SEO Page URL)', 1], ['mdesc', 'وصف صفحة المنتج (Page Description)'], ['alt', 'Alt الصور'], ['schema', 'السكيما (Schema)', 1]];
 function apvRows() {   // صفوف التسعير اللي «② الفريق خلّص — راجع واعتمد»
   const t = sheets.abu_price; if (!t) return [];
