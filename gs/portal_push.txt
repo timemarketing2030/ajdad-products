@@ -75,3 +75,29 @@ function stageSince_(products) {
   });
   P.setProperty('STAGE_SINCE', JSON.stringify(N));
 }
+
+/** 🚻 الجنس (رجالي / نسائي / للجنسين) من عمود «الجنس» في تسعير أبو علي ← p.gender
+ *  + الجنس اللي اتختار في فورم التسعير بالتطبيق بيتكتب في صف المنتج أول ما يظهر */
+function finGender_(products) {
+  var sh = SpreadsheetApp.openById(PORTAL_FILES_.ABU).getSheets().filter(function (s) { return s.getSheetId() === 5; })[0];
+  var W = sh.getLastColumn(), head = sh.getRange(2, 1, 1, W).getDisplayValues()[0];
+  var iG = head.findIndex(function (h) { return /الجنس/.test(h); }), iS = head.findIndex(function (h) { return /^🔒 SKU/.test(h.trim()); });
+  var iC = head.findIndex(function (h) { return /كود الطلب/.test(h); }), iN = head.findIndex(function (h) { return /^✏️ اسم المنتج/.test(h.trim()); });
+  if (iG < 0 || iS < 0) return;
+  var v = sh.getRange(3, 1, sh.getLastRow() - 2, W).getDisplayValues(), P = PropertiesService.getScriptProperties();
+  var pend = JSON.parse(P.getProperty('GENDER_PEND') || '[]'), left = [];
+  pend.forEach(function (g) {
+    var k = -1; v.forEach(function (r, i) { if (k < 0 && String(r[iC]).trim() === g.code && String(r[iN]).trim() === g.name && !String(r[iG]).trim()) k = i; });
+    if (k >= 0) { sh.getRange(3 + k, iG + 1).setValue(g.gender); v[k][iG] = g.gender; }
+    else if (Date.now() - g.at < 864e5) left.push(g);
+  });
+  P.setProperty('GENDER_PEND', JSON.stringify(left));
+  var G = {}; v.forEach(function (r) { var s = String(r[iS]).trim(); if (s && String(r[iG]).trim()) G[s] = String(r[iG]).trim(); });
+  products.forEach(function (p) { if (G[p.sku]) p.gender = G[p.sku]; });
+}
+function genderPendAdd_(val) {
+  try { var d = JSON.parse(val || '{}'); if (!d.gender || !d.code || !d.name) return;
+    var P = PropertiesService.getScriptProperties(), L = JSON.parse(P.getProperty('GENDER_PEND') || '[]');
+    L.push({ code: String(d.code).trim(), name: String(d.name).trim(), gender: d.gender, at: Date.now() }); P.setProperty('GENDER_PEND', JSON.stringify(L.slice(-30)));
+  } catch (err) {}
+}
