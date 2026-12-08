@@ -313,7 +313,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '67';
+const APP_V = '68';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -529,12 +529,12 @@ function render() {
   const sheetsT = sheetTabsFor(role).map(t => ['s:' + t.key, '📄 ' + t.title]);
   let T;
   if (BOSS(role)) {   // المتابعة: أبو فهد / أحمد سلام / إسلام
-    T = [['progress', '📊 الإنجاز'], ['team', '👥 الفريق'], ['reqs', 'كل الطلبات'], ['prods', 'كل المنتجات'], ['done', '✨ اللي خلصت']].concat(sheetsT);
+    T = [['progress', '📊 الإنجاز'], ['notes', '📝 رجّع شغل', notesOpen()], ['team', '👥 الفريق'], ['reqs', 'كل الطلبات'], ['prods', 'كل المنتجات'], ['done', '✨ اللي خلصت']].concat(sheetsT);
     if (me.role === 'admin' && !viewAs) T.splice(1, 0, ['approve', '✅ الاعتماد', apvList().length]), T.push(['salla', '🛒 الرفع على سلة']);   // لإسلام بس
   } else {   // الفريق: شغلي الأول، وبعده شيتاتي، وبعدها الصورة الكاملة
     if (role === 'abuali') {   // نفس ترتيب الشغل: الطلبات ← التسعير ← الاعتماد ← الفيديو
       const sh = k => sheetsT.find(x => x[0] === 's:' + k), lab = (k, l) => sh(k) ? [[sh(k)[0], l]] : [];
-      T = [['mine', 'مطلوب مني', mine.length]].concat(lab('abu_reqs', '📥 الطلبات'), lab('abu_price', '💰 التسعير'), [['approve', '✅ الاعتماد', apvList().length]], lab('abu_vid', '🎬 الفيديو'), sheetsT.filter(x => !/^s:abu_(reqs|price|vid)$/.test(x[0])), [['reqs', 'كل الطلبات'], ['prods', 'كل المنتجات'], ['done', '✨ اللي خلصت']]);
+      T = [['mine', 'مطلوب مني', mine.length]].concat(lab('abu_reqs', '📥 الطلبات'), lab('abu_price', '💰 التسعير'), [['approve', '✅ الاعتماد', apvList().length], ['notes', '📝 رجّع شغل', notesOpen()]], lab('abu_vid', '🎬 الفيديو'), sheetsT.filter(x => !/^s:abu_(reqs|price|vid)$/.test(x[0])), [['reqs', 'كل الطلبات'], ['prods', 'كل المنتجات'], ['done', '✨ اللي خلصت']]);
     } else
     T = [['mine', 'مطلوب مني', mine.length]].concat(role === 'abuali' ? [['approve', '✅ الاعتماد', apvList().length]] : [], sheetsT, (MYDONE[role] ? [['edit', '✏️ قبل الاعتماد', editList(role).length]] : []), [['reqs', 'كل الطلبات']], role === 'abuali' ? [['prods', 'كل المنتجات']] : [], [['done', '✨ اللي خلصت']]);
   }
@@ -554,6 +554,7 @@ function render() {
   else if (tab === 'prods') h += viewProds(role);
   else if (tab === 'approve') h += viewApprove();
   else if (tab === 'edit') h += viewEditable(role);
+  else if (tab === 'notes') h += viewNotes();
   else if (tab === 'done') h += viewDone();
   else if (tab === 'team') h += viewTeam();
   else if (tab === 'progress') h += viewProgress();
@@ -1543,6 +1544,26 @@ function noteBox(p) {
     <textarea data-ntext="${esc(p.sku)}" rows="2" dir="auto" placeholder="اكتب الملاحظة بالظبط — هتوصله إشعار وتظهر فوق خالص في «مطلوب مني» لحد ما يخلّصها"></textarea>
     <button class="go" data-nsend="${esc(p.sku)}" data-nname="${esc(p.name)}">📨 ابعت الملاحظة</button></div></details>`;
 }
+const notesOpen = () => (me.role === 'admin' || me.role === 'owner' ? notes : notes.filter(n => n.fromRole === me.role)).filter(n => !n.closed && n.to.some(r => !(n.done || {})[r])).length;
+let nPick = '';
+function viewNotes() {   // 📝 رجّع شغل لحد: اختار المنتج ← مين ← اكتب ← ابعت
+  const P = (data.products || []).filter(p => !/مرفوض/.test(p.approve || '')).sort((a, b) => (/معتمد/.test(a.approve) ? 1 : 0) - (/معتمد/.test(b.approve) ? 1 : 0) || a.sku.localeCompare(b.sku));
+  const p = P.find(x => x.sku === nPick);
+  let h = `<h1>📝 رجّع شغل / ملاحظة</h1><p class="sub">اختار المنتج واللي هيعدّل واكتب المطلوب — بيوصله إشعار على الموبايل، وبتظهر فوق خالص في «مطلوب مني» بتاعه لحد ما يدوس «خلصت التعديل». وتحت بتشوف مين شاف ومين خلّص بالساعة.</p>`;
+  if (!canNote()) return h + '<div class="card empty">ده للي بيبعت الملاحظات بس (إسلام / أبو علي / أبو فهد)</div>';
+  h += `<div class="card" style="margin-bottom:14px"><div class="df"><label>المنتج</label><select id="npick" class="sq"><option value="">— ملاحظة عامة (مش على منتج معيّن) —</option>${P.map(x => `<option value="${esc(x.sku)}" ${x.sku === nPick ? 'selected' : ''}>${esc(x.sku)} — ${esc(x.name)}${/معتمد/.test(x.approve) ? ' (معتمد)' : ''}</option>`).join('')}</select></div>`;
+  if (p) h += `<div class="steps" style="margin:6px 0 4px">${steps(p)}</div>${p.where ? `<div class="k">📍 ${esc(p.where)}</div>` : ''}`;
+  const key = nPick || '_', sel = nSel[key] = nSel[key] || new Set();
+  h += `<div class="nform"><label style="font-weight:700">مين يعدّل؟</label><div class="cps">${Object.keys(NOTE_TO).filter(r => r !== me.role).map(r => `<button type="button" class="cp${sel.has(r) ? ' on' : ''}" data-nto="${esc(key)}|${r}">${NOTE_TO[r]}</button>`).join('')}</div>
+    <textarea data-ntext="${esc(key)}" rows="3" dir="auto" placeholder="اكتب المطلوب بالظبط"></textarea>
+    <button class="go" data-nsend="${esc(key)}" data-nname="${esc(p ? p.name : '')}">📨 ابعت</button></div></div>`;
+  const mine = me.role === 'admin' || me.role === 'owner' ? notes : notes.filter(n => n.fromRole === me.role);
+  const open = mine.filter(n => !n.closed && n.to.some(r => !(n.done || {})[r])).sort((a, b) => a.at < b.at ? 1 : -1);
+  const done = mine.filter(n => !open.includes(n)).sort((a, b) => a.at < b.at ? 1 : -1);
+  h += `<div class="dttl">⏳ لسه ما خلصتش (${open.length})</div><div class="card" style="padding:4px 14px;margin-bottom:14px">${open.length ? open.map(n => noteItem(n, true) ).join('') : '<div class="k" style="padding:10px 0">👌 مفيش</div>'}</div>`;
+  if (done.length) h += `<div class="dttl">✅ خلصت (${done.length})</div><div class="card" style="padding:4px 14px">${done.slice(0, 30).map(n => noteItem(n, true)).join('')}</div>`;
+  return h;
+}
 function notesBlock() {   // للي بيبعت: كل الملاحظات المفتوحة مين شافها ومين خلّصها
   const mine = me.role === 'admin' || me.role === 'owner' ? notes : notes.filter(n => n.fromRole === me.role);
   const L = mine.filter(n => !n.closed && n.to.some(r => !(n.done || {})[r])).sort((a, b) => a.at < b.at ? 1 : -1);
@@ -1550,10 +1571,10 @@ function notesBlock() {   // للي بيبعت: كل الملاحظات المف
   return `<div class="dttl">📝 ملاحظات لسه ما خلصتش (${L.length})</div><div class="card" style="padding:4px 14px;margin-bottom:14px">${L.slice(0, 30).map(n => noteItem(n, true)).join('')}</div>`;
 }
 async function noteSend(sku, name) {
-  const ta = document.querySelector(`textarea[data-ntext="${CSS.escape(sku)}"]`), text = ta ? ta.value.trim() : '', to = [...(nSel[sku] || [])];
+  const ta = document.querySelector(`textarea[data-ntext="${CSS.escape(sku)}"]`), text = ta ? ta.value.trim() : '', to = [...(nSel[sku] || [])], key = sku; if (sku === '_') sku = '';
   if (!to.length) return toast('اختار مين الأول');
   if (!text) return toast('اكتب الملاحظة');
-  try { await addDoc(collection(db, 'edits'), { tab: 'note', row: 0, col: 0, old: '', value: JSON.stringify({ sku, name, to, text }), sig: '[]', by: me.email, at: new Date().toISOString(), status: 'pending' }); ta.value = ''; nSel[sku] = new Set(); toast('📨 اتبعتت — هتوصلهم إشعار خلال دقيقة'); }
+  try { await addDoc(collection(db, 'edits'), { tab: 'note', row: 0, col: 0, old: '', value: JSON.stringify({ sku, name, to, text }), sig: '[]', by: me.email, at: new Date().toISOString(), status: 'pending' }); ta.value = ''; nSel[key] = new Set(); document.querySelectorAll(`[data-nto^="${CSS.escape(key)}|"]`).forEach(b => b.classList.remove('on')); toast('📨 اتبعتت — هتوصلهم إشعار خلال دقيقة'); }
   catch (e) { toast('مقدرتش أبعت: ' + (e.code || e.message)); }
 }
 async function noteAck(id, act) {
@@ -1563,6 +1584,7 @@ async function noteAck(id, act) {
 }
 function bindNotes(root) {
   root.querySelectorAll('[data-nto]').forEach(b => b.onclick = () => { const [sku, r] = b.dataset.nto.split('|'), S = nSel[sku] = nSel[sku] || new Set(); S.has(r) ? S.delete(r) : S.add(r); b.classList.toggle('on', S.has(r)); });
+  const np = root.querySelector ? root.querySelector('#npick') : null; if (np) np.onchange = () => { nPick = np.value; render(); };
   root.querySelectorAll('[data-nsend]').forEach(b => b.onclick = () => noteSend(b.dataset.nsend, b.dataset.nname || ''));
   root.querySelectorAll('[data-ndone]').forEach(b => b.onclick = () => { if (viewAs) return toast('ده بعين حد تاني — هو اللي يدوس'); noteAck(b.dataset.ndone, 'done'); b.outerHTML = '<span class="go wait">⏳ بيتسجل…</span>'; });
   root.querySelectorAll('[data-reopen]').forEach(b => b.onclick = () => reopenDoc(b.dataset.reopen, b.dataset.dkey || 'aly_doc'));
