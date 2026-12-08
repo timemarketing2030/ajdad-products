@@ -323,7 +323,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '76';
+const APP_V = '77';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -699,6 +699,7 @@ function sheetTabsFor(role) {
 function watchSheet(key) {
   if (sheetSubs[key]) return;
   sheetSubs[key] = onSnapshot(doc(db, 'tabs', key), s => {
+    if (/^(aly|chr)_doc$/.test(key)) { docWait = 0; setTimeout(flushDocQ, 50); }
     if (!s.exists()) return;
     try { sheets[key] = JSON.parse(s.data().json); sheets[key].key = key; sheets[key].updated = s.data().updated; } catch (e) { return; }
     if (tab === 's:' + key || tab === 'mine') render();
@@ -879,7 +880,9 @@ function watchMyEdits() {
     const m = {};
     s.docs.map(d => d.data()).filter(d => Date.parse(d.at) > since).sort((a, b) => a.at < b.at ? -1 : 1)
       .forEach(d => { let c = d.col; if (d.tab === 'abd_reqs' && Number(d.row) === 0) { try { c = JSON.parse(d.sig || '[]')[0] || 0; } catch (e) {} } if (d.tab === 'abu_final') { try { const x = JSON.parse(d.value); m[finKey(x.sku, x.k, x.i)] = { value: d.value, status: d.status, msg: d.msg || '' }; } catch (e) {} return; } m[d.tab + '|' + d.row + '|' + c] = { value: d.value, status: d.status, msg: d.msg || '' }; });   // اقتراحات عبدالله: مفتاح لكل طلب
+    Object.keys(m).forEach(k => { if (/^(aly|chr)_doc\|/.test(k) && m[k].status === 'applied' && myEdits[k] && myEdits[k].status !== 'applied') docWait = Date.now(); });
     myEdits = m;
+    setTimeout(flushDocQ, 50);
     if (tab.startsWith('s:')) paintSheet(); else if (tab === 'mine') render(); else if (tab.startsWith('d:')) refreshDoc(); else if (tab.startsWith('r:')) refreshReview(); else if (tab === 'approve' && !apvEdit && !document.querySelector('[data-apn]:focus')) { const y = scrollY; render(); scrollTo(0, y); }
   }, () => {});
 }
@@ -969,6 +972,7 @@ function docState(t, r, i, clr) {   // القيمة اللي تتعرض + حال
   const cur = String((Array.isArray(r.c[i]) ? r.c[i][0] : r.c[i]) ?? ''), pe = myEdits[t.key + '|' + r.r + '|' + t.colIdx[i]];
   if (!pe || (pe.status === 'applied' && pe.value === cur)) return { value: cur, st: '' };
   if (clr && pe.status === 'applied') return { value: '', st: 'ok', okMsg: '✓ اللينك اتحط — هيظهر في القايمة فوق' };   // خانة «هيبرة جديدة» بتفضى بعد التنفيذ
+  if (/conflict|error/.test(pe.status) && cur.trim() === String(pe.value).trim()) return { value: cur, st: 'ok' };   // الخانة فيها نفس الكلام خلاص (فرق مسافة بس)
   if (/conflict|error/.test(pe.status)) return { value: cur, st: 'bad', msg: pe.msg || 'متسجلش', tried: pe.value };
   return { value: pe.value, st: pe.status === 'applied' ? 'ok' : 'wait' };
 }
@@ -1134,8 +1138,28 @@ function refreshDoc() {   // تحديث من غير ما نقطع الكتابة
     if (document.activeElement !== ta && s.st !== 'bad' && ta.value !== s.value && !ta.dataset.dirty) { ta.value = s.value; autoH(ta); }
   });
 }
+/* ⏳ خانات الوصف/السيو بتتحفظ واحدة ورا التانية: الملف ممكن يزوّد صف (نقطة جديدة) فالترتيب بيتغيّر ← بنستنى الحفظ + تحديث الفورم قبل اللي بعدها */
+const docQ = []; let docWait = 0;
+function docBusy(key) { return Object.keys(myEdits).some(k => k.startsWith(key + '|') && /pending|queued/.test(myEdits[k].status)) || (docWait && Date.now() - docWait < 90000); }
+function docPos(d, r) { const lab = d.v(r, d.I.key); return { lab, n: d.rows.filter(x => d.v(x, d.I.key) === lab).indexOf(r) }; }
+function flushDocQ() {
+  if (!docQ.length) return;
+  const q = docQ[0]; if (docBusy(q.key)) return;
+  docQ.shift();
+  const d = docRows(q.sku, q.key); if (!d) return;
+  const r = d.rows.filter(x => d.v(x, d.I.key) === q.lab)[q.n]; if (!r) return toast('⚠️ مقدرتش ألاقي خانة «' + q.lab + '» — اكتبيها تاني');
+  const s = docState(d.t, r, d.I.val); if (q.value === s.value.replace(/\s+$/, '')) return flushDocQ();
+  saveEdit(q.key, r, d.I.val, s.value, q.value).then(refreshDoc); refreshDoc();
+}
 function docSave(ta) {
   const d = docRows(docSku()), r = d && d.rows.find(x => String(x.r) === ta.dataset.dr); if (!r) return toast('حدّثي الصفحة وجربي تاني');
+  if (docBusy(docKey()) || docQ.length) {   // في حاجة لسه بتتحفظ ← الخانة دي تستنى دورها
+    const pos = docPos(d, r), value = ta.value.replace(/\s+$/, '');
+    const i = docQ.findIndex(x => x.key === docKey() && x.sku === docSku() && x.lab === pos.lab && x.n === pos.n);
+    if (i >= 0) docQ[i].value = value; else docQ.push({ key: docKey(), sku: docSku(), lab: pos.lab, n: pos.n, value });
+    const tg = document.querySelector(`[data-ds="${r.r}"]`); if (tg) tg.innerHTML = '<span class="dst">⏳ مستنية دورها — هتتحفظ لوحدها</span>';
+    return;
+  }
   const clr = /^🔗 هيبرة جديدة/.test(d.v(r, d.I.key)), s = docState(d.t, r, d.I.val, clr), value = ta.value.replace(/\s+$/, '');
   if (clr && s.st === 'wait') return toast('استني الهيبرة اللي قبلها تتحط الأول');
   if (value === s.value.replace(/\s+$/, '') && s.st !== 'bad') return;
@@ -1329,7 +1353,7 @@ async function enablePush(silent) {
     render();
   } catch (e) { if (!silent) toast('مقدرتش أفعّل الإشعارات: ' + (e.code || e.message)); }
 }
-const notifyBtn = () => ('Notification' in window || /iPhone|iPad/.test(navigator.userAgent)) && !viewAs && !pushOn() ? '<button class="go soft" id="ntfOn" style="margin-bottom:12px">📲 فعّل إشعارات الموبايل — يوصلك تنبيه لما ييجي عليك شغل (حتى والتطبيق مقفول)</button>' : '';
+const notifyBtn = () => ('Notification' in window || /iPhone|iPad/.test(navigator.userAgent)) && !viewAs && !pushOn() ? `<div class="card" style="margin-bottom:14px;border:2px solid var(--bad);display:flex;gap:10px;align-items:center;flex-wrap:wrap"><div style="flex:1 1 220px"><b>🔕 الإشعارات مقفولة على الجهاز ده</b><div class="k">فعّلها مرة واحدة علشان يوصلك تنبيه لما ييجي عليك شغل أو ملاحظة (حتى والتطبيق مقفول)${/iPhone|iPad/.test(navigator.userAgent) ? ' — على الآيفون: ضيف التطبيق للشاشة الرئيسية الأول وافتحه من الأيقونة' : ''}</div></div><button class="go" id="ntfOn">📲 فعّل الإشعارات</button></div>` : '';
 /* ---------- 💡 اقتراحات عبدالله: يكتبها في الكارت ويحفظها مرة واحدة (البوابة بتكتبها في صفوف الطلب في شيته) ---------- */
 const sg = {};   // كود الطلب ← اقتراحات لسه متحفظتش
 function suggList(code) {
@@ -1456,7 +1480,7 @@ function viewTeam() {
   let h = '<h1>الفريق</h1><p class="sub">كل واحد عليه كام حاجة دلوقتي — اضغط على أي حد تشوف التطبيق بعينه</p>' + statsBlock() + '<div class="cards" style="margin-top:14px">';
   WORKERS.forEach(w => {
     const n = tasksFor(w).length;
-    h += `<div class="card member ${n ? '' : 'zero'}" data-r="${w}"><div class="row"><div><div class="t" style="font-weight:700">${NAMES[w]}</div><div class="k">${ROLES[w]}</div></div><span class="spacer"></span><div class="cnt">${n || '✓'}</div></div></div>`;
+    h += `<div class="card member ${n ? '' : 'zero'}" data-r="${w}"><div class="row"><div><div class="t" style="font-weight:700">${NAMES[w]}</div><div class="k">${ROLES[w]}</div><div class="k" style="margin-top:3px;color:${pushSt[w] ? 'var(--ok)' : 'var(--bad)'}">${pushSt[w] ? '🔔 الإشعارات شغالة (' + pushSt[w] + ' جهاز)' : '🔕 لسه ما فعّلش الإشعارات'}</div></div><span class="spacer"></span><div class="cnt">${n || '✓'}</div></div></div>`;
   });
   return h + '</div>';
 }
@@ -1597,7 +1621,7 @@ async function docDone(sku, dkey) {
   render();
 }
 /* 📝 الملاحظات */
-let notes = [], unsubNotes = null;
+let notes = [], unsubNotes = null, pushSt = {};
 const nSel = {}, nAckSent = {};
 const NOTE_TO = { aliaa: 'عليا', christina: 'كرستينا', abdullah: 'عبدالله', designer: 'أحمد', rehab: 'رحاب', abuali: 'أبو علي' };
 const noteTime = iso => { try { return new Date(iso).toLocaleString('ar-EG', { weekday: 'short', hour: 'numeric', minute: '2-digit' }); } catch (e) { return ''; } };
@@ -1963,6 +1987,7 @@ onAuthStateChanged(auth, async u => {
   if (unsubThumbs) { unsubThumbs(); unsubThumbs = null; }
   if (unsubIdx) unsubIdx();
   unsubIdx = onSnapshot(doc(db, 'board', 'tabs'), s => { if (!s.exists()) return; try { tabIndex = JSON.parse(s.data().json); } catch (e) { return; } render(); });
+  onSnapshot(doc(db, 'board', 'push'), s => { try { pushSt = s.exists() ? JSON.parse(s.data().json) : {}; } catch (e) {} if (tab === 'team') render(); }, () => {});
   unsubNotes = onSnapshot(doc(db, 'board', 'notes'), s => {
     try { notes = s.exists() ? (JSON.parse(s.data().json).items || []) : []; } catch (e) { return; }
     const a = document.activeElement; if (a && a.matches && a.matches('textarea,input')) return;   // ما نمسحش اللي بيتكتب
