@@ -317,7 +317,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '70';
+const APP_V = '71';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -1415,7 +1415,7 @@ function viewDone() {
       const up = salla[p.sku], img = (up && up.img) || (thumbs[p.sku] || {}).img, b = parseFloat(p.before), a = parseFloat(p.price);
       const off = b > a && a > 0 ? Math.round((1 - a / b) * 100) : 0, url = (up && up.url) || p.links.store || p.links.final;
       h += `<a class="pc" ${url ? `href="${esc(url)}" target="_blank" rel="noopener"` : ''}>
-        <div class="phd">${img ? `<img loading="lazy" src="${esc(img)}" alt="${esc(p.name)}">` : '<span>📦</span>'}${off ? `<b class="off">-${off}%</b>` : ''}${p.ship === 'نعم' ? '<b class="shp">🚚 شحن مجاني</b>' : ''}</div>
+        <div class="ph">${img ? `<img loading="lazy" src="${esc(img)}" alt="${esc(p.name)}">` : '<span>📦</span>'}${off ? `<b class="off">-${off}%</b>` : ''}${p.ship === 'نعم' ? '<b class="shp">🚚 شحن مجاني</b>' : ''}</div>
         <div class="pb"><div class="pn">${esc(p.name)}</div>
         <div class="pp"><bdi class="now">${esc(p.price)}</bdi> <small>ر.س</small>${off ? ` <s><bdi>${esc(p.before)}</bdi></s>` : ''}</div>
         <div class="pm"><span>${esc(p.sku)}</span><span class="st ${up ? (up.status === 'منشور' ? 'ok' : 'wait') : ''}">${up ? (up.status === 'منشور' ? '🟢 على المتجر' : '📝 مسودة على سلة') : '⏳ لسه مترفعش'}</span></div></div></a>`;
