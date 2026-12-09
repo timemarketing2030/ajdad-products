@@ -24,6 +24,8 @@ function appInboxRun_(ss) {
       let st = 'applied', msg = '';
       try { msg = appApply_(ss, q); if (msg) st = 'conflict'; }
       catch (err) { st = 'error'; msg = String(err.message || err).slice(0, 200); }
+      const tries = Number((String(q[10] || '').match(/^busy:(\d+)/) || [])[1] || 0);
+      if (/^الملف مشغول/.test(msg) && tries < 6) { st = 'queued'; msg = 'busy:' + (tries + 1); }   // 🔁 الملف كان مشغول ← يستنى الدقيقة الجاية بدل ما يترفض
       ib.getRange(i + 2, 10, 1, 2).setValues([[st, msg]]);
       SpreadsheetApp.flush();
     });
@@ -163,7 +165,7 @@ function appDocWrite_(sh, row, val) {
   if (ps.getRange(3 + i, cfg.statusCol).getDisplayValue() === 'تم') return 'المنتج حالته «تم» — لو محتاجة تعدّلي افتحي ملف الدوكس';
   if (cfg.seo) return appSeoWrite_(id, r, val, ps, 3 + i);
   const lock = LockService.getDocumentLock();
-  try { lock.waitLock(60000); } catch (err) { return 'الملف مشغول — جربي تاني بعد دقيقة'; }
+  try { lock.waitLock(30000); } catch (err) { return 'الملف مشغول — جربي تاني بعد دقيقة'; }
   try {
     const doc = DocumentApp.openById(id), inp = inputTable_(doc.getBody());
     if (!inp) return 'مش لاقي جدول «اكتبي هنا» في الملف';
