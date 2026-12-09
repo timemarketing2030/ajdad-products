@@ -1,0 +1,43 @@
+/* =====================================================================
+ * 🏷️ المرحلة 2: الـ SKU من التطبيق — نفس قاعدة شيت أبو علي
+ *  البادئة من تاب «🗂️ الأقسام» (prefixFor_ زي ما هي) ← الرقم = أكبر رقم موجود + 1 (3 خانات)
+ *  «أكبر رقم» بيتحسب من التطبيق + سجل «المنتجات» + التسعير في شيت أبو علي (علشان ميتكررش أبداً وقت النقل)
+ *  الناقص قبل الـ SKU = نفس missingOf_: الاسم والوزن والتكلفة والأسعار والشحن (+ النوتات للعطور والمخمريات)
+ * ===================================================================== */
+var E_FRAG = ['Prf', 'Mkh'];
+function eMissing_(it, prefix) {
+  var out = [];
+  if (!String(it.name || '').trim()) out.push('الاسم');
+  [['weight', 'الوزن'], ['cost', 'التكلفة'], ['before', 'قبل الخصم'], ['after', 'بعد الخصم'], ['ship', 'الشحن']]
+    .forEach(function (x) { if (!String(it[x[0]] || '').trim()) out.push(x[1]); });
+  if (E_FRAG.indexOf(prefix) !== -1) {
+    var fm = [['top', 'الافتتاحية'], ['heart', 'القلب'], ['base', 'القاعدة']].filter(function (x) { return !String((it.notes || {})[x[0]] || '').trim(); });
+    if (fm.length) out.push('🌸 ' + fm.map(function (x) { return x[1]; }).join(' و '));
+  }
+  return out;
+}
+/** أكبر رقم للبادئة في كل مكان */
+function eMaxSku_(prefix) {
+  var re = new RegExp('^' + prefix + '_(\\d+)$'), max = 0;
+  var see = function (s) { var m = String(s || '').trim().match(re); if (m) max = Math.max(max, Number(m[1])); };
+  var ss = SpreadsheetApp.openById(E_FILES.ABU);
+  ss.getSheetByName('المنتجات').getRange(3, 1, Math.max(ss.getSheetByName('المنتجات').getLastRow() - 2, 1), 1).getValues().forEach(function (r) { see(r[0]); });
+  var pr = ss.getSheets().filter(function (s) { return s.getSheetId() === 5; })[0], head = pr.getRange(2, 1, 1, pr.getLastColumn()).getDisplayValues()[0];
+  var iS = head.findIndex(function (h) { return /^🔒 SKU/.test(h); });
+  if (iS >= 0) pr.getRange(3, iS + 1, Math.max(pr.getLastRow() - 2, 1), 1).getValues().forEach(function (r) { see(r[0]); });
+  var url = E_BASE.replace(/documents\/$/, 'documents:runQuery');
+  var res = UrlFetchApp.fetch(url, { method: 'post', contentType: 'application/json', headers: eAuth_(), muteHttpExceptions: true,
+    payload: JSON.stringify({ structuredQuery: { from: [{ collectionId: 'products' }], select: { fields: [{ fieldPath: 'sku' }] } } }) });
+  JSON.parse(res.getContentText()).forEach(function (x) { if (x.document) see(x.document.name.split('/').pop()); });
+  return max;
+}
+/** SKU جديد لقسم (dry = يحسب بس من غير ما يحجز) */
+function eNewSku(cat, dry) {
+  var prefix = LegacyAbu().prefixFor_(SpreadsheetApp.openById(E_FILES.ABU), cat);
+  var lock = LockService.getScriptLock(); if (!lock.waitLock(30000)) throw new Error('المحرك مشغول — جرّب تاني');
+  try {
+    var sku = prefix + '_' + ('00' + (eMaxSku_(prefix) + 1)).slice(-3);
+    if (!dry) eMerge_('products/' + sku, { sku: sku, updatedBy: 'engine', reservedAt: new Date().toISOString() });   // حجز الرقم في التطبيق على طول
+    return sku;
+  } finally { lock.releaseLock(); }
+}
