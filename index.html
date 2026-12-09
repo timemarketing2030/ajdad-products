@@ -324,7 +324,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '91';
+const APP_V = '92';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -347,11 +347,11 @@ function tasksFor(role) {
   };
   if (role === 'abuali') {
     const pz = S('abu_price'), rq = S('abu_reqs');
-    const suggOf = code => { if (!pz) return []; const iC = pz.col(/كود الطلب/), iS = pz.col(/اقتراحات عبدالله/), h = pz.t.rows.find(x => pz.val(x, iC) === code && pz.val(x, iS)); return h ? pz.val(h, iS).split('\n').map(x => x.replace(/^🔹\s*/, '').split(/\s*←\s*/)[0].trim()).filter(Boolean) : []; };
+    const suggOf = code => { if (!pz) return []; const iC = pz.col(/كود الطلب/), iS = pz.col(/اقتراحات عبدالله/), h = pz.t.rows.find(x => pz.val(x, iC) === code && pz.val(x, iS)); return h ? [...new Set(pz.val(h, iS).split('\n').map(x => x.replace(/^🔹\s*/, '').split(/\s*←\s*/)[0].trim()).filter(Boolean))] : []; };
     const compOf = code => {   // 🏁 منافسين كرستينا + الكلمات المفتاحية (نفس الطلب)
       const o = { comp: [], kw: [] };
       if (pz) { const iC = pz.col(/كود الطلب/), iM = pz.col(/منافسين كرستينا/), h = pz.t.rows.find(x => pz.val(x, iC) === code && pz.val(x, iM)); if (h) o.comp = pz.val(h, iM).split(/\n|•/).map(x => x.replace(/^🏁\s*|^🔗\s*/, '').trim()).filter(Boolean); }
-      if (rq) { const iC = rq.col(/كود الطلب/), iK = rq.col(/الكلمات المفتاحية/), iM2 = rq.col(/^🔒 المنافسين/), h = rq.t.rows.find(x => rq.val(x, iC) === code); if (h) { if (!o.comp.length && iM2 >= 0) o.comp = rq.val(h, iM2).split(/\n|•/).map(x => x.replace(/^🏁\s*|^🔗\s*/, '').trim()).filter(Boolean); if (iK >= 0) o.kw = rq.val(h, iK).split(/\n/).map(x => x.trim()).filter(Boolean); } }
+      if (rq) { const iC = rq.col(/كود الطلب/), iK = rq.col(/الكلمات المفتاحية/), iM2 = rq.col(/^🔒 المنافسين/), h = rq.t.rows.find(x => rq.val(x, iC) === code); if (h) { if (!o.comp.length && iM2 >= 0) o.comp = rq.val(h, iM2).split(/\n|•/).map(x => x.replace(/^🏁\s*|^🔗\s*/, '').trim()).filter(Boolean); if (iK >= 0) o.kw = [...new Set(rq.val(h, iK).split(/\n/).map(x => x.split(/\s*—\s*/)[0].trim()).filter(x => x && !/^—/.test(x)))]; } }
       return o;
     };
     R.filter(r => /دورك/.test(r.stage)).forEach(r => T.push({ kind: 'req', title: 'سعّر اقتراحات عبدالله وكرستينا وضيف المنتجات', name: r.name, meta: r.code + ' • ' + r.path, price: { code: r.code, sugg: suggOf(r.code), ...compOf(r.code) } }));
