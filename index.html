@@ -324,7 +324,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '95';
+const APP_V = '96';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -1178,7 +1178,7 @@ function refreshDoc() {   // تحديث من غير ما نقطع الكتابة
       if (document.activeElement !== ta && ta.value !== qd.value) { ta.value = qd.value; autoH(ta); }
       return;
     }
-    if (s.st === 'bad' && /مشغول/.test(s.msg) && (docRetry[ta.dataset.dk] || 0) < 3) {   // 🔁 الملف كان مشغول ← نحاول تاني لوحدنا
+    if (s.st === 'bad' && /مشغول|ترتيب الملف اتغيّر/.test(s.msg) && (docRetry[ta.dataset.dk] || 0) < 3) {   // 🔁 الملف كان مشغول ← نحاول تاني لوحدنا
       docRetry[ta.dataset.dk] = (docRetry[ta.dataset.dk] || 0) + 1;
       const ek = d.t.key + '|' + r.r + '|' + d.t.colIdx[d.I.val]; if (myEdits[ek]) myEdits[ek].status = 'retry';
       docQ.push({ key: docKey(), sku: docSku(), lab: pos.lab, n: pos.n, value: s.tried });
@@ -1204,14 +1204,18 @@ document.addEventListener('input', e => {
 });
 function docBusy(key) { return Object.keys(myEdits).some(k => k.startsWith(key + '|') && /pending|queued/.test(myEdits[k].status)) || (docWait && Date.now() - docWait < 90000); }
 function docPos(d, r) { const lab = d.v(r, d.I.key); return { lab, n: d.rows.filter(x => d.v(x, d.I.key) === lab).indexOf(r) }; }
-function flushDocQ() {
+function flushDocQ() {   // ⚡ كل الخانات اللي مستنية بتتبعت مع بعض (الباب بيكتبهم في تشغيلة واحدة) — لو صف اتزحزح بترجع لوحدها
   if (!docQ.length) return;
-  const q = docQ[0]; if (docBusy(q.key)) return;
-  docQ.shift();
-  const d = docRows(q.sku, q.key); if (!d) return;
-  const r = d.rows.filter(x => d.v(x, d.I.key) === q.lab)[q.n]; if (!r) return toast('⚠️ مقدرتش ألاقي خانة «' + q.lab + '» — اكتبيها تاني');
-  const s = docState(d.t, r, d.I.val); if (q.value === s.value.replace(/\s+$/, '')) return flushDocQ();
-  saveEdit(q.key, r, d.I.val, s.value, q.value).then(refreshDoc); refreshDoc();
+  if (docBusy(docQ[0].key)) return;
+  let sent = 0;
+  while (docQ.length && !docBusy(docQ[0].key) || (docQ.length && sent)) {
+    const q = docQ.shift();
+    const d = docRows(q.sku, q.key); if (!d) continue;
+    const r = d.rows.filter(x => d.v(x, d.I.key) === q.lab)[q.n]; if (!r) { toast('⚠️ مقدرتش ألاقي خانة «' + q.lab + '» — اكتبيها تاني'); continue; }
+    const s = docState(d.t, r, d.I.val); if (q.value === s.value.replace(/\s+$/, '')) continue;
+    saveEdit(q.key, r, d.I.val, s.value, q.value).then(refreshDoc); sent++;
+  }
+  refreshDoc();
 }
 function docSave(ta) {
   const d = docRows(docSku()), r = d && d.rows.find(x => String(x.r) === ta.dataset.dr); if (!r) return toast('حدّثي الصفحة وجربي تاني');
