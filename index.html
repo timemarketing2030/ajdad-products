@@ -324,7 +324,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '94';
+const APP_V = '95';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -1287,7 +1287,7 @@ function newReqBlock() {
     watchSheet('abu_price');
     const wp = sheets.abu_price, iC = wp ? wp.head.findIndex(x => /كود الطلب/.test(x)) : -1;
     const inPrice = wp && iC >= 0 ? new Set(wp.rows.map(r => String((Array.isArray(r.c[iC]) ? r.c[iC][0] : r.c[iC]) ?? '').trim()).filter(Boolean)) : null;
-    const open = (data.requests || []).filter(r => !/اتقفل|خلص/.test(r.stage || '') && (inPrice ? inPrice.has(r.code) : /تم/.test(r.abd || '')));
+    const open = (data.requests || []).filter(r => !/اتقفل|خلص/.test(r.stage || '') && (inPrice ? inPrice.has(r.code) || r.code === np.code || /دورك/.test(r.stage || '') : /تم/.test(r.abd || '')));   // الكارت بيقول «دورك» قبل ما مراية التسعير تتحدث ← الطلب يظهر برضه
     const waitN = (data.requests || []).filter(r => !/اتقفل|خلص/.test(r.stage || '')).length - open.length;
     const rq = open.find(r => r.code === np.code), perf = rq && /^(العطور|مخمريات)/.test(rq.path || '');
     const F = (id, label, ph, val, half) => `<div class="df${half ? ' half' : ''}"><label>${label}</label><textarea id="${id}" rows="1" dir="auto" placeholder="${ph}">${esc(val)}</textarea></div>`;
