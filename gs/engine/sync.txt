@@ -65,7 +65,7 @@ function eCommit_(docs) {
   for (var i = 0; i < docs.length; i += 400) {
     var writes = docs.slice(i, i + 400).map(function (d) {
       var f = {}; Object.keys(d.data).forEach(function (k) { f[k] = eEnc_(d.data[k]); });
-      return { update: { name: 'projects/' + E_PROJECT + '/databases/(default)/documents/' + d.path, fields: f } };
+      return { update: { name: 'projects/' + E_PROJECT + '/databases/(default)/documents/' + d.path, fields: f }, updateMask: { fieldPaths: Object.keys(d.data) } };   // الحقول دي بس — «app» (شغل التطبيق) ميتمسحش
     });
     var r = UrlFetchApp.fetch(E_BASE.replace(/documents\/$/, 'documents:commit'), { method: 'post', contentType: 'application/json', headers: eAuth_(), muteHttpExceptions: true, payload: JSON.stringify({ writes: writes }) });
     if (r.getResponseCode() >= 300) throw new Error('Firestore commit ' + r.getResponseCode() + ': ' + r.getContentText().slice(0, 300));

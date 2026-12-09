@@ -1,0 +1,59 @@
+/* =====================================================================
+ * 📄 المرحلة 2: الملفات من بيانات التطبيق (بنفس كود الشيتات بالظبط)
+ *  eMakeDocs('Prf_007', ['desc','seo','pic']) ← فولدر المنتج + ملف الوصف بتمبليت القسم + ملف السيو + فولدر pic
+ *  البيانات من products/{sku}.app (التطبيق) ولو مش موجودة من نسخة الشيتات (src)
+ *  اللينكات بتتكتب في products/{sku}.app.links — الشيتات مبتتلمسش
+ * ===================================================================== */
+var E_ALY = '1fNwpopen-cKBV42iQeTcjEUWLBpsdssrNHwEYGE02yU', E_CHR = '1ZIzbnxfbQEd4CwE52qzBPmoHafuwBpfyF5Wg_sg8xC4';
+
+/** تحديث حقول معيّنة بس (من غير ما الباقي يتمسح) */
+function eMerge_(path, obj) {
+  var f = {}, mask = [];
+  Object.keys(obj).forEach(function (k) { f[k] = eEnc_(obj[k]); mask.push('updateMask.fieldPaths=' + encodeURIComponent('`' + k.replace(/`/g, '\\`') + '`')); });
+  var r = UrlFetchApp.fetch(E_BASE + path + '?' + mask.join('&'), { method: 'patch', contentType: 'application/json', headers: eAuth_(), muteHttpExceptions: true, payload: JSON.stringify({ fields: f }) });
+  if (r.getResponseCode() >= 300) throw new Error('Firestore ' + r.getResponseCode() + ' ' + path + ': ' + r.getContentText().slice(0, 200));
+}
+/** قيمة من نسخة الشيتات بأول عنوان يطابق */
+function eSrc_(p, tab, re) {
+  var row = p.src && p.src[tab]; if (!row || !row.v) return '';
+  var k = Object.keys(row.v).filter(function (h) { return re.test(h); })[0];
+  return k ? String(row.v[k]) : '';
+}
+/** بيانات المنتج اللي التمبليتات محتاجاها (نفس أسماء {{...}} في التمبليتات) */
+function eDataOf_(p) {
+  var a = p.app || {}, s = p.sum || {};
+  var cat = a.category || eSrc_(p, 'aly_prod', /القسم/) || s.cat || '';
+  return {
+    SKU: p.sku, NAME: a.name || eSrc_(p, 'aly_prod', /اسم المنتج/) || s.name || '', CATEGORY: cat,
+    WEIGHT: a.weight || eSrc_(p, 'aly_prod', /الوزن/) || '',
+    PRICE_BEFORE: a.before || eSrc_(p, 'aly_prod', /قبل الخصم/) || '', PRICE_AFTER: a.after || eSrc_(p, 'aly_prod', /على المتجر/) || '',
+    SHIPPING: a.ship || eSrc_(p, 'aly_prod', /شحن مجاني/) || '',
+    ABD_NOTES: a.abdNotes || eSrc_(p, 'aly_prod', /اقتراحات عبدالله/) || '',
+    KEYWORDS: a.keywords || eSrc_(p, 'aly_prod', /الكلمات المفتاحية/) || '',
+    COMPETITORS: a.competitors || eSrc_(p, 'aly_prod', /المنافسين/) || ''
+  };
+}
+function eMakeDocs(sku, kinds) {
+  kinds = kinds || ['desc', 'seo', 'pic'];
+  var p = eGet_('products/' + encodeURIComponent(sku)); if (!p) throw new Error('المنتج مش موجود: ' + sku);
+  var D = LegacyDocs(), data = eDataOf_(p), app = p.app || {}, links = app.links || {};
+  if (!data.NAME) throw new Error('المنتج من غير اسم');
+  var folder = D.productFolder_(data.CATEGORY || 'بدون قسم', sku + ' — ' + data.NAME);
+  links.folder = folder.getUrl();
+  if (kinds.indexOf('desc') !== -1 && !links.descDoc) {
+    var tplD = D.templateFor_(D.CONFIGS[E_ALY], sku, data.CATEGORY);
+    var cd = DriveApp.getFileById(tplD).makeCopy(sku + ' — ' + data.NAME + ' — ' + D.CONFIGS[E_ALY].label, folder);
+    D.fillDoc_(cd.getId(), data);
+    links.descDoc = cd.getUrl();
+  }
+  if (kinds.indexOf('seo') !== -1 && !links.seoDoc) {
+    var cs = DriveApp.getFileById(D.CONFIGS[E_CHR].template).makeCopy(sku + ' — ' + data.NAME + ' — ' + D.CONFIGS[E_CHR].label, folder);
+    D.fillDoc_(cs.getId(), { SKU: sku, NAME: data.NAME, CATEGORY: data.CATEGORY, KEYWORDS: data.KEYWORDS, COMPETITORS: data.COMPETITORS });
+    try { D.styleSeoDoc_(cs.getId(), data.COMPETITORS); } catch (err) { Logger.log('seo style: ' + err); }
+    links.seoDoc = cs.getUrl();
+  }
+  if (kinds.indexOf('pic') !== -1 && !links.pics) links.pics = D.getOrCreate_(folder, 'pic').getUrl();
+  app.links = links;
+  eMerge_('products/' + encodeURIComponent(sku), { app: app, updatedBy: 'engine', engineAt: new Date().toISOString() });
+  return links;
+}
