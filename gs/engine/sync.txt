@@ -80,11 +80,8 @@ function eReadTab_(t) {
   var lastR = sh.getLastRow(), lastC = sh.getLastColumn();
   if (lastR < 3) return { head: [], rows: [], name: sh.getName() };
   var rng = "'" + sh.getName() + "'!" + sh.getRange(1, 1, lastR, lastC).getA1Notation();
-  var url = 'https://sheets.googleapis.com/v4/spreadsheets/' + id + '?includeGridData=true&ranges=' + encodeURIComponent(rng) +
-    '&fields=' + encodeURIComponent('sheets(data(rowData(values(formattedValue,hyperlink,textFormatRuns(format(link(uri)))))))');
-  var res = UrlFetchApp.fetch(url, { headers: eAuth_(), muteHttpExceptions: true });
-  if (res.getResponseCode() >= 300) throw new Error('Sheets ' + res.getResponseCode() + ': ' + res.getContentText().slice(0, 200));
-  var rd = JSON.parse(res.getContentText()).sheets[0].data[0].rowData || [];
+  var md = Sheets.Spreadsheets.get(id, { ranges: [rng], includeGridData: true, fields: 'sheets(data(rowData(values(formattedValue,hyperlink,textFormatRuns(format(link(uri)))))))' });
+  var rd = md.sheets[0].data[0].rowData || [];
   var cell = function (r, c) { return (((rd[r] || {}).values || [])[c]) || {}; };
   var head = []; for (var c = 0; c < lastC; c++) head.push(String(cell(1, c).formattedValue || '').trim());
   var rows = [];
