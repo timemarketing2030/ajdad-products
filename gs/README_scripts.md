@@ -15,3 +15,12 @@ CHR وALY نفس الكود (CONFIGS بالـ spreadsheet id): createFiles_ / bu
 - edits: tab push / note_ack / view لأي حد في الفريق، note لأبو علي وأبو فهد (قبل كده كانت بتترفض لغير الإدارة لأن مفيش tabs/<tab>)
 - requests/{code}، products/{sku} (+ log): قراية وكتابة للفريق (updatedBy = الإيميل)، المسح للإدارة وأبو علي
 - الخطة: Spark plan (50K قراية / 20K كتابة في اليوم) — خلي الـ listeners على وثائق مجمّعة
+
+## المحرك (9 ديسمبر)
+- sync.txt: الشيتات ← requests/products كل 5 دقايق (updateMask — «app» مبيتمسحش)
+- docs.txt: eMakeDocs(sku) فولدر + وصف + سيو + pic من بيانات التطبيق (اتجرّب على Tst_001)
+- sku.txt: eNewSku(cat, dry) بنفس قاعدة أبو علي (Prf_007 / Dhn_009 / Oud_035 وقت التجربة)
+- ctx.txt: كود الشيتات بيشتغل من المحرك بشيت «فعّال» (E_SA / E_LS)
+- tick.txt: eTick (بدل تريجرات الشيتات بعد القلب) + eApplyEdits_ + eCutover(on) + eBackup كل ليلة 3 الفجر (فولدر «🗄️ باك أب التطبيق»)
+- الأكواد المنسوخة جوه المحرك: LegacyAbu / LegacyDocs (عليا) / LegacyChr / LegacyAbd / LegacyAhm — رحاب ملهاش كود
+- تريجرات الشيتات اللي هتتقفل يوم القلب: ABU appInbox, syncSuggestions, onEditInstallable, teamToggleOnEdit×2 • CHR refreshSeoChecks, chrSync, onEditInstallable • ALY refreshDescs, onEditInstallable • ABD syncRequests, onEditInstallable • AHM onEditInstallable
