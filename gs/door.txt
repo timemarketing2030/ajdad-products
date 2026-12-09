@@ -1,0 +1,30 @@
+/* =====================================================================
+ * 🚪 باب التطبيق (Web App — "Only myself")
+ * لوحة الطلبات بتبعت تعديلات التطبيق هنا على طول بتوكن صاحب الحساب،
+ * بدل طابور «_من_التطبيق» اللي بيستنى تريجر الدقيقة. نفس appApply_ ونفس إعدادات الشيت.
+ * لو الباب وقع أو الملف مشغول ← البوابة بترجع للطابور القديم لوحدها.
+ * ===================================================================== */
+function doPost(e) {
+  var out = [];
+  try {
+    var body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    var ss = SpreadsheetApp.getActive();
+    if (body.ping) return door_({ ok: true, ss: ss ? ss.getName() : null });
+    if (!ss) return door_({ ok: false, err: 'no active spreadsheet' });
+    var lock = LockService.getScriptLock();
+    if (!lock.tryLock(20000)) return door_({ ok: false, busy: true });
+    try {
+      (body.q || []).forEach(function (q) {
+        var st = 'applied', msg = '';
+        try { msg = appApply_(ss, q); if (msg) st = 'conflict'; }
+        catch (err) { st = 'error'; msg = String(err.message || err).slice(0, 200); }
+        if (/^الملف مشغول/.test(String(msg))) { out.push({ id: q[0], st: 'retry' }); return; }   // يرجع للطابور
+        out.push({ id: q[0], st: st, msg: String(msg || '') });
+        SpreadsheetApp.flush();
+      });
+    } finally { lock.releaseLock(); }
+    try { if (body.docs && typeof appDocsPush_ === 'function') appDocsPush_(); } catch (err) {}   // ✍️ مراية خانات الوصف/السيو تتحدث على طول
+  } catch (err) { return door_({ ok: false, err: String(err && err.message || err).slice(0, 300), out: out }); }
+  return door_({ ok: true, out: out });
+}
+function door_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
