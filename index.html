@@ -324,7 +324,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '86';
+const APP_V = '87';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -2020,8 +2020,15 @@ onAuthStateChanged(auth, async u => {
   const email = (u.email || '').toLowerCase();
   if (!u.emailVerified) { loginScreen(email); return; }
   let m;
-  try { m = await getDoc(doc(db, 'members', email)); }
-  catch (e) { m = null; }
+  let lastErr = null;
+  for (let k = 0; k < 4; k++) {   // ⚠️ خطأ نت لحظي مكانش المفروض يخرّج الشخص — بنحاول تاني، ونخرّجه بس لو الإيميل فعلاً مش في الفريق
+    try { m = await getDoc(doc(db, 'members', email)); lastErr = null; break; }
+    catch (e) { lastErr = e; await new Promise(r => setTimeout(r, 1500 * (k + 1))); }
+  }
+  if (lastErr) {
+    loginScreen(); $('#lerr').innerHTML = `مقدرناش نوصل للسيرفر دلوقتي (${esc(lastErr.code || lastErr.message || '')}) — <a href="#" onclick="location.reload();return false">حدّث الصفحة</a>`;
+    return;
+  }
   if (!m || !m.exists()) {
     $('#lerr').textContent = `الإيميل ${email} مش متسجل في الفريق — كلّم إسلام يضيفه.`;
     await signOut(auth); return;
