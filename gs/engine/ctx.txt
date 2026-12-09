@@ -1,0 +1,27 @@
+/* =====================================================================
+ * 🧩 تشغيل كود الشيتات المنسوخ من المحرك
+ *  كود الشيتات مكتوب على إنه «جوه الشيت» (getActive / getDocumentLock / getUi / toast).
+ *  هنا بنديله شيت «فعّال» نحدده إحنا (eWithSheet_)، والقفل بيبقى قفل المحرك، والرسايل بتتسجل بدل ما تظهر.
+ * ===================================================================== */
+var E_CTX = { ss: null, toasts: [] };
+function eToastProxy_(ss) {
+  return new Proxy(ss, { get: function (t, k) {
+    if (k === 'toast') return function (m, ttl) { E_CTX.toasts.push((ttl ? ttl + ': ' : '') + m); };
+    var v = t[k]; return typeof v === 'function' ? v.bind(t) : v;
+  } });
+}
+var E_SA = new Proxy(SpreadsheetApp, { get: function (t, k) {
+  if (k === 'getActive' || k === 'getActiveSpreadsheet') return function () { return E_CTX.ss ? eToastProxy_(E_CTX.ss) : null; };
+  if (k === 'getUi') return function () { return { alert: function (m) { E_CTX.toasts.push('alert: ' + m); return 'OK'; }, ButtonSet: { YES_NO: 0, OK: 0 }, Button: { YES: 'YES', NO: 'NO', OK: 'OK' }, createMenu: function () { var o = { addItem: function () { return o; }, addSeparator: function () { return o; }, addSubMenu: function () { return o; }, addToUi: function () {} }; return o; } }; };
+  if (k === 'openById') return function (id) { return eToastProxy_(t.openById(id)); };
+  var v = t[k]; return typeof v === 'function' ? v.bind(t) : v;
+} });
+var E_LS = new Proxy(LockService, { get: function (t, k) {
+  if (k === 'getDocumentLock') return function () { return t.getScriptLock(); };
+  var v = t[k]; return typeof v === 'function' ? v.bind(t) : v;
+} });
+/** شغّل دالة من كود الشيتات وكأنها جوه شيت معيّن */
+function eWithSheet_(fileKey, fn) {
+  var prev = E_CTX.ss; E_CTX.ss = SpreadsheetApp.openById(E_FILES[fileKey]); E_CTX.toasts = [];
+  try { return fn(); } finally { E_CTX.ss = prev; }
+}
