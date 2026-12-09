@@ -60,3 +60,31 @@ function eCutover(on) {
   else P.setProperty('E_MODE', 'sheets');
   ePut_('board/engine_mode', { mode: on ? 'app' : 'sheets', at: new Date().toISOString() });
 }
+
+/** 🗄️ كل ليلة: نسخة كاملة من بيانات التطبيق (طلبات + منتجات + ملاحظات + سجل) في فولدر «باك أب التطبيق» على الدرايف */
+function eBackup() {
+  var root = DriveApp.getFolderById(LegacyDocs().PRODUCTS_FOLDER_ID).getParents().next();
+  var it = root.getFoldersByName('🗄️ باك أب التطبيق'), folder = it.hasNext() ? it.next() : root.createFolder('🗄️ باك أب التطبيق');
+  var all = {};
+  ['requests', 'products'].forEach(function (col) {
+    var out = [], tok = '';
+    do {
+      var r = UrlFetchApp.fetch(E_BASE + col + '?pageSize=300' + (tok ? '&pageToken=' + tok : ''), { headers: eAuth_(), muteHttpExceptions: true });
+      var j = JSON.parse(r.getContentText()); (j.documents || []).forEach(function (d) { var o = {}; Object.keys(d.fields || {}).forEach(function (k) { o[k] = eDec_(d.fields[k]); }); o._id = d.name.split('/').pop(); out.push(o); });
+      tok = j.nextPageToken || '';
+    } while (tok);
+    all[col] = out;
+  });
+  ['board/notes', 'board/log'].forEach(function (p) { try { all[p] = eGet_(p); } catch (err) {} });
+  var name = 'باك أب ' + Utilities.formatDate(new Date(), 'Asia/Riyadh', 'yyyy-MM-dd') + '.json';
+  var old = folder.getFilesByName(name); while (old.hasNext()) old.next().setTrashed(true);
+  folder.createFile(name, JSON.stringify(all), 'application/json');
+  // بنسيب آخر 30 يوم بس
+  var files = folder.getFiles(), cut = Date.now() - 30 * 864e5; while (files.hasNext()) { var f = files.next(); if (f.getDateCreated().getTime() < cut) f.setTrashed(true); }
+  return name + ' — ' + all.requests.length + ' طلب • ' + all.products.length + ' منتج';
+}
+function eBackupSetup() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'eBackup') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('eBackup').timeBased().atHour(3).everyDays(1).inTimezone('Asia/Riyadh').create();
+  return eBackup();
+}
