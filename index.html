@@ -324,7 +324,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '81';
+const APP_V = '82';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -367,7 +367,7 @@ function tasksFor(role) {
       for (let k = T.length - 1; k >= 0; k--) if (T[k].title === 'الفريق خلّص — اعتمد المنتج') T.splice(k, 1);
       // الطلب اللي اتضافله منتجات في التسعير خلاص ← ميتكررش في «سعّر الاقتراحات»
       const iType = t.head.length, hasItems = {};
-      const named = r => { const n = (val(r, iName) + ' ' + val(r, iFull)).trim(); return !!(val(r, iSku).trim() || (n && !/ضيف منتج الحين|افتح\/اقفل/.test(n))); };   // صف فاضي (من «ضيف منتج الحين») مش منتج لسه
+      const named = r => { const n = (val(r, iName) + ' ' + val(r, iFull)).trim(); return !!(val(r, iSku).trim() || (n && !/ضيف منتج|افتح\/اقفل/.test(n))); };   // صف فاضي (من «ضيف منتج الحين») مش منتج لسه
       t.rows.forEach(r => { if (named(r) && /^(①|②|🆕|⚠️|⛔|⏳|✅ اتسلّم|🔁)/.test(val(r, iTodo)) && !r.c.some(x => /^➕ اضغط/.test(String(Array.isArray(x) ? x[0] : x)))) hasItems[val(r, iCode)] = 1; });
       for (let k = T.length - 1; k >= 0; k--) if (T[k].kind === 'req' && /سعّر/.test(T[k].title) && hasItems[String(T[k].meta).split(' • ')[0]]) T.splice(k, 1);
       const iN = [col(/الافتتاحية/), col(/🌸 القلب/), col(/🌸 القاعدة/)];
@@ -375,16 +375,18 @@ function tasksFor(role) {
       t.rows.forEach(r => {
         const todo = val(r, iTodo);
         if (!/^(①|②|🆕|⚠️ ناقص|⛔ نزل وناقص)/.test(todo) || /^(📦|➕)/.test(val(r, iW)) || r.c.some(x => /^➕ اضغط/.test(String(Array.isArray(x) ? x[0] : x)))) return;
-        if (!named(r) && (hasItems[val(r, iCode)] || R.some(x => x.code === val(r, iCode) && /دورك/.test(x.stage)))) return;   // صف عنوان الطلب أو صف فاضي ← الطلب ظاهر فوق بالاسم واقتراحات عبدالله   // الطلب ظاهر فوق بالاسم واقتراحات عبدالله
-        const name = val(r, iFull) || (val(r, iName).includes(val(r, iW)) ? val(r, iName) : val(r, iName) + ' ' + val(r, iW)).trim() || '—', profit = parseFloat(val(r, iProfit));
+        if (/ضيف منتج|افتح\/اقفل/.test(val(r, iName) + val(r, iW)) || /^📦/.test(val(r, iW))) return;   // صف عنوان الطلب   // صف عنوان الطلب أو صف فاضي ← الطلب ظاهر فوق بالاسم واقتراحات عبدالله   // الطلب ظاهر فوق بالاسم واقتراحات عبدالله
+        const rqN = (R.find(x => x.code === val(r, iCode)) || {}).name || '';
+        const name = val(r, iFull) || (val(r, iName).includes(val(r, iW)) ? val(r, iName) : val(r, iName) + ' ' + val(r, iW)).trim() || ('منتج لطلب «' + (rqN || val(r, iCode)) + '» — لسه من غير اسم'), profit = parseFloat(val(r, iProfit));
+        const iDel = col(/^🗑️ امسح/), del = iDel >= 0 && !val(r, iSku).trim() ? [{ label: '🗑️ امسح الصف ده', tab: 'abu_price', row: r.r, i: iDel, value: 'TRUE', soft: 1, ask: 'تمسح «' + name + '» من التسعير؟ المسح مش بيرجع' }] : [];
         const base = { kind: 'prod', name, meta: [val(r, iSku), val(r, iCode), isNaN(profit) ? '' : 'ربح ' + profit].filter(Boolean).join(' • '), warn: profit < 0 ? '⚠️ الربح بالسالب' : '', find: val(r, iSku) || val(r, iCode) };
-        const iCost = col(/^✏️ التكلفة/), fields = [[col(/^✏️ الوزن/), 'الوزن / الحجم (مثلاً 100 مل)'], [iCost, 'التكلفة'], [iCost >= 0 ? iCost + 1 : -1, 'السعر قبل الخصم'], [iCost >= 0 ? iCost + 2 : -1, 'السعر بعد الخصم (على المتجر)']];
+        const iCost = col(/^✏️ التكلفة/), fields = [[iName, 'اسم المنتج'], [col(/^✏️ الوزن/), 'الوزن / الحجم (مثلاً 100 مل)'], [iCost, 'التكلفة'], [iCost >= 0 ? iCost + 1 : -1, 'السعر قبل الخصم'], [iCost >= 0 ? iCost + 2 : -1, 'السعر بعد الخصم (على المتجر)']];
         const iShip = col(/شحن مجاني/), fill = (extra) => fields.concat(extra || []).filter(([i]) => i >= 0 && !val(r, i).trim()).map(([i, ph]) => ({ label: '💾 حفظ', tab: 'abu_price', row: r.r, i, value: '', input: ph }))
           .concat(iShip >= 0 && !val(r, iShip).trim() ? [{ label: '🚚 شحن مجاني', tab: 'abu_price', row: r.r, i: iShip, value: 'نعم', soft: 1 }, { label: 'من غير شحن مجاني', tab: 'abu_price', row: r.r, i: iShip, value: 'لا', soft: 1 }] : []);
-        if (/^①/.test(todo) && needNotes(r)) T.push({ ...base, find: '', title: '✏️ كمّل بيانات المنتج', note: '🌸 النوتات العطرية — من غيرها المنتج مش هينزل للفريق', tone: 'bad', acts: iN.filter(i => i >= 0 && !val(r, i).trim()).map(i => ({ label: '💾 حفظ', tab: 'abu_price', row: r.r, i, value: '', input: '🌸 ' + t.head[i].replace(/^✏️\s*🌸?\s*/, '') })) });
+        if (/^①/.test(todo) && needNotes(r)) T.push({ ...base, find: '', title: '✏️ كمّل بيانات المنتج', note: '🌸 النوتات العطرية — من غيرها المنتج مش هينزل للفريق', tone: 'bad', acts: iN.filter(i => i >= 0 && !val(r, i).trim()).map(i => ({ label: '💾 حفظ', tab: 'abu_price', row: r.r, i, value: '', input: '🌸 ' + t.head[i].replace(/^✏️\s*🌸?\s*/, '') })).concat(del) });
         else if (/^①/.test(todo)) T.push({ ...base, title: '🚀 نزّل المنتج للفريق (جاهز للمرحلة الأولى)', acts: [{ label: '🚀 نزّله للفريق', tab: 'abu_price', row: r.r, i: iStage, value: 'TRUE' }] });
         else if (/^②/.test(todo)) T.push({ ...base, find: '', title: '✅ الفريق خلّص — راجع واعتمد', apv: val(r, iSku) });
-        else { const a = fill(); T.push({ ...base, find: a.length ? '' : base.find, title: '✏️ كمّل بيانات المنتج', note: todo.replace(/^\S+\s*/, '').replace(/^(نزل و)?ناقص:\s*/, ''), tone: 'bad', acts: a }); }
+        else { const a = fill().concat(del); T.push({ ...base, find: a.length ? '' : base.find, title: '✏️ كمّل بيانات المنتج', note: todo.replace(/^\S+\s*/, '').replace(/^(نزل و)?ناقص:\s*/, ''), tone: 'bad', acts: a }); }
       });
       // 🚻 الجنس — مهم في العطور: كل منتج عطر من غير جنس ياخد كارت بـ3 أزرار
       const iG = col(/الجنس/);
