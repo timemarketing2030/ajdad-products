@@ -324,7 +324,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '88';
+const APP_V = '89';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -1033,8 +1033,9 @@ function viewDoc() {
     if (type === 'عنوان') { h += `<h3 class="dh">${esc(key)}</h3>`; return; }
     if (type !== 'كتابة') { h += `<div class="df lk"><label>${esc(key)}</label><div class="dlock" data-dl="${r.r}">${esc(d.v(r, d.I.val)).replace(/\n/g, '<br>')}</div>${hint ? `<small>${esc(hint)}</small>` : ''}</div>`; return; }
     const s = docState(d.t, r, d.I.val, /^🔗 هيبرة جديدة/.test(key)), pos = docPos(d, r), dk = draftKey(docKey(), sku, pos.lab, pos.n), dr = can ? draftGet(dk) : null;
-    const lim = +((key + ' ' + hint).match(/\((\d+)\s*حرف/) || [])[1] || 0, val = dr != null && dr !== s.value.replace(/\s+$/, '') && s.st !== 'wait' ? dr : s.value;
-    h += `<div class="df"><label>${esc(key)}</label><textarea data-dr="${r.r}" data-dk="${esc(dk)}"${lim ? ` data-lim="${lim}"` : ''} rows="1" dir="auto" ${can ? '' : 'disabled'}>${esc(val)}</textarea><div class="dfoot">${hint ? `<small>${esc(hint)}</small>` : ''}${lim ? `<span class="cnt${val.trim().length > lim ? ' over' : ''}" data-cnt="${r.r}">${val.trim().length}/${lim}</span>` : ''}<span data-ds="${r.r}">${val !== s.value ? '<span class="dst">📝 مسودة على الجهاز ما اتحفظتش — اضغطي برا الخانة تتحفظ</span>' : docTag(s)}</span></div></div>`;
+    const qd = docQ.find(x => x.key === docKey() && x.sku === sku && x.lab === pos.lab && x.n === pos.n);
+    const lim = +((key + ' ' + hint).match(/\((\d+)\s*حرف/) || [])[1] || 0, val = qd ? qd.value : dr != null && dr !== s.value.replace(/\s+$/, '') && s.st !== 'wait' ? dr : s.value;
+    h += `<div class="df"><label>${esc(key)}</label><textarea data-dr="${r.r}" data-dk="${esc(dk)}"${lim ? ` data-lim="${lim}"` : ''} rows="1" dir="auto" ${can ? '' : 'disabled'}>${esc(val)}</textarea><div class="dfoot">${hint ? `<small>${esc(hint)}</small>` : ''}${lim ? `<span class="cnt${val.trim().length > lim ? ' over' : ''}" data-cnt="${r.r}">${val.trim().length}/${lim}</span>` : ''}<span data-ds="${r.r}">${qd ? '<span class="dst">⏳ مستنية دورها — هتتحفظ لوحدها</span>' : val !== s.value ? '<span class="dst">📝 مسودة على الجهاز ما اتحفظتش — اضغطي برا الخانة تتحفظ</span>' : docTag(s)}</span></div></div>`;
   });
   if (can && pr) {   // ✅ خلصت ← «تم» (نفس اللي بيحصل في الشيت: لو التشيك ناقص بيرجع السبب)
     const iS = pr.head.findIndex(x => /^🔒 SKU/.test(x)), iSt = pr.head.findIndex(x => /^✏️ الحالة/.test(x)), rr = pr.rows.find(x => cv(x, iS) === sku), pe = rr && myEdits[D.prod + '|' + rr.r + '|' + pr.colIdx[iSt]];
