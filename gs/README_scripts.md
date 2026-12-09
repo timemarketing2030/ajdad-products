@@ -24,3 +24,10 @@ CHR وALY نفس الكود (CONFIGS بالـ spreadsheet id): createFiles_ / bu
 - tick.txt: eTick (بدل تريجرات الشيتات بعد القلب) + eApplyEdits_ + eCutover(on) + eBackup كل ليلة 3 الفجر (فولدر «🗄️ باك أب التطبيق»)
 - الأكواد المنسوخة جوه المحرك: LegacyAbu / LegacyDocs (عليا) / LegacyChr / LegacyAbd / LegacyAhm — رحاب ملهاش كود
 - تريجرات الشيتات اللي هتتقفل يوم القلب: ABU appInbox, syncSuggestions, onEditInstallable, teamToggleOnEdit×2 • CHR refreshSeoChecks, chrSync, onEditInstallable • ALY refreshDescs, onEditInstallable • ABD syncRequests, onEditInstallable • AHM onEditInstallable
+
+## محاولة القلب — 9 ديسمبر 5:40م (اترجعت 5:52م)
+- اتقفلت تريجرات الوقت (ABU appInbox+syncSuggestions، CHR refreshSeoChecks+chrSync، ALY refreshDescs، ABD syncRequests) والمحرك اشتغل.
+- أول تعديل وقع: كود الشيتات بيستخدم PropertiesService.getDocumentProperties() ← في المحرك (مش مربوط بشيت) = null.
+- اترجع كل حاجة: التريجرات اتعملت تاني بنفس المواعيد، E_MODE=sheets، ENGINE_APP=0 في البوابة. مفيش تعديل للفريق ضاع (اتشيك).
+- قبل القلب الجاي: نقل Document Properties بتاعة كل شيت للمحرك (E_PS proxy لكل ملف) + تجربة على نسخة.
+- eDin (كل 5 دقايق) بينسخ قايمة المنتجات لشيت رحاب (بدل IMPORTRANGE اللي علق عند Prf_006). eSync التريجر بتاعه اتشال (eTick بيعملها بعد القلب).
