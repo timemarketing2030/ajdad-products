@@ -1,0 +1,159 @@
+/* =====================================================================
+ * 🔄 محرك تطبيق المنتجات — المرحلة 1: الشيتات ← التطبيق
+ *  لحد يوم القلب الشيتات لسه الأساس: كل 5 دقايق بنقرا الـ 6 شيتات
+ *  ونكتب كل طلب في requests/{code} وكل منتج في products/{sku}
+ *  بكل الأعمدة زي ما هي (src) + مكان الصف في الشيت (at) + الملخص من لوحة الطلبات (sum).
+ *  بعد القلب الاتجاه بيتقلب: التطبيق ← الشيتات (باك أب).
+ * ===================================================================== */
+var E_PROJECT = 'ajdad-products';
+var E_BASE = 'https://firestore.googleapis.com/v1/projects/' + E_PROJECT + '/databases/(default)/documents/';
+var E_FILES = {
+  ABU: '1-YQC_ZatJRKpRGz5L8TYARpky3-t81jSTEwVkgHh4PY',
+  ABD: '1OgJT8QiAvNBKAnku2_VbSOEApMIXZ-Wc7EvzaORLv-E',
+  CHR: '1ZIzbnxfbQEd4CwE52qzBPmoHafuwBpfyF5Wg_sg8xC4',
+  ALY: '1fNwpopen-cKBV42iQeTcjEUWLBpsdssrNHwEYGE02yU',
+  AHM: '1fuocyA-HhFDcW-0At-HPlZuIGGY3YJVJTUWK5nS-u1Q',
+  DIN: '1XcDijzw55xxFOQtfaKZhAi8nNFWwPV4ht7npRtNczm8'
+};
+// key: req = صف لكل طلب • reqs = أكتر من صف للطلب • sku = صف لكل منتج • price = تاب التسعير (منتج لو فيه SKU، غير كده تبع الطلب)
+var E_TABS = [
+  { key: 'abu_reqs',  file: 'ABU', gid: 0,  kind: 'req' },
+  { key: 'abu_price', file: 'ABU', gid: 5,  kind: 'price' },
+  { key: 'abd_reqs',  file: 'ABD', gid: 2,  kind: 'reqs' },
+  { key: 'abd_seo',   file: 'ABD', gid: 7,  kind: 'sku' },
+  { key: 'chr_reqs',  file: 'CHR', gid: 3,  kind: 'req' },
+  { key: 'chr_seo',   file: 'CHR', gid: 2,  kind: 'sku' },
+  { key: 'aly_prod',  file: 'ALY', gid: 0,  kind: 'sku' },
+  { key: 'ahm_prod',  file: 'AHM', gid: 0,  kind: 'sku' },
+  { key: 'din_prod',  file: 'DIN', gid: 0,  kind: 'sku' }
+];
+
+/* ---------- Firestore (REST بتوكن الحساب) ---------- */
+function eEnc_(v) {
+  if (v === null || v === undefined) return { nullValue: null };
+  if (typeof v === 'boolean') return { booleanValue: v };
+  if (typeof v === 'number') return Number.isInteger(v) ? { integerValue: String(v) } : { doubleValue: v };
+  if (Array.isArray(v)) return { arrayValue: { values: v.map(eEnc_) } };
+  if (typeof v === 'object') { var f = {}; Object.keys(v).forEach(function (k) { f[k] = eEnc_(v[k]); }); return { mapValue: { fields: f } }; }
+  return { stringValue: String(v) };
+}
+function eDec_(x) {
+  if (!x) return null;
+  if ('stringValue' in x) return x.stringValue;
+  if ('integerValue' in x) return Number(x.integerValue);
+  if ('doubleValue' in x) return x.doubleValue;
+  if ('booleanValue' in x) return x.booleanValue;
+  if ('nullValue' in x) return null;
+  if ('arrayValue' in x) return (x.arrayValue.values || []).map(eDec_);
+  if ('mapValue' in x) { var o = {}, f = x.mapValue.fields || {}; Object.keys(f).forEach(function (k) { o[k] = eDec_(f[k]); }); return o; }
+  return null;
+}
+function eAuth_() { return { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }; }
+function ePut_(path, obj) {
+  var f = {}; Object.keys(obj).forEach(function (k) { f[k] = eEnc_(obj[k]); });
+  var r = UrlFetchApp.fetch(E_BASE + path, { method: 'patch', contentType: 'application/json', headers: eAuth_(), muteHttpExceptions: true, payload: JSON.stringify({ fields: f }) });
+  if (r.getResponseCode() >= 300) throw new Error('Firestore ' + r.getResponseCode() + ' ' + path + ': ' + r.getContentText().slice(0, 200));
+}
+function eGet_(path) {
+  var r = UrlFetchApp.fetch(E_BASE + path, { headers: eAuth_(), muteHttpExceptions: true });
+  if (r.getResponseCode() === 404) return null;
+  if (r.getResponseCode() >= 300) throw new Error('Firestore ' + r.getResponseCode() + ': ' + r.getContentText().slice(0, 200));
+  var f = JSON.parse(r.getContentText()).fields || {}, o = {}; Object.keys(f).forEach(function (k) { o[k] = eDec_(f[k]); }); return o;
+}
+/** كتابة كتير مرة واحدة (commit) — 400 وثيقة في الطلب */
+function eCommit_(docs) {
+  for (var i = 0; i < docs.length; i += 400) {
+    var writes = docs.slice(i, i + 400).map(function (d) {
+      var f = {}; Object.keys(d.data).forEach(function (k) { f[k] = eEnc_(d.data[k]); });
+      return { update: { name: 'projects/' + E_PROJECT + '/databases/(default)/documents/' + d.path, fields: f } };
+    });
+    var r = UrlFetchApp.fetch(E_BASE.replace(/documents\/$/, 'documents:commit'), { method: 'post', contentType: 'application/json', headers: eAuth_(), muteHttpExceptions: true, payload: JSON.stringify({ writes: writes }) });
+    if (r.getResponseCode() >= 300) throw new Error('Firestore commit ' + r.getResponseCode() + ': ' + r.getContentText().slice(0, 300));
+  }
+}
+
+/* ---------- قراية تاب بالقيم واللينكات (Sheets API) ---------- */
+function eReadTab_(t) {
+  var id = E_FILES[t.file], ss = SpreadsheetApp.openById(id);
+  var sh = ss.getSheets().filter(function (s) { return s.getSheetId() === t.gid; })[0];
+  if (!sh) throw new Error('التاب مش موجود: ' + t.key);
+  var lastR = sh.getLastRow(), lastC = sh.getLastColumn();
+  if (lastR < 3) return { head: [], rows: [], name: sh.getName() };
+  var rng = "'" + sh.getName() + "'!" + sh.getRange(1, 1, lastR, lastC).getA1Notation();
+  var url = 'https://sheets.googleapis.com/v4/spreadsheets/' + id + '?includeGridData=true&ranges=' + encodeURIComponent(rng) +
+    '&fields=' + encodeURIComponent('sheets(data(rowData(values(formattedValue,hyperlink,textFormatRuns(format(link(uri)))))))');
+  var res = UrlFetchApp.fetch(url, { headers: eAuth_(), muteHttpExceptions: true });
+  if (res.getResponseCode() >= 300) throw new Error('Sheets ' + res.getResponseCode() + ': ' + res.getContentText().slice(0, 200));
+  var rd = JSON.parse(res.getContentText()).sheets[0].data[0].rowData || [];
+  var cell = function (r, c) { return (((rd[r] || {}).values || [])[c]) || {}; };
+  var head = []; for (var c = 0; c < lastC; c++) head.push(String(cell(1, c).formattedValue || '').trim());
+  var rows = [];
+  for (var r = 2; r < rd.length; r++) {
+    var v = {}, l = {}, any = false;
+    for (var c2 = 0; c2 < lastC; c2++) {
+      var h = head[c2]; if (!h) continue;
+      var x = cell(r, c2), val = x.formattedValue != null ? String(x.formattedValue) : '';
+      var link = x.hyperlink || ''; (x.textFormatRuns || []).some(function (run) { link = link || (run.format && run.format.link && run.format.link.uri) || ''; return !!link; });
+      if (val !== '') { v[h] = val; any = true; }
+      if (link) l[h] = link;
+    }
+    if (any) rows.push({ r: r + 1, v: v, l: l });
+  }
+  return { head: head, rows: rows, name: sh.getName() };
+}
+function eCol_(head, re) { for (var i = 0; i < head.length; i++) if (re.test(head[i])) return head[i]; return null; }
+
+/* ---------- بناء الطلبات والمنتجات ---------- */
+function eBuild_() {
+  var reqs = {}, prods = {}, T0 = Date.now(), heads = {};
+  var R = function (code) { return reqs[code] = reqs[code] || { code: code, src: {}, at: {} }; };
+  var P = function (sku) { return prods[sku] = prods[sku] || { sku: sku, src: {}, at: {} }; };
+  E_TABS.forEach(function (t) {
+    var d = eReadTab_(t), hC = eCol_(d.head, /كود الطلب/), hS = eCol_(d.head, /^🔒 SKU$|^🔒 SKU|^SKU/);
+    heads[t.key] = d.head.filter(String);
+    d.rows.forEach(function (row) {
+      var code = hC ? String(row.v[hC] || '').trim() : '', sku = hS ? String(row.v[hS] || '').trim() : '';
+      var rec = { row: row.r, v: row.v }; if (Object.keys(row.l).length) rec.l = row.l;
+      if (t.kind === 'req' && /^REQ-/.test(code)) { R(code).src[t.key] = rec; R(code).at[t.key] = row.r; }
+      else if (t.kind === 'reqs' && /^REQ-/.test(code)) { var q = R(code); (q.src[t.key] = q.src[t.key] || []).push(rec); }
+      else if (t.kind === 'sku' && /^[A-Z][a-z]+_\d+/.test(sku)) { P(sku).src[t.key] = rec; P(sku).at[t.key] = row.r; }
+      else if (t.kind === 'price' && /^REQ-/.test(code)) {
+        if (/^[A-Z][a-z]+_\d+/.test(sku)) { P(sku).src[t.key] = rec; P(sku).at[t.key] = row.r; P(sku).req = code; }
+        else { var q2 = R(code); (q2.src.abu_items = q2.src.abu_items || []).push(rec); }   // صف عنوان الطلب أو منتج لسه من غير SKU
+      }
+    });
+  });
+  // 📊 الملخص اللي التطبيق شغال بيه دلوقتي (المرحلة، مين عليه الدور، اللينكات)
+  try {
+    var b = eGet_('board/products'), j = b && b.json ? JSON.parse(b.json) : {};
+    (j.products || []).forEach(function (p) { if (prods[p.sku]) { prods[p.sku].sum = p; prods[p.sku].req = prods[p.sku].req || p.req || ''; } });
+    (j.requests || []).forEach(function (r) { if (reqs[r.code]) reqs[r.code].sum = r; });
+  } catch (err) { Logger.log('sum: ' + err); }
+  return { reqs: reqs, prods: prods, heads: heads, ms: Date.now() - T0 };
+}
+
+/** ⏱️ كل 5 دقايق: اللي اتغير بس بيتكتب */
+function eSync() {
+  var lock = LockService.getScriptLock(); if (!lock.tryLock(1000)) return;
+  try {
+    var B = eBuild_(), P = PropertiesService.getScriptProperties(), sig = JSON.parse(P.getProperty('E_SIG') || '{}'), now = new Date().toISOString(), docs = [], nsig = {};
+    var add = function (col, id, o) {
+      var body = JSON.stringify(o), h = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, body, Utilities.Charset.UTF_8));
+      nsig[col + '/' + id] = h;
+      if (sig[col + '/' + id] === h) return;
+      o.updatedBy = 'engine'; o.syncedAt = now; o.from = 'sheets';
+      docs.push({ path: col + '/' + encodeURIComponent(id), data: o });
+    };
+    Object.keys(B.reqs).forEach(function (k) { add('requests', k, B.reqs[k]); });
+    Object.keys(B.prods).forEach(function (k) { add('products', k, B.prods[k]); });
+    if (docs.length) eCommit_(docs);
+    P.setProperty('E_SIG', JSON.stringify(nsig));
+    ePut_('board/engine', { mode: 'sheets', lastSync: now, requests: Object.keys(B.reqs).length, products: Object.keys(B.prods).length, written: docs.length, ms: B.ms, heads: JSON.stringify(B.heads) });
+    Logger.log('✓ ' + Object.keys(B.reqs).length + ' طلب • ' + Object.keys(B.prods).length + ' منتج • اتكتب ' + docs.length + ' • ' + B.ms + 'ms');
+  } finally { lock.releaseLock(); }
+}
+function eSetup() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'eSync') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('eSync').timeBased().everyMinutes(5).create();
+  eSync();
+}
