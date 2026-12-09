@@ -34,7 +34,7 @@ function eMaxSku_(prefix) {
 /** SKU جديد لقسم (dry = يحسب بس من غير ما يحجز) */
 function eNewSku(cat, dry) {
   var prefix = LegacyAbu().prefixFor_(SpreadsheetApp.openById(E_FILES.ABU), cat);
-  var lock = LockService.getScriptLock(); if (!lock.waitLock(30000)) throw new Error('المحرك مشغول — جرّب تاني');
+  var lock = LockService.getScriptLock(); if (!lock.tryLock(30000)) throw new Error('المحرك مشغول — جرّب تاني');
   try {
     var sku = prefix + '_' + ('00' + (eMaxSku_(prefix) + 1)).slice(-3);
     if (!dry) eMerge_('products/' + sku, { sku: sku, updatedBy: 'engine', reservedAt: new Date().toISOString() });   // حجز الرقم في التطبيق على طول
