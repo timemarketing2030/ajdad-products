@@ -324,7 +324,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '84';
+const APP_V = '85';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -670,7 +670,7 @@ function render() {
     const rows = b.dataset.delrows.split(',').map(Number).map(n => t.rows.find(x => x.r === n)).filter(Boolean);
     if (!confirm('تمسح ' + rows.length + ' صف فاضي من شيت التسعير؟')) return;
     b.disabled = true; b.textContent = '⏳ بيتمسح…';
-    for (const r of rows.sort((x, y) => y.r - x.r)) await saveEdit('abu_price', r, iDel, '', 'TRUE');   // من تحت لفوق علشان الصفوف ما تتزحلقش
+    for (const r of rows.sort((x, y) => y.r - x.r)) await saveEdit('abu_price', r, iDel, cv(r, iDel), 'TRUE');   // القيمة الحالية (FALSE) علشان التشيك   // من تحت لفوق علشان الصفوف ما تتزحلقش
     toast('🗑️ اتبعت المسح — الشيت هيمسحهم خلال دقيقة');
   });
   document.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
