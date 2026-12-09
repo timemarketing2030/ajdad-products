@@ -16,8 +16,10 @@ var E_SA = new Proxy(SpreadsheetApp, { get: function (t, k) {
   if (k === 'openById') return function (id) { return eToastProxy_(t.openById(id)); };
   var v = t[k]; return typeof v === 'function' ? v.bind(t) : v;
 } });
+// المحرك نفسه ماسك القفل وهو بيشغّل كود الشيتات (واحدة واحدة) ← أقفال الكود القديم جواه بتنجح على طول
+var E_NOLOCK = { tryLock: function () { return true; }, waitLock: function () {}, releaseLock: function () {}, hasLock: function () { return true; } };
 var E_LS = new Proxy(LockService, { get: function (t, k) {
-  if (k === 'getDocumentLock') return function () { return t.getScriptLock(); };
+  if (k === 'getDocumentLock' || k === 'getScriptLock' || k === 'getUserLock') return function () { return E_NOLOCK; };
   var v = t[k]; return typeof v === 'function' ? v.bind(t) : v;
 } });
 /** شغّل دالة من كود الشيتات وكأنها جوه شيت معيّن */

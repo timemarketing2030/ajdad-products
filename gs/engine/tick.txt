@@ -1,0 +1,62 @@
+/* =====================================================================
+ * ⏱️ المرحلة 3: المحرك بدل تريجرات الشيتات (بيشتغل بس بعد القلب — E_MODE = 'app')
+ *  تريجرات الشيتات النهارده (اللي المحرك بيعملها بدالها):
+ *   أبو علي: appInbox (كل دقيقة) • syncSuggestions • onEditInstallable/teamToggleOnEdit
+ *   كرستينا: refreshSeoChecks (كل دقيقة) • chrSync (كل 5) • onEditInstallable
+ *   عليا: refreshDescs (كل دقيقة) • onEditInstallable
+ *   عبدالله: syncRequests • onEditInstallable   •   أحمد: onEditInstallable
+ *  تعديلات التطبيق (edits) بتتطبق على طول بـ appApply_ بتاع كل شيت (نفس منطق التعديل بالإيد)
+ * ===================================================================== */
+var E_TAB_FILE = { abu_reqs: 'ABU', abu_price: 'ABU', abu_vid: 'ABU', abu_rule: 'ABU', chr_reqs: 'CHR', chr_seo: 'CHR', chr_doc: 'CHR', aly_prod: 'ALY', aly_vid: 'ALY', aly_doc: 'ALY' };
+var E_GID = { abu_reqs: 0, abu_price: 5, abu_vid: 50, abu_rule: 404909793, chr_reqs: 3, chr_seo: 2, chr_doc: 1740069194, aly_prod: 0, aly_vid: 50, aly_doc: 1929197872 };
+function eLegacy_(file) { return { ABU: LegacyAbu, CHR: LegacyChr, ALY: LegacyDocs, ABD: LegacyAbd, AHM: LegacyAhm }[file](); }
+function eMode_() { return PropertiesService.getScriptProperties().getProperty('E_MODE') || 'sheets'; }
+
+/** تعديلات التطبيق لملفات أبو علي/كرستينا/عليا ← appApply_ بتاع الشيت نفسه (من غير طابور «_من_التطبيق») */
+function eApplyEdits_() {
+  var url = E_BASE.replace(/documents\/$/, 'documents:runQuery');
+  var res = UrlFetchApp.fetch(url, { method: 'post', contentType: 'application/json', headers: eAuth_(), muteHttpExceptions: true,
+    payload: JSON.stringify({ structuredQuery: { from: [{ collectionId: 'edits' }], where: { fieldFilter: { field: { fieldPath: 'status' }, op: 'EQUAL', value: { stringValue: 'pending' } } }, limit: 100 } }) });
+  var E = JSON.parse(res.getContentText()).filter(function (x) { return x.document; }).map(function (x) {
+    var o = { _id: x.document.name.split('/').pop() }, f = x.document.fields || {}; Object.keys(f).forEach(function (k) { o[k] = eDec_(f[k]); }); return o;
+  }).filter(function (e) { return E_TAB_FILE[e.tab]; }).sort(function (a, b) { return a.at < b.at ? -1 : 1; });
+  E.forEach(function (e) {
+    var file = E_TAB_FILE[e.tab], st = 'applied', msg = '';
+    try {
+      msg = eWithSheet_(file, function () {
+        var q = [e._id, E_GID[e.tab], e.row, e.col, e.old, e.value, e.by, e.at, e.sig];
+        return eLegacy_(file).appApply_(SpreadsheetApp.openById(E_FILES[file]), q) || '';
+      });
+      if (msg && !/^✅|^ℹ️/.test(msg)) st = 'conflict';
+    } catch (err) { st = 'error'; msg = String(err.message || err).slice(0, 200); }
+    eMerge_('edits/' + e._id, { status: st, msg: String(msg || '').slice(0, 300) });
+  });
+  return E.length;
+}
+/** كل دقيقة بعد القلب */
+function eTick() {
+  if (eMode_() !== 'app') return;
+  var lock = LockService.getScriptLock(); if (!lock.tryLock(5000)) return;
+  var P = PropertiesService.getScriptProperties(), n = Number(P.getProperty('E_TICK') || 0) + 1; P.setProperty('E_TICK', String(n));
+  var run = function (label, file, fn) { try { eWithSheet_(file, fn); } catch (err) { Logger.log(label + ': ' + err); } };
+  try {
+    try { eApplyEdits_(); } catch (err) { Logger.log('edits: ' + err); }
+    run('abu inbox', 'ABU', function () { LegacyAbu().appInbox(); });
+    run('aly descs', 'ALY', function () { LegacyDocs().refreshDescs(); });
+    run('chr checks', 'CHR', function () { LegacyChr().refreshSeoChecks(); });
+    if (n % 5 === 0) {
+      run('abu sugg', 'ABU', function () { LegacyAbu().syncSuggestions(); });
+      run('chr sync', 'CHR', function () { LegacyChr().chrSync(); });
+      run('abd reqs', 'ABD', function () { LegacyAbd().syncRequests(); });
+      try { eSync(); } catch (err) { Logger.log('sync: ' + err); }
+    }
+  } finally { lock.releaseLock(); }
+}
+/** 🔁 القلب — بيتشغل بس بموافقة إسلام. on=true: المحرك يشتغل بدل تريجرات الشيتات (اللي لازم تتقفل في نفس الوقت) */
+function eCutover(on) {
+  var P = PropertiesService.getScriptProperties();
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'eTick') ScriptApp.deleteTrigger(t); });
+  if (on) { ScriptApp.newTrigger('eTick').timeBased().everyMinutes(1).create(); P.setProperty('E_MODE', 'app'); }
+  else P.setProperty('E_MODE', 'sheets');
+  ePut_('board/engine_mode', { mode: on ? 'app' : 'sheets', at: new Date().toISOString() });
+}
