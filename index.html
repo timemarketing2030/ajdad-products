@@ -324,7 +324,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '87';
+const APP_V = '88';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -1171,12 +1171,26 @@ function refreshDoc() {   // تحديث من غير ما نقطع الكتابة
     const lk = document.querySelector(`[data-dl="${r.r}"]`); if (lk) { lk.innerHTML = esc(d.v(r, d.I.val)).replace(/\n/g, '<br>'); return; }
     const ta = document.querySelector(`textarea[data-dr="${r.r}"]`), tg = document.querySelector(`[data-ds="${r.r}"]`); if (!ta) return;
     const s = docState(d.t, r, d.I.val, /^🔗 هيبرة جديدة/.test(d.v(r, d.I.key)));
+    const pos = docPos(d, r), qd = docQ.find(x => x.key === docKey() && x.sku === docSku() && x.lab === pos.lab && x.n === pos.n);
+    if (qd) {   // ⏳ مستنية دورها — نسيب كلامها في الخانة (متتمسحش لحد ما تتحفظ)
+      if (tg) tg.innerHTML = '<span class="dst">⏳ مستنية دورها — هتتحفظ لوحدها</span>';
+      if (document.activeElement !== ta && ta.value !== qd.value) { ta.value = qd.value; autoH(ta); }
+      return;
+    }
+    if (s.st === 'bad' && /مشغول/.test(s.msg) && (docRetry[ta.dataset.dk] || 0) < 3) {   // 🔁 الملف كان مشغول ← نحاول تاني لوحدنا
+      docRetry[ta.dataset.dk] = (docRetry[ta.dataset.dk] || 0) + 1;
+      const ek = d.t.key + '|' + r.r + '|' + d.t.colIdx[d.I.val]; if (myEdits[ek]) myEdits[ek].status = 'retry';
+      docQ.push({ key: docKey(), sku: docSku(), lab: pos.lab, n: pos.n, value: s.tried });
+      if (tg) tg.innerHTML = '<span class="dst">⏳ الملف كان مشغول — بنحاول تاني لوحدنا</span>';
+      setTimeout(flushDocQ, 50); return;
+    }
+    if (ta.dataset.dk && (s.st === 'ok' || (s.st === '' && draftGet(ta.dataset.dk) === s.value.replace(/\s+$/, '')))) draftSet(ta.dataset.dk, null);   // اتحفظت ← المسودة ملهاش لازمة
     if (tg) tg.innerHTML = docTag(s);
     if (document.activeElement !== ta && s.st !== 'bad' && ta.value !== s.value && !ta.dataset.dirty) { ta.value = s.value; autoH(ta); }
   });
 }
 /* ⏳ خانات الوصف/السيو بتتحفظ واحدة ورا التانية: الملف ممكن يزوّد صف (نقطة جديدة) فالترتيب بيتغيّر ← بنستنى الحفظ + تحديث الفورم قبل اللي بعدها */
-const docQ = []; let docWait = 0;
+const docQ = []; let docWait = 0; const docRetry = {};
 /* 📝 مسودات على الجهاز: لو النت فصل أو الموبايل قفل قبل الحفظ، الكلام بيرجع */
 const draftKey = (k, sku, lab, n) => 'dr|' + k + '|' + sku + '|' + lab + '|' + n;
 const draftGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
@@ -1203,14 +1217,13 @@ function docSave(ta) {
     const pos = docPos(d, r), value = ta.value.replace(/\s+$/, '');
     const i = docQ.findIndex(x => x.key === docKey() && x.sku === docSku() && x.lab === pos.lab && x.n === pos.n);
     if (i >= 0) docQ[i].value = value; else docQ.push({ key: docKey(), sku: docSku(), lab: pos.lab, n: pos.n, value });
-    if (ta.dataset.dk) draftSet(ta.dataset.dk, null);
     const tg = document.querySelector(`[data-ds="${r.r}"]`); if (tg) tg.innerHTML = '<span class="dst">⏳ مستنية دورها — هتتحفظ لوحدها</span>';
     return;
   }
   const clr = /^🔗 هيبرة جديدة/.test(d.v(r, d.I.key)), s = docState(d.t, r, d.I.val, clr), value = ta.value.replace(/\s+$/, '');
   if (clr && s.st === 'wait') return toast('استني الهيبرة اللي قبلها تتحط الأول');
   if (value === s.value.replace(/\s+$/, '') && s.st !== 'bad') return;
-  if (ta.dataset.dk) draftSet(ta.dataset.dk, null);
+  if (ta.dataset.dk) delete docRetry[ta.dataset.dk];
   saveEdit(docKey(), r, d.I.val, s.value, value).then(refreshDoc); refreshDoc();
 }
 /* ---------- ➕ طلب جديد (أبو علي) — بيتكتب في تاب «الطلبات والاستلام» زي ما بيكتبه بإيده ---------- */
