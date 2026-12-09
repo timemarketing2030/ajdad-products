@@ -49,6 +49,7 @@ function eTick() {
       run('chr sync', 'CHR', function () { LegacyChr().chrSync(); });
       run('abd reqs', 'ABD', function () { LegacyAbd().syncRequests(); });
       try { eSync(); } catch (err) { Logger.log('sync: ' + err); }
+      try { eDinSync_(); } catch (err) { Logger.log('din: ' + err); }   // 🏪 قايمة رحاب
     }
   } finally { lock.releaseLock(); }
 }
@@ -87,4 +88,17 @@ function eBackupSetup() {
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'eBackup') ScriptApp.deleteTrigger(t); });
   ScriptApp.newTrigger('eBackup').timeBased().atHour(3).everyDays(1).inTimezone('Asia/Riyadh').create();
   return eBackup();
+}
+
+/** 🏪 شيت رحاب: قايمة المنتجات بتتنسخ من سجل أبو علي (بدل IMPORTRANGE اللي كان بيعلق ويوقف عند منتج قديم) — نفس الترتيب علشان خانات رحاب متتلخبطش */
+function eDinSync_() {
+  var src = SpreadsheetApp.openById(E_FILES.ABU).getSheetByName('المنتجات');
+  var n = Math.max(src.getLastRow() - 2, 1), v = src.getRange(3, 1, n, 2).getDisplayValues();
+  while (v.length && !String(v[v.length - 1][0]).trim()) v.pop();
+  var dst = SpreadsheetApp.openById(E_FILES.DIN).getSheetByName('المنتجات');
+  var cur = dst.getRange(3, 1, Math.max(v.length, 1), 2).getDisplayValues();
+  if (JSON.stringify(cur) === JSON.stringify(v) && !dst.getRange('A3').getFormula()) return 0;
+  dst.getRange(3, 1, 498, 2).clearContent();
+  if (v.length) dst.getRange(3, 1, v.length, 2).setValues(v);
+  return v.length;
 }
