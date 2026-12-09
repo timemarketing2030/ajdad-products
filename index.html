@@ -324,7 +324,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '89';
+const APP_V = '90';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -1192,6 +1192,7 @@ function refreshDoc() {   // تحديث من غير ما نقطع الكتابة
 }
 /* ⏳ خانات الوصف/السيو بتتحفظ واحدة ورا التانية: الملف ممكن يزوّد صف (نقطة جديدة) فالترتيب بيتغيّر ← بنستنى الحفظ + تحديث الفورم قبل اللي بعدها */
 const docQ = []; let docWait = 0; const docRetry = {};
+setInterval(() => { if (docQ.length) flushDocQ(); }, 15000);   // ⏱️ الطابور ميقفش لو مفيش تحديث جه من السيرفر
 /* 📝 مسودات على الجهاز: لو النت فصل أو الموبايل قفل قبل الحفظ، الكلام بيرجع */
 const draftKey = (k, sku, lab, n) => 'dr|' + k + '|' + sku + '|' + lab + '|' + n;
 const draftGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
