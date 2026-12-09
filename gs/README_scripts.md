@@ -9,3 +9,9 @@
 الفتح: https://script.google.com/u/1/home/projects/<ID>/edit
 لو احتجت ID جديد: من HTML الشيت (/spreadsheets/d/<id>/edit) خد «macros/u/1/start?mid=ACjPJv…» وافتح https://script.google.com/macros/start?mid=<mid> ← الـ redirect فيه /d/<scriptId>/
 CHR وALY نفس الكود (CONFIGS بالـ spreadsheet id): createFiles_ / buildOutput_ / buildFinal_ / appInbox …
+- المحرك الجديد (التطبيق هو الأساس): 1OVATcoJt8TOrGKVz6tTPshgwSbpFrhE4CsGKNpx1MX9strIWTLBWiD4i — «محرك تطبيق المنتجات»
+
+## قواعد Firestore (اتنشرت 9 ديسمبر 11:42)
+- edits: tab push / note_ack / view لأي حد في الفريق، note لأبو علي وأبو فهد (قبل كده كانت بتترفض لغير الإدارة لأن مفيش tabs/<tab>)
+- requests/{code}، products/{sku} (+ log): قراية وكتابة للفريق (updatedBy = الإيميل)، المسح للإدارة وأبو علي
+- الخطة: Spark plan (50K قراية / 20K كتابة في اليوم) — خلي الـ listeners على وثائق مجمّعة
