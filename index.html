@@ -60,6 +60,7 @@ main{padding:18px 0 60px}
 .wbs{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.wb{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:6px 11px;cursor:pointer;text-decoration:none}.wb:hover{border-color:var(--gold);background:var(--gold-soft)}
 .vdoc{line-height:1.8;overflow-x:auto}.vdoc table{border-collapse:collapse;width:100%;margin:8px 0}.vdoc td,.vdoc th{border:1px solid var(--line);padding:6px 8px;vertical-align:top}.vdoc h1,.vdoc h2,.vdoc h3{font-size:16px;margin:14px 0 6px}.vdoc p{margin:4px 0}.vdoc a{color:var(--brand2)}
 .kvs{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}.kvs div{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid var(--line);padding:6px 0}.kvs span{opacity:.7}
+.lgl{border-bottom:1px solid var(--line);padding:7px 0;font-size:13.5px}.cnt{font-size:12px;opacity:.75;margin-inline-start:8px}.cnt.over{color:var(--bad);opacity:1;font-weight:700}
 .vframe{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#fff;margin-top:10px}.vframe iframe{width:100%;height:calc(100vh - 230px);min-height:480px;border:0;display:block}
 .nbox{margin-top:10px;border-top:1px dashed var(--line);padding-top:8px}.nbox summary{cursor:pointer;font-weight:700;font-size:13.5px}.nbox .n{background:var(--bad);color:#fff;border-radius:999px;padding:0 7px;font-size:12px;margin-inline-start:4px}
 .nitem{border-bottom:1px solid var(--line);padding:8px 0;font-size:13.5px}.ntext{white-space:pre-wrap;margin:4px 0}.nsts{display:flex;flex-wrap:wrap;gap:6px}.nst{font-size:12px;border-radius:999px;padding:2px 9px;border:1px solid var(--line)}.nst.ok{color:var(--ok);border-color:var(--ok)}.nst.w{color:#b7791f;border-color:#b7791f}.nst.bad{color:var(--bad);border-color:var(--bad)}
@@ -323,7 +324,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '78';
+const APP_V = '79';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -431,6 +432,11 @@ function tasksFor(role) {
       const iSku = s.col(/SKU/), iName = s.col(/اسم المنتج/), iCat = s.col(/القسم/), iT = s.col(/دورك/), iCk = s.col(/إنشاء ملف السيو/), iDoc = s.col(/لينك ملف السيو/), iSt = s.col(/^✏️ الحالة/), iRev = s.col(/^🔒 مراجعة عبدالله/), iNote = s.col(/ملاحظات عبدالله/), iDesc = s.col(/^🔒 ملف الوصف/), iDone = s.col(/تم النهائي.*علّمي/);
       s.t.rows.forEach(r => {
         const sku = s.val(r, iSku), todo = s.val(r, iT), st = s.val(r, iSt);
+        const pp = (data.products || []).find(x => x.sku === sku) || {};
+        if (sku && st === 'تم' && s.val(r, iRev) === 'مطلوب تعديل' && !/معتمد|مرفوض/.test(pp.approve || '')) {   // 🔁 عبدالله طلب تعديل بعد «تم» ← ميضيعش
+          T.unshift({ kind: 'prod', title: '🔁 عبدالله طالب تعديل في السيو', name: s.val(r, iName), meta: [sku, s.val(r, iCat)].filter(Boolean).join(' • '), warn: '📝 عبدالله: ' + (s.val(r, iNote) || 'مطلوب تعديل'), tone: 'bad', reopen: sku, dkey: 'chr_doc', links: [[s.url(r, iDoc), '📄 ملف الدوكس']] });
+          return;
+        }
         if (!sku || idle(todo)) return;
         const seo = s.url(r, iDoc), desc = s.url(r, iDesc), rev = s.val(r, iRev);
         const base = { kind: 'prod', name: s.val(r, iName), meta: [sku, s.val(r, iCat)].filter(Boolean).join(' • '), hint: hint(todo), find: sku, ftab: 'chr_seo', flabel: 'افتحي في السيو',
@@ -523,11 +529,11 @@ function embedUrl(u) {
   if (/document\/d\//.test(u)) return 'https://docs.google.com/document/d/' + id + '/preview';
   return 'https://drive.google.com/file/d/' + id + '/preview';
 }
-const VF = { desc: ['✍️ الوصف', 'descDoc'], seo: ['🔎 السيو', 'seoDoc'], final: ['📋 الملف النهائي', 'final'], imgs: ['📸 الصور', 'images'], price: ['💰 التسعير', 'price'] };
+const VF = { desc: ['✍️ الوصف', 'descDoc'], seo: ['🔎 السيو', 'seoDoc'], final: ['📋 الملف النهائي', 'final'], imgs: ['📸 الصور', 'images'], price: ['💰 التسعير', 'price'], log: ['🕓 السجل', 'sku'] };
 function workBtns(p, role) {   // أزرار شغل المنتج — كلها بتفتح جوه التطبيق
   role = role || viewAs || me.role;
   const b = [];
-  Object.keys(VF).forEach(k => { if (p.links && p.links[VF[k][1]]) b.push(`<button class="wb" data-vf="${k}:${esc(p.sku)}">${VF[k][0]}</button>`); });
+  Object.keys(VF).forEach(k => { if (k === 'log' ? ['admin', 'owner', 'abuali', 'manager'].includes(role) : p.links && p.links[VF[k][1]]) b.push(`<button class="wb" data-vf="${k}:${esc(p.sku)}">${VF[k][0]}</button>`); });
   if (p.seoSt || p.review) b.splice(2, 0, `<button class="wb" data-rv="${esc(p.sku)}">👀 مراجعة عبدالله</button>`);
   if (['abuali', 'admin'].includes(role) && /جاهز/.test(p.ready || '') && !/⏳/.test(p.ready) && !/معتمد|مرفوض/.test(p.approve || '')) b.push(`<button class="wb" data-apv="${esc(p.sku)}">✅ الاعتماد</button>`);
   if (p.links && p.links.store) b.push(`<a class="wb" href="${esc(p.links.store)}" target="_blank" rel="noopener">🛒 على المتجر ↗</a>`);
@@ -546,6 +552,12 @@ function viewFile() {
   const [, k, sku] = tab.split(':'), p = (data.products || []).find(x => x.sku === sku) || { links: {} }, f = VF[k] || VF.desc, url = p.links[f[1]];
   let h = `<div class="shbar"><button class="go soft" id="docback">→ رجوع</button><h1>${f[0]} — ${esc(p.name || sku)}</h1>${url ? `<a class="go soft" href="${esc(url)}" target="_blank" rel="noopener">افتح في جوجل ↗</a>` : ''}</div>`;
   h += `<div class="steps" style="margin:-4px 0 8px">${p.sku ? steps(p) : ''}</div>${p.sku ? workBtns(p) : ''}<div style="height:12px"></div>`;
+  if (k === 'log') {   // 🕓 مين عمل إيه وإمتى (من التطبيق)
+    const L = plog.filter(x => x.sku === sku || (p.req && x.sku === p.req)).sort((a, b) => a.at < b.at ? 1 : -1);
+    const N = notes.filter(n => n.sku === sku);
+    if (!L.length && !N.length) return h + '<div class="card empty">لسه مفيش حاجة متسجلة من التطبيق على المنتج ده<br><small class="k">السجل بيبدأ من النهارده — اللي اتعمل في الشيتات بإيد مش بيظهر هنا</small></div>';
+    return h + `<div class="card" style="padding:4px 14px">${L.map(x => `<div class="lgl"><span class="k">${esc(noteTime(x.at))}</span> <b>${esc(x.by)}</b> — ${esc(x.tab)}${x.what ? ': ' + esc(x.what) : ''}${x.ok ? '' : ' <span style="color:var(--bad)">(متسجلش)</span>'}</div>`).join('')}</div><p class="sub" style="margin-top:6px">ده اللي اتعمل من التطبيق بس — اللي بيتكتب في الشيتات بإيد مش بيظهر هنا</p>`;
+  }
   if (k === 'price') {   // 💰 من بيانات التسعير اللي عندنا
     const kv = [['السعر قبل الخصم', p.before], ['السعر على المتجر', p.price], ['التكلفة', p.cost], ['صافي الربح', p.profit], ['شحن مجاني', p.ship], ['الجنس', p.gender], ['القسم', p.cat], ['اعتماد أبو علي', p.approve]].filter(x => x[1]);
     return h + `<div class="card"><div class="kvs">${kv.map(([a, b]) => `<div><span>${a}</span><b${a === 'صافي الربح' && parseFloat(b) < 0 ? ' style="color:var(--bad)"' : ''}>${esc(b)}</b></div>`).join('')}</div></div>`;
@@ -996,8 +1008,9 @@ function viewDoc() {
     if (isHypRow(key)) return;
     if (type === 'عنوان') { h += `<h3 class="dh">${esc(key)}</h3>`; return; }
     if (type !== 'كتابة') { h += `<div class="df lk"><label>${esc(key)}</label><div class="dlock" data-dl="${r.r}">${esc(d.v(r, d.I.val)).replace(/\n/g, '<br>')}</div>${hint ? `<small>${esc(hint)}</small>` : ''}</div>`; return; }
-    const s = docState(d.t, r, d.I.val, /^🔗 هيبرة جديدة/.test(key));
-    h += `<div class="df"><label>${esc(key)}</label><textarea data-dr="${r.r}" rows="1" dir="auto" ${can ? '' : 'disabled'}>${esc(s.value)}</textarea><div class="dfoot">${hint ? `<small>${esc(hint)}</small>` : ''}<span data-ds="${r.r}">${docTag(s)}</span></div></div>`;
+    const s = docState(d.t, r, d.I.val, /^🔗 هيبرة جديدة/.test(key)), pos = docPos(d, r), dk = draftKey(docKey(), sku, pos.lab, pos.n), dr = can ? draftGet(dk) : null;
+    const lim = +((key + ' ' + hint).match(/\((\d+)\s*حرف/) || [])[1] || 0, val = dr != null && dr !== s.value.replace(/\s+$/, '') && s.st !== 'wait' ? dr : s.value;
+    h += `<div class="df"><label>${esc(key)}</label><textarea data-dr="${r.r}" data-dk="${esc(dk)}"${lim ? ` data-lim="${lim}"` : ''} rows="1" dir="auto" ${can ? '' : 'disabled'}>${esc(val)}</textarea><div class="dfoot">${hint ? `<small>${esc(hint)}</small>` : ''}${lim ? `<span class="cnt${val.trim().length > lim ? ' over' : ''}" data-cnt="${r.r}">${val.trim().length}/${lim}</span>` : ''}<span data-ds="${r.r}">${val !== s.value ? '<span class="dst">📝 مسودة على الجهاز ما اتحفظتش — اضغطي برا الخانة تتحفظ</span>' : docTag(s)}</span></div></div>`;
   });
   if (can && pr) {   // ✅ خلصت ← «تم» (نفس اللي بيحصل في الشيت: لو التشيك ناقص بيرجع السبب)
     const iS = pr.head.findIndex(x => /^🔒 SKU/.test(x)), iSt = pr.head.findIndex(x => /^✏️ الحالة/.test(x)), rr = pr.rows.find(x => cv(x, iS) === sku), pe = rr && myEdits[D.prod + '|' + rr.r + '|' + pr.colIdx[iSt]];
@@ -1140,6 +1153,15 @@ function refreshDoc() {   // تحديث من غير ما نقطع الكتابة
 }
 /* ⏳ خانات الوصف/السيو بتتحفظ واحدة ورا التانية: الملف ممكن يزوّد صف (نقطة جديدة) فالترتيب بيتغيّر ← بنستنى الحفظ + تحديث الفورم قبل اللي بعدها */
 const docQ = []; let docWait = 0;
+/* 📝 مسودات على الجهاز: لو النت فصل أو الموبايل قفل قبل الحفظ، الكلام بيرجع */
+const draftKey = (k, sku, lab, n) => 'dr|' + k + '|' + sku + '|' + lab + '|' + n;
+const draftGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+const draftSet = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} };
+document.addEventListener('input', e => {
+  const ta = e.target; if (!ta.matches || !ta.matches('textarea[data-dk]')) return;
+  draftSet(ta.dataset.dk, ta.value.replace(/\s+$/, ''));
+  if (ta.dataset.lim) { const c = document.querySelector(`[data-cnt="${ta.dataset.dr}"]`), n = ta.value.trim().length; if (c) { c.textContent = n + '/' + ta.dataset.lim; c.classList.toggle('over', n > +ta.dataset.lim); } }
+});
 function docBusy(key) { return Object.keys(myEdits).some(k => k.startsWith(key + '|') && /pending|queued/.test(myEdits[k].status)) || (docWait && Date.now() - docWait < 90000); }
 function docPos(d, r) { const lab = d.v(r, d.I.key); return { lab, n: d.rows.filter(x => d.v(x, d.I.key) === lab).indexOf(r) }; }
 function flushDocQ() {
@@ -1157,12 +1179,14 @@ function docSave(ta) {
     const pos = docPos(d, r), value = ta.value.replace(/\s+$/, '');
     const i = docQ.findIndex(x => x.key === docKey() && x.sku === docSku() && x.lab === pos.lab && x.n === pos.n);
     if (i >= 0) docQ[i].value = value; else docQ.push({ key: docKey(), sku: docSku(), lab: pos.lab, n: pos.n, value });
+    if (ta.dataset.dk) draftSet(ta.dataset.dk, null);
     const tg = document.querySelector(`[data-ds="${r.r}"]`); if (tg) tg.innerHTML = '<span class="dst">⏳ مستنية دورها — هتتحفظ لوحدها</span>';
     return;
   }
   const clr = /^🔗 هيبرة جديدة/.test(d.v(r, d.I.key)), s = docState(d.t, r, d.I.val, clr), value = ta.value.replace(/\s+$/, '');
   if (clr && s.st === 'wait') return toast('استني الهيبرة اللي قبلها تتحط الأول');
   if (value === s.value.replace(/\s+$/, '') && s.st !== 'bad') return;
+  if (ta.dataset.dk) draftSet(ta.dataset.dk, null);
   saveEdit(docKey(), r, d.I.val, s.value, value).then(refreshDoc); refreshDoc();
 }
 /* ---------- ➕ طلب جديد (أبو علي) — بيتكتب في تاب «الطلبات والاستلام» زي ما بيكتبه بإيده ---------- */
@@ -1245,7 +1269,7 @@ function newReqBlock() {
     <div class="df"><label>ملاحظاتك (اختياري)</label><textarea id="nrNotes" rows="1" dir="auto">${esc(nr.notes)}</textarea></div>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="go" id="nrSave">سجّل الطلب</button><button class="go soft" id="nrCancel">إلغاء</button>${st}</div></div>`;
 }
-function npProfitTxt() { const x = profitOf(np.cost, np.after, np.ship, ruleVals()); return x ? `💰 صافي الربح المتوقع: <b style="color:${x.p < 0 ? 'var(--bad)' : 'var(--ok)'}">${x.p} ر.س</b> (${x.pct}%)` : '💰 اكتب التكلفة والسعر بعد الخصم وهيطلعلك صافي الربح على طول'; }
+function npProfitTxt() { const x = profitOf(np.cost, np.after, np.ship, ruleVals()), bad = +np.after && +np.before && +np.after >= +np.before ? '⚠️ السعر بعد الخصم لازم يبقى أقل من قبل الخصم<br>' : ''; return bad + (x ? `💰 صافي الربح المتوقع: <b style="color:${x.p < 0 ? 'var(--bad)' : 'var(--ok)'}">${x.p} ر.س</b> (${x.pct}%)` : '💰 اكتب التكلفة والسعر بعد الخصم وهيطلعلك صافي الربح على طول'); }
 function bindNewReq() {
   const o = $('#nrOpen'); if (o) o.onclick = () => { nr.open = true; render(); };
   const po = $('#npOpen'); if (po) po.onclick = () => { np.open = true; render(); };
@@ -1621,7 +1645,7 @@ async function docDone(sku, dkey) {
   render();
 }
 /* 📝 الملاحظات */
-let notes = [], unsubNotes = null, pushSt = {};
+let notes = [], unsubNotes = null, pushSt = {}, plog = [];
 const nSel = {}, nAckSent = {};
 const NOTE_TO = { aliaa: 'عليا', christina: 'كرستينا', abdullah: 'عبدالله', designer: 'أحمد', rehab: 'رحاب', abuali: 'أبو علي' };
 const noteTime = iso => { try { return new Date(iso).toLocaleString('ar-EG', { weekday: 'short', hour: 'numeric', minute: '2-digit' }); } catch (e) { return ''; } };
@@ -1987,6 +2011,7 @@ onAuthStateChanged(auth, async u => {
   if (unsubThumbs) { unsubThumbs(); unsubThumbs = null; }
   if (unsubIdx) unsubIdx();
   unsubIdx = onSnapshot(doc(db, 'board', 'tabs'), s => { if (!s.exists()) return; try { tabIndex = JSON.parse(s.data().json); } catch (e) { return; } render(); });
+  onSnapshot(doc(db, 'board', 'log'), s => { try { plog = s.exists() ? JSON.parse(s.data().json).items || [] : []; } catch (e) {} if (tab.startsWith('v:log:')) render(); }, () => {});
   onSnapshot(doc(db, 'board', 'push'), s => { try { pushSt = s.exists() ? JSON.parse(s.data().json) : {}; } catch (e) {} if (tab === 'team') render(); }, () => {});
   unsubNotes = onSnapshot(doc(db, 'board', 'notes'), s => {
     try { notes = s.exists() ? (JSON.parse(s.data().json).items || []) : []; } catch (e) { return; }

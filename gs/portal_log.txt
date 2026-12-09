@@ -1,0 +1,30 @@
+/* =====================================================================
+ * 🕓 سجل المنتج: مين عمل إيه وإمتى (من التطبيق) ← board/log
+ *  كل 5 دقايق مع المزامنة: التعديلات الجديدة من «edits» ← سطر لكل تعديل بالـ SKU
+ * ===================================================================== */
+var LOG_TABS_ = { abu_price: '💰 التسعير', abu_reqs: '📥 الطلبات', abu_final: '📋 الملف النهائي', abd_reqs: '💡 اقتراحات عبدالله', abd_seo: '👀 مراجعة السيو', chr_reqs: '🏁 المنافسين والكلمات', chr_seo: '🔎 السيو', chr_doc: '🔎 ملف السيو', aly_prod: '✍️ الوصف', aly_doc: '✍️ ملف الوصف', ahm_prod: '📸 الصور', din_prod: '🛒 المتجر', note: '📝 ملاحظة', note_ack: '📝 ملاحظة', upload: '⬆️ رفع صورة' };
+function portalLog_() {
+  var P = PropertiesService.getScriptProperties(), last = P.getProperty('LOG_AT') || new Date(Date.now() - 7 * 864e5).toISOString();
+  var E = portalQuery_({ from: [{ collectionId: 'edits' }], where: { fieldFilter: { field: { fieldPath: 'at' }, op: 'GREATER_THAN', value: { stringValue: last } } }, limit: 400 });
+  if (!E.length) return;
+  var B = {}; try { B = JSON.parse(portalGetJson_('board/log') || '{}'); } catch (err) {}
+  var L = B.items || [], have = {}; L.forEach(function (x) { have[x.id] = 1; });
+  var who = {}; PORTAL_MEMBERS_.forEach(function (m) { who[m.email.toLowerCase()] = m.name; });
+  var top = last, added = 0;
+  E.sort(function (a, b) { return a.at < b.at ? -1 : 1; }).forEach(function (e) {
+    if (e.status === 'pending' || e.status === 'queued') return;   // لسه ما خلصش ← المرة الجاية
+    if (e.at > top) top = e.at;
+    if (have[e._id] || e.tab === 'push' || e.tab === 'view' || !LOG_TABS_[e.tab]) return;
+    var sku = '', v = String(e.value || ''), j = null;
+    try { var s = JSON.parse(e.sig || '[]'); if (/^[A-Za-z]+_\d+$/.test(s[0])) sku = s[0]; else if (/^REQ-/.test(s[0])) sku = s[0]; } catch (err) {}
+    if (/^\{/.test(v)) { try { j = JSON.parse(v); } catch (err) {} }
+    if (!sku && j && j.sku) sku = j.sku;
+    if (!sku) return;
+    var what = j ? (e.tab === 'note' ? '«' + String(j.text || '').slice(0, 80) + '»' : e.tab === 'note_ack' ? (j.act === 'done' ? 'خلّص الملاحظة' : j.act === 'seen' ? 'شاف الملاحظة' : 'قفل الملاحظة') : e.tab === 'abu_final' ? 'عدّل في الملف النهائي' : '') : v.slice(0, 80);
+    L.push({ id: e._id, sku: sku, by: who[String(e.by || '').toLowerCase()] || String(e.by || '').split('@')[0], at: e.at, tab: LOG_TABS_[e.tab], what: what, ok: e.status === 'applied' });
+    have[e._id] = 1; added++;
+  });
+  P.setProperty('LOG_AT', E.some(function (e) { return e.status === 'pending' || e.status === 'queued'; }) ? new Date(Date.parse(top) - 15 * 60e3).toISOString() : top);
+  if (!added) return;
+  portalPut_('board/log', { json: JSON.stringify({ items: L.slice(-1500) }), updated: new Date().toISOString() });
+}
