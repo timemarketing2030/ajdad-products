@@ -324,7 +324,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '97';
+const APP_V = '98';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -379,7 +379,7 @@ function tasksFor(role) {
       const iN = [col(/الافتتاحية/), col(/🌸 القلب/), col(/🌸 القاعدة/)];
       const needNotes = r => { const rq = R.find(x => x.code === val(r, iCode)); return rq && /^(العطور|مخمريات)/.test(rq.path || '') && iN.some(i => i >= 0 && !val(r, i).trim()); };
       t.rows.forEach(r => {
-        const todo = val(r, iTodo);
+        const todo = fastApv(val(r, iTodo), val(r, iSku)) ? '② الفريق خلّص (الشيت لسه بيأكّد)' : val(r, iTodo);
         if (!/^(①|②|🆕|⚠️ ناقص|⛔ نزل وناقص)/.test(todo) || /^(📦|➕)/.test(val(r, iW)) || r.c.some(x => /^➕ اضغط/.test(String(Array.isArray(x) ? x[0] : x)))) return;
         if (/ضيف منتج|افتح\/اقفل/.test(val(r, iName) + val(r, iW)) || /^📦/.test(val(r, iW))) return;   // صف عنوان الطلب
         const iCo = col(/^✏️ التكلفة/), empty = !named(r) && !val(r, iW).trim() && !(iCo >= 0 && val(r, iCo).trim());
@@ -431,8 +431,8 @@ function tasksFor(role) {
     else {
       const iSku = s.col(/SKU/), iName = s.col(/اسم المنتج/), iCat = s.col(/القسم/), iDoc = s.col(/^🔒 ملف السيو/), iL = s.col(/^_لينك/), iChr = s.col(/حالة كرستينا/), iRev = s.col(/^✏️ مراجعتك/), iBase = s.col(/^_وزن أساسي/), iT = s.col(/دورك/);
       s.t.rows.forEach(r => {
-        const sku = s.val(r, iSku), chr = s.val(r, iChr);
-        if (!sku || s.val(r, iRev) || s.val(r, iBase) || /^(✔️|↳|⏳)/.test(s.val(r, iT)) || !/جاهز لمراجعة|^تم$|اتعدّل/.test(chr)) return;
+        const sku = s.val(r, iSku), src = srcRow('chr_seo', sku), chr = (src && src.get(/^✏️ الحالة/)) || s.val(r, iChr), fresh = src && src.get(/^✏️ الحالة/) !== s.val(r, iChr);   // ⚡ حالة كرستينا من شيتها على طول
+        if (!sku || s.val(r, iRev) || s.val(r, iBase) || /^(✔️|↳)/.test(s.val(r, iT)) || (!fresh && /^⏳/.test(s.val(r, iT))) || !/جاهز لمراجعة|^تم$|اتعدّل/.test(chr)) return;
         T.push({ kind: 'prod', title: '👀 راجع سيو كرستينا', name: s.val(r, iName), meta: [sku, s.val(r, iCat), 'كرستينا: ' + chr].filter(Boolean).join(' • '), rv: sku,
           acts: iRev >= 0 ? [s.act(r, iRev, '✅ موافق', 'موافق', { soft: 1 })] : [] });
       });
@@ -447,14 +447,15 @@ function tasksFor(role) {
       s.t.rows.forEach(r => {
         const sku = s.val(r, iSku), todo = s.val(r, iT), st = s.val(r, iSt);
         const pp = (data.products || []).find(x => x.sku === sku) || {};
-        if (sku && st === 'تم' && s.val(r, iRev) === 'مطلوب تعديل' && !/معتمد|مرفوض/.test(pp.approve || '')) {   // 🔁 عبدالله طلب تعديل بعد «تم» ← ميضيعش
-          T.unshift({ kind: 'prod', title: '🔁 عبدالله طالب تعديل في السيو', name: s.val(r, iName), meta: [sku, s.val(r, iCat)].filter(Boolean).join(' • '), warn: '📝 عبدالله: ' + (s.val(r, iNote) || 'مطلوب تعديل'), tone: 'bad', reopen: sku, dkey: 'chr_doc', links: [[s.url(r, iDoc), '📄 ملف الدوكس']] });
+        const ab = srcRow('abd_seo', sku), revNow = (ab && ab.get(/^✏️ مراجعتك/)) || s.val(r, iRev), noteNow = (ab && ab.get(/ملاحظات/)) || s.val(r, iNote);   // ⚡ مراجعة عبدالله من شيته على طول
+        if (sku && st === 'تم' && revNow === 'مطلوب تعديل' && !/معتمد|مرفوض/.test(pp.approve || '')) {   // 🔁 عبدالله طلب تعديل بعد «تم» ← ميضيعش
+          T.unshift({ kind: 'prod', title: '🔁 عبدالله طالب تعديل في السيو', name: s.val(r, iName), meta: [sku, s.val(r, iCat)].filter(Boolean).join(' • '), warn: '📝 عبدالله: ' + (noteNow || 'مطلوب تعديل'), tone: 'bad', reopen: sku, dkey: 'chr_doc', links: [[s.url(r, iDoc), '📄 ملف الدوكس']] });
           return;
         }
         if (!sku || idle(todo)) return;
-        const seo = s.url(r, iDoc), desc = s.url(r, iDesc), rev = s.val(r, iRev);
+        const seo = s.url(r, iDoc), desc = s.url(r, iDesc), rev = revNow;
         const base = { kind: 'prod', name: s.val(r, iName), meta: [sku, s.val(r, iCat)].filter(Boolean).join(' • '), hint: hint(todo), find: sku, ftab: 'chr_seo', flabel: 'افتحي في السيو',
-          links: [[seo, '🔎 ملف السيو'], [desc, '✍️ ملف الوصف']], warn: rev === 'مطلوب تعديل' ? '📝 عبدالله: ' + (s.val(r, iNote) || 'مطلوب تعديل') : '' };
+          links: [[seo, '🔎 ملف السيو'], [desc, '✍️ ملف الوصف']], warn: rev === 'مطلوب تعديل' ? '📝 عبدالله: ' + (noteNow || 'مطلوب تعديل') : '' };
         if (!seo) T.push({ ...base, title: '📄 اعملي ملف السيو', acts: [s.act(r, iCk, '📄 اعملي ملف السيو', 'TRUE')] });
         else if (!st || st === 'جاري') T.push({ ...base, doc: sku, dkey: 'chr_doc', title: st ? '🔎 كمّلي سيو المنتج' : '🔎 سيو المنتج', acts: [!st && s.act(r, iSt, '✍️ بدأت (جاري)', 'جاري', { soft: 1 }), s.act(r, iSt, '👀 جاهز لمراجعة عبدالله', 'جاهز لمراجعة عبدالله')].filter(Boolean) });
         else T.push({ ...base, doc: sku, dkey: 'chr_doc', docBtn: '🔗 هيبري الوصف هنا', title: /اتعدّل/.test(st) ? '🔁 عليا عدّلت الوصف — راجعيه وعلّمي ✔ تاني' : '✅ هيبري الوصف وعلّمي «تم النهائي»', tone: /اتعدّل/.test(st) ? 'bad' : '', acts: [s.act(r, iDone, '✅ تم النهائي', 'TRUE')] });
@@ -742,7 +743,7 @@ function watchSheet(key) {
     clearTimeout(window.__ntf); window.__ntf = setTimeout(notifyCheck, 800);
     if (tab.startsWith('d:') && key === docKey()) { if ($('#docform')) refreshDoc(); else render(); }
     if (tab.startsWith('r:') && key === 'abd_seo') refreshReview();
-    if (tab === 'approve' && /^abu_(final|price)$/.test(key) && !apvEdit && !document.querySelector('[data-apn]:focus')) { const y = scrollY; render(); scrollTo(0, y); }
+    if (tab === 'approve' && /^(abu_(final|price)|aly_prod|chr_seo|ahm_prod|din_prod)$/.test(key) && !apvEdit && !document.querySelector('[data-apn]:focus')) { const y = scrollY; render(); scrollTo(0, y); }
   });
 }
 function viewSheet(key) {
@@ -1886,11 +1887,21 @@ let apvFocus = '', apvEdit = null;
 const galSubs = {}, gals = {};   // 📸 صور المنتج كلها بتتقري لكل منتج لوحده (مش مع الصور المصغّرة بتاعة باقي التطبيق)
 function watchGal(sku) { if (!sku || galSubs[sku]) return; galSubs[sku] = onSnapshot(doc(db, 'thumbs', 'gal_' + sku), d => { if (!d.exists()) return; gals[sku] = d.data(); if ((tab === 'approve' && !apvEdit) || tab === 'v:imgs:' + sku) { const y = scrollY; render(); scrollTo(0, y); } }, () => {}); }
 const FIN_F = [['subtitle', 'العنوان الفرعي (35 حرف بالكتير)'], ['tags', 'الوسوم'], ['title', 'عنوان صفحة المنتج (Page Title)'], ['url', 'رابط صفحة المنتج (SEO Page URL)', 1], ['mdesc', 'وصف صفحة المنتج (Page Description)'], ['alt', 'Alt الصور'], ['schema', 'السكيما (Schema)', 1]];
+/* ⚡ الدور يوصل أسرع: بدل ما نستنى الشيت اللي بيجمّع (IMPORTRANGE ورا IMPORTRANGE)، بنبص على شيت صاحب الخطوة نفسه —
+   مرايته بتتحدّث أول ما تعديله يتأكد. لو الشيت المجمّع لسه متحدّثش، الكارت بيظهر بالبيانات دي (والشيت بيلحق بعدها) */
+function srcRow(key, sku) {
+  watchSheet(key); const t = sheets[key]; if (!t || !sku) return null;
+  const v = (r, i) => i < 0 ? '' : String((Array.isArray(r.c[i]) ? r.c[i][0] : r.c[i]) ?? '').trim();
+  const iS = t.head.findIndex(h => /SKU/.test(h)), r = iS < 0 ? null : t.rows.find(x => v(x, iS) === sku);
+  return r ? { get: re => v(r, t.head.findIndex(h => re.test(h))) } : null;
+}
+const teamDone = sku => ['aly_prod', 'chr_seo', 'ahm_prod', 'din_prod'].every(k => { const x = srcRow(k, sku); return x && x.get(/^✏️ الحالة/) === 'تم'; });   // نفس شرط «✅ جاهز» في ملف المتابعة (عليا + كرستينا + رحاب + أحمد = تم)
+const fastApv = (todo, sku) => /^⏳ مع الفريق/.test(todo) && teamDone(sku);
 function apvRows() {   // صفوف التسعير اللي «② الفريق خلّص — راجع واعتمد»
   const t = sheets.abu_price; if (!t) return [];
   const col = re => t.head.findIndex(h => re.test(h)), v = (r, i) => i < 0 ? '' : String((Array.isArray(r.c[i]) ? r.c[i][0] : r.c[i]) ?? '').trim();
   const iTodo = col(/المطلوب منك/), iSku = col(/SKU/);
-  return t.rows.filter(r => /^②/.test(v(r, iTodo)) && v(r, iSku)).map(r => ({ r, sku: v(r, iSku) }));
+  return t.rows.filter(r => (/^②/.test(v(r, iTodo)) || fastApv(v(r, iTodo), v(r, iSku))) && v(r, iSku)).map(r => ({ r, sku: v(r, iSku) }));
 }
 function apvList() {
   if (!me) return [];
