@@ -324,7 +324,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '100';
+const APP_V = '101';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -461,7 +461,25 @@ function tasksFor(role) {
     }
   }
   if (role === 'christina') {
-    withSheetReqs(R, S('chr_reqs'), 'chr').filter(r => !done(r.chr)).forEach(r => T.push({ kind: 'req', title: /شغال|جاري/.test(r.chr) ? '🏁 كمّلي المنافسين والكلمات' : '🏁 المنافسين والكلمات المفتاحية', name: r.name, meta: r.code + ' • ' + r.path, find: r.code, ftab: 'chr_reqs', flabel: 'افتحي في الطلبات', tone: /شغال|جاري/.test(r.chr) ? 'wait' : '' }));
+    const cq = S('chr_reqs');
+    withSheetReqs(R, cq, 'chr').filter(r => !done(r.chr)).forEach(r => {
+      const t = { kind: 'req', title: /شغال|جاري/.test(r.chr) ? '🏁 كمّلي المنافسين والكلمات' : '🏁 المنافسين والكلمات المفتاحية', name: r.name, meta: r.code + ' • ' + r.path, find: r.code, ftab: 'chr_reqs', flabel: 'افتحي في الطلبات', tone: /شغال|جاري/.test(r.chr) ? 'wait' : '' };
+      if (cq) {   // ✍️ نفس كارت عبدالله: المنافسين والكلمات و«تم» من الكارت على طول (من غير الجدول)
+        const iC = cq.col(/كود الطلب/), iP = cq.col(/^🔒 القسم$/), iSt = cq.col(/الحالة/), iL = cq.col(/لينك المنافس/), iK = cq.col(/الكلمات المفتاحية/), iAdd = cq.col(/ضيف صف/);
+        const mine = cq.t.rows.filter(x => cq.val(x, iC) === r.code && !/^📁/.test(cq.val(x, 0)));
+        const head = mine.find(x => cq.val(x, iP) !== '↳'), subs = mine.filter(x => cq.val(x, iP) === '↳');
+        if (head && iL >= 0 && iK >= 0) {
+          const comps = subs.map(x => cq.url(x, iL) || cq.val(x, iL)).filter(Boolean), kws = subs.map(x => cq.val(x, iK)).filter(Boolean);
+          const emptyL = subs.filter(x => !cq.val(x, iL)).slice(0, 3), emptyK = subs.find(x => !cq.val(x, iK));
+          t.hint = '🏁 ' + comps.length + ' منافس • 🔑 ' + kws.length + ' كلمة' + (comps.length ? ' — ' + comps.map(u => String(u).replace(/^https?:\/\/(www\.)?/, '').split('/')[0]).join('، ') : '') + (kws.length ? ' — ' + kws.join('، ') : '');
+          t.acts = emptyL.map((x, k) => cq.act(x, iL, '💾 حفظ', '', { input: '🏁 لينك منافس' + (comps.length + k ? ' ' + (comps.length + k + 1) : ''), soft: 1 }))
+            .concat(emptyK ? [cq.act(emptyK, iK, '💾 حفظ', '', { input: '🔑 الكلمات المفتاحية (بينهم ، )', soft: 1 })] : [])
+            .concat(!emptyL.length && iAdd >= 0 ? [cq.act(head, iAdd, '➕ صفوف زيادة', 'TRUE', { soft: 1 })] : [])
+            .concat(iSt >= 0 ? [cq.act(head, iSt, '✅ خلصت الطلب — تم', 'تم', { ask: 'تقفلي الطلب «' + r.name + '»؟ المنافسين والكلمات هتنزل لأبو علي في التسعير.' })] : []);
+        }
+      }
+      T.push(t);
+    });
     const s = S('chr_seo');
     if (!s) P.filter(p => p.seoSt !== 'تم').forEach(p => prod(p, /اتعدّل/.test(p.seoSt) ? 'عليا عدّلت الوصف — راجعيه وحطي اللينكات' : p.seoSt === 'جاهز لمراجعة عبدالله' ? 'باقي تهبير الوصف و✔ «تم النهائي»' : p.seoSt === 'جاري' ? 'كمّلي سيو المنتج' : 'سيو المنتج', p.links.seo, /اتعدّل/.test(p.seoSt) ? 'bad' : p.seoSt ? 'wait' : ''));
     else {
