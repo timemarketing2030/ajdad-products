@@ -324,7 +324,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '101';
+const APP_V = '102';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -965,7 +965,7 @@ function watchMyEdits() {
   const since = Date.now() - 6 * 3600e3;
   unsubEdits = onSnapshot(query(collection(db, 'edits'), where('by', '==', me.email)), s => {
     const m = {};
-    s.docs.map(d => d.data()).filter(d => Date.parse(d.at) > since && !(d.status === 'applied' && Date.now() - Date.parse(d.at) > 12 * 60e3)).sort((a, b) => a.at < b.at ? -1 : 1)
+    s.docs.map(d => d.data()).filter(d => Date.parse(d.at) > since && !(d.status === 'applied' && Date.now() - Date.parse(d.at) > 12 * 60e3) && !(/conflict|error/.test(d.status) && Date.now() - Date.parse(d.at) > 20 * 60e3))   // ⚠️ تحذير قديم (أكتر من 20 دقيقة) ميفضلش ظاهر — ممكن يكون على منتج اتمسح واتعمل مكانه منتج جديد بنفس الـ SKU.sort((a, b) => a.at < b.at ? -1 : 1)
       .forEach(d => { let c = d.col; if (d.tab === 'abd_reqs' && Number(d.row) === 0) { try { c = JSON.parse(d.sig || '[]')[0] || 0; } catch (e) {} } if (d.tab === 'abu_final') { try { const x = JSON.parse(d.value); m[finKey(x.sku, x.k, x.i)] = { value: d.value, status: d.status, msg: d.msg || '' }; } catch (e) {} return; } m[d.tab + '|' + d.row + '|' + c] = { value: d.value, status: d.status, msg: d.msg || '', sig: d.sig || '' }; });   // اقتراحات عبدالله: مفتاح لكل طلب
     Object.keys(m).forEach(k => { if (/^(aly|chr)_doc\|/.test(k) && m[k].status === 'applied' && myEdits[k] && myEdits[k].status !== 'applied') docWait = Date.now(); });
     myEdits = m;
