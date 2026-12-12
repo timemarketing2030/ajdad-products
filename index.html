@@ -324,7 +324,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '105';
+const APP_V = '106';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -1434,7 +1434,7 @@ function bindNewReq() {
 const ups = {};   // sku ← {busy, sent, total, err}
 let upDocs = [], unsubUps = null;
 function upText(sku) {
-  const u = ups[sku] || {}, mine = upDocs.filter(d => d.sku === sku && (d.status === 'pending' || Date.now() - Date.parse(d.at) < 3 * 3600e3))   // رفع قديم (أكتر من 3 ساعات) ميظهرش — ممكن يكون لمنتج اتمسح واتعمل مكانه منتج بنفس الـ SKU, done = mine.filter(d => d.status === 'done').length, wait = mine.filter(d => d.status === 'pending').length, bad = mine.filter(d => d.status === 'error');
+  const u = ups[sku] || {}, mine = upDocs.filter(d => d.sku === sku && (d.status === 'pending' || Date.now() - Date.parse(d.at) < 3 * 3600e3)) /* رفع قديم (أكتر من 3 ساعات) ميظهرش — ممكن يكون لمنتج اتمسح واتعمل مكانه منتج بنفس الـ SKU */, done = mine.filter(d => d.status === 'done').length, wait = mine.filter(d => d.status === 'pending').length, bad = mine.filter(d => d.status === 'error');
   if (u.busy) return `⏳ بيرفع ${u.sent + 1} من ${u.total}… متقفلش الصفحة`;
   return [u.err ? '⚠️ ' + u.err : '', wait ? `⏳ ${wait} صورة بتتنقل لفولدر الدرايف (دقيقة أو اتنين)` : '', done ? `✓ ${done} صورة اتحطت في الفولدر` : '', bad.length ? '⚠️ ' + bad.length + ' متنقلتش: ' + (bad[0].msg || '') : ''].filter(Boolean).join(' • ');
 }
