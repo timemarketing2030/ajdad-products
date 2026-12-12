@@ -324,7 +324,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '104';
+const APP_V = '105';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -376,6 +376,20 @@ function tasksFor(role) {
         const rq = R.find(r => r.code === code) || {};
         T.push({ kind: 'req', title: 'سعّر اقتراحات عبدالله وكرستينا وضيف المنتجات', name: rq.name || pz.val(x, iNm), meta: code + (rq.path ? ' • ' + rq.path : ''), price: { code, sugg: suggOf(code), sl: (watchSheet('abd_reqs'), suggList(code)) || null, ...compOf(code) } });
       });
+    }
+    { watchSheet('abd_reqs'); const aq = S('abd_reqs');   // ⚡ عبدالله قفل الطلب ← كارت التسعير يظهر على طول من شيت عبدالله (من غير ما يستنى بلوك التسعير ومرايته)
+      if (pz && aq) {
+        const iC = aq.col(/كود الطلب/), iTy = aq.col(/^نوع$/), iP = aq.col(/^🔒 القسم$/), iSt = aq.col(/الحالة/), iN = aq.col(/^🔒 الطلب$/), pC = pz.col(/كود الطلب/);
+        const inPz = new Set(pz.t.rows.map(x => pz.val(x, pC)));
+        aq.t.rows.forEach(x => {
+          const code = aq.val(x, iC);
+          if (!/^REQ-\d+$/.test(code) || inPz.has(code) || T.some(t => t.price && t.price.code === code)) return;
+          if (iTy >= 0 ? aq.val(x, iTy) !== 'طلب' : (!aq.val(x, iN) || aq.val(x, iP) === '↳')) return;
+          if (!done(aq.val(x, iSt))) return;
+          const rr = R.find(r => r.code === code) || {};
+          T.push({ kind: 'req', title: 'سعّر اقتراحات عبدالله وكرستينا وضيف المنتجات', name: rr.name || aq.val(x, iN), meta: code + ((rr.path || aq.val(x, iP)) ? ' • ' + (rr.path || aq.val(x, iP)) : ''), price: { code, sugg: suggOf(code), sl: suggList(code) || null, ...compOf(code) } });
+        });
+      }
     }
     R.filter(r => /اختار القسم/.test(r.stage)).forEach(r => {
       const t = { kind: 'req', title: 'اختار القسم الرئيسي والفرعي للطلب', name: r.name, meta: r.code + ' • ' + r.path, tone: 'bad' };
@@ -526,7 +540,10 @@ function tasksFor(role) {
         const sku = s.val(r, iSku), todo = s.val(r, iT), ex = s.val(r, iEx), st = s.val(r, iSt), u = s.url(r, iUrl) || s.val(r, iUrl);
         if (!sku || idle(todo)) return;
         const base = { kind: 'prod', name: s.val(r, iName), meta: [sku, s.val(r, iDec)].filter(Boolean).join(' • '), hint: hint(todo), find: sku, ftab: 'din_prod', flabel: 'افتحي في المنتجات', links: [[/^https?:/.test(u) ? u : '', '🏪 المنتج على المتجر']] };
-        if (!ex) T.push({ ...base, title: '🏪 شيّكي: المنتج موجود على المتجر ولا لأ؟', acts: [s.act(r, iEx, '✅ موجود', 'نعم'), s.act(r, iEx, '➕ مش موجود', 'لا', { soft: 1 })] });
+        if (!ex) T.push({ ...base, title: '🏪 شيّكي: المنتج موجود على المتجر ولا لأ؟', hint: 'ضغطة واحدة بتقفّل المنتج وتبعته لأبو علي يعتمده', acts: [   // ⚡ ضغطة واحدة بدل 3 (موجود؟ ← اللينك ← تم)
+          s.act(r, iUrl, '✅ موجود — سجّلي اللينك وقفّلي', '', { input: 'لينك المنتج على المتجر https://ajdad2030.com/…', pre: [{ i: iEx, value: 'نعم' }], also: iSt >= 0 ? [{ i: iSt, value: 'تم' }] : [] }),
+          s.act(r, iEx, '➕ مش موجود (منتج جديد) — قفّلي', 'لا', { soft: 1, also: iSt >= 0 ? [{ i: iSt, value: 'تم' }] : [] }),
+          s.act(r, iEx, 'موجود واللينك بعدين', 'نعم', { soft: 1 })] });
         else if (!u && !/جديد/.test(s.val(r, iDec))) { const su = salla[sku] && salla[sku].url;   // المنتج اتنشر على سلة ← اللينك جاهز بضغطة
           T.push({ ...base, title: '🔗 حطي لينك المنتج على المتجر', hint: su ? '✅ المنتج منشور على سلة — اللينك جاهز' : base.hint, acts: (su ? [s.act(r, iUrl, '✅ سجّلي لينك سلة', su)] : []).concat([s.act(r, iUrl, '💾 سجّلي اللينك', '', { input: 'https://ajdad2030.com/…', soft: su ? 1 : 0 })]) }); }
         else if (st !== 'تم') T.push({ ...base, title: '✅ قفّلي المنتج', hint: !u ? '🆕 منتج جديد — اللينك بيتحط بعد ما يتضاف على المتجر، قفّليه دلوقتي علشان يروح لأبو علي يعتمده' : base.hint, acts: [s.act(r, iSt, '✅ تم', 'تم')] });
@@ -725,6 +742,11 @@ function render() {
     if (a.count) { const n = (thumbs[sh.rows.find(x => x.r === a.count.row) ? (sh.rows.find(x => x.r === a.count.row).c[0] + '') : ''] || {}).n; const sku = String((Array.isArray(row.c[0]) ? row.c[0][0] : row.c[0]) ?? '').trim(), k = (thumbs[sku] || {}).n || n;
       if (!k && !confirm('مش شايف صور في فولدر المنتج لسه — تقفله «تم» برضه؟')) return;
       if (k) saveEdit(a.tab, row, a.count.i, '', String(k)); }
+    const one = x => { const cx = row.c[x.i]; return saveEdit(a.tab, row, x.i, (Array.isArray(cx) ? cx[0] : cx) ?? '', x.value); };
+    if (a.pre || a.also) {   // زرار بيكتب كذا خانة في نفس الصف بالترتيب (زي رحاب: موجود ← اللينك ← تم)
+      (async () => { for (const x of a.pre || []) await one(x); await saveEdit(a.tab, row, a.i, cur, a.value); for (const x of a.also || []) await one(x); render(); })();
+      render(); return;
+    }
     saveEdit(a.tab, row, a.i, cur, a.value).then(render); render();
   });
   document.querySelectorAll('[data-npc]').forEach(b => b.onclick = () => { np.open = true; np.code = b.dataset.npc; np.name = b.dataset.npn || ''; render(); setTimeout(() => { const f = $('#npForm'); if (f) { f.scrollIntoView({ behavior: 'smooth', block: 'start' }); const n = $(np.name ? '#npWeight' : '#npName'); if (n) n.focus(); } }, 50); });
@@ -1412,7 +1434,7 @@ function bindNewReq() {
 const ups = {};   // sku ← {busy, sent, total, err}
 let upDocs = [], unsubUps = null;
 function upText(sku) {
-  const u = ups[sku] || {}, mine = upDocs.filter(d => d.sku === sku), done = mine.filter(d => d.status === 'done').length, wait = mine.filter(d => d.status === 'pending').length, bad = mine.filter(d => d.status === 'error');
+  const u = ups[sku] || {}, mine = upDocs.filter(d => d.sku === sku && (d.status === 'pending' || Date.now() - Date.parse(d.at) < 3 * 3600e3))   // رفع قديم (أكتر من 3 ساعات) ميظهرش — ممكن يكون لمنتج اتمسح واتعمل مكانه منتج بنفس الـ SKU, done = mine.filter(d => d.status === 'done').length, wait = mine.filter(d => d.status === 'pending').length, bad = mine.filter(d => d.status === 'error');
   if (u.busy) return `⏳ بيرفع ${u.sent + 1} من ${u.total}… متقفلش الصفحة`;
   return [u.err ? '⚠️ ' + u.err : '', wait ? `⏳ ${wait} صورة بتتنقل لفولدر الدرايف (دقيقة أو اتنين)` : '', done ? `✓ ${done} صورة اتحطت في الفولدر` : '', bad.length ? '⚠️ ' + bad.length + ' متنقلتش: ' + (bad[0].msg || '') : ''].filter(Boolean).join(' • ');
 }
