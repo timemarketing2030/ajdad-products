@@ -324,7 +324,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '99';
+const APP_V = '100';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -862,7 +862,7 @@ function paintSheet() {
     const hasTog = r.c.some(x => /^⇅/.test(String(Array.isArray(x) ? x[0] : x)));   // الصف فيه زرار افتح/اقفل ← مفيش داعي لـ ▸ جنب الكود
     h += `<tr class="${r.h ? 'closed' : ''}">` + r.c.map((c, i) => {
       if (skip) { skip--; return ''; }
-      const k = kind(t.head[i]), ek = key + '|' + r.r + '|' + t.colIdx[i], pe = myEdits[ek];
+      const k = kind(t.head[i]), ek = key + '|' + r.r + '|' + t.colIdx[i], pe = peOf(t, r, i);
       const cur = Array.isArray(c) ? c[0] : c;
       let inner = cellHtml(c, t.head[i]), cls = k;
       if (pe && (pe.status !== 'applied' || pe.value !== cur)) {
@@ -921,6 +921,16 @@ function openEditor(td, key) {
   pop.querySelector('#esave').onclick = () => { const v = ev.value; close(); if (v !== cur) saveEdit(key, row, i, cur, v); };
   ev.onkeydown = e => { if (e.key === 'Enter' && ev.tagName === 'INPUT') pop.querySelector('#esave').click(); if (e.key === 'Escape') close(); };
 }
+// 🧹 تعديل قديم على نفس الصف بس لمنتج تاني (الصف اتمسح واتعمل مكانه منتج جديد) ← ميتعرضش تحذيره على المنتج الجديد
+function rowSig(t, r) { return t.head.map((h, j) => /كود الطلب|SKU/.test(h) && /^🔒/.test(h) ? j : -1).filter(j => j >= 0).map(j => { const x = r.c[j]; return String((Array.isArray(x) ? x[0] : x) ?? '').trim(); }); }
+function peOf(t, r, i) {
+  const pe = myEdits[t.key + '|' + r.r + '|' + t.colIdx[i]];
+  if (!pe || !pe.sig) return pe;
+  let s = []; try { s = JSON.parse(pe.sig) || []; } catch (e) {}
+  if (!s.length) return pe;
+  const now = rowSig(t, r);
+  return s.every((v, j) => j >= now.length || String(v ?? '').trim() === now[j]) ? pe : undefined;
+}
 async function saveEdit(key, row, i, old, value) {
   const t = sheets[key];
   if (!t || t.colIdx[i] == null) { toast('الخانة دي مش ظاهرة للتطبيق — حدّث الصفحة بعد دقيقتين وجرب تاني'); return; }
@@ -938,7 +948,7 @@ function watchMyEdits() {
   unsubEdits = onSnapshot(query(collection(db, 'edits'), where('by', '==', me.email)), s => {
     const m = {};
     s.docs.map(d => d.data()).filter(d => Date.parse(d.at) > since && !(d.status === 'applied' && Date.now() - Date.parse(d.at) > 12 * 60e3)).sort((a, b) => a.at < b.at ? -1 : 1)
-      .forEach(d => { let c = d.col; if (d.tab === 'abd_reqs' && Number(d.row) === 0) { try { c = JSON.parse(d.sig || '[]')[0] || 0; } catch (e) {} } if (d.tab === 'abu_final') { try { const x = JSON.parse(d.value); m[finKey(x.sku, x.k, x.i)] = { value: d.value, status: d.status, msg: d.msg || '' }; } catch (e) {} return; } m[d.tab + '|' + d.row + '|' + c] = { value: d.value, status: d.status, msg: d.msg || '' }; });   // اقتراحات عبدالله: مفتاح لكل طلب
+      .forEach(d => { let c = d.col; if (d.tab === 'abd_reqs' && Number(d.row) === 0) { try { c = JSON.parse(d.sig || '[]')[0] || 0; } catch (e) {} } if (d.tab === 'abu_final') { try { const x = JSON.parse(d.value); m[finKey(x.sku, x.k, x.i)] = { value: d.value, status: d.status, msg: d.msg || '' }; } catch (e) {} return; } m[d.tab + '|' + d.row + '|' + c] = { value: d.value, status: d.status, msg: d.msg || '', sig: d.sig || '' }; });   // اقتراحات عبدالله: مفتاح لكل طلب
     Object.keys(m).forEach(k => { if (/^(aly|chr)_doc\|/.test(k) && m[k].status === 'applied' && myEdits[k] && myEdits[k].status !== 'applied') docWait = Date.now(); });
     myEdits = m;
     setTimeout(flushDocQ, 50);
@@ -1028,7 +1038,7 @@ function docRows(sku, key) {
   return { t, I, v, rows: t.rows.filter(r => v(r, I.sku).trim() === sku) };
 }
 function docState(t, r, i, clr) {   // القيمة اللي تتعرض + حالة الحفظ
-  const cur = String((Array.isArray(r.c[i]) ? r.c[i][0] : r.c[i]) ?? ''), pe = myEdits[t.key + '|' + r.r + '|' + t.colIdx[i]];
+  const cur = String((Array.isArray(r.c[i]) ? r.c[i][0] : r.c[i]) ?? ''), pe = peOf(t, r, i);
   if (!pe || (pe.status === 'applied' && pe.value === cur)) return { value: cur, st: '' };
   if (clr && pe.status === 'applied') return { value: '', st: 'ok', okMsg: '✓ اللينك اتحط — هيظهر في القايمة فوق' };   // خانة «هيبرة جديدة» بتفضى بعد التنفيذ
   if (/conflict|error/.test(pe.status) && cur.trim() === String(pe.value).trim()) return { value: cur, st: 'ok' };   // الخانة فيها نفس الكلام خلاص (فرق مسافة بس)
