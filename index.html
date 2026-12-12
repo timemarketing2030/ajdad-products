@@ -324,7 +324,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '102';
+const APP_V = '103';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -1061,6 +1061,7 @@ function docState(t, r, i, clr) {   // القيمة اللي تتعرض + حال
   if (clr && pe.status === 'applied') return { value: '', st: 'ok', okMsg: '✓ اللينك اتحط — هيظهر في القايمة فوق' };   // خانة «هيبرة جديدة» بتفضى بعد التنفيذ
   if (/conflict|error/.test(pe.status) && cur.trim() === String(pe.value).trim()) return { value: cur, st: 'ok' };   // الخانة فيها نفس الكلام خلاص (فرق مسافة بس)
   if (/conflict|error/.test(pe.status)) return { value: cur, st: 'bad', msg: pe.msg || 'متسجلش', tried: pe.value };
+  if (pe.status === 'applied' && String(pe.value).trim() && cur.includes(String(pe.value).trim())) return { value: cur, st: 'ok' };   // الكود زوّد على كلامها (زي الاسم والوزن قبل الجملة) ← اللي في الملف هو الصح
   return { value: pe.value, st: pe.status === 'applied' ? 'ok' : 'wait' };
 }
 const docTag = s => s.st === 'bad' ? `<span class="emsg">⚠️ ${esc(s.msg)}</span>` : s.st === 'wait' ? '<span class="dst">⏳ بيتحفظ في ملف الدوكس…</span>' : s.st === 'ok' ? `<span class="dst ok">${s.okMsg || '✓ اتحفظ'}</span>` : '';
@@ -1085,7 +1086,7 @@ function viewDoc() {
     if (type !== 'كتابة') { h += `<div class="df lk"><label>${esc(key)}</label><div class="dlock" data-dl="${r.r}">${esc(d.v(r, d.I.val)).replace(/\n/g, '<br>')}</div>${hint ? `<small>${esc(hint)}</small>` : ''}</div>`; return; }
     const s = docState(d.t, r, d.I.val, /^🔗 هيبرة جديدة/.test(key)), pos = docPos(d, r), dk = draftKey(docKey(), sku, pos.lab, pos.n), dr = can ? draftGet(dk) : null;
     const qd = docQ.find(x => x.key === docKey() && x.sku === sku && x.lab === pos.lab && x.n === pos.n);
-    const lim = +((key + ' ' + hint).match(/\((\d+)\s*حرف/) || [])[1] || 0, val = qd ? qd.value : dr != null && dr !== s.value.replace(/\s+$/, '') && s.st !== 'wait' ? dr : s.value;
+    const lim = +((key + ' ' + hint).match(/\((\d+)\s*حرف/) || [])[1] || 0, val = qd ? qd.value : dr != null && dr !== s.value.replace(/\s+$/, '') && !(dr.trim() && s.value.includes(dr.trim())) && s.st !== 'wait' ? dr : s.value;
     h += `<div class="df"><label>${esc(key)}</label><textarea data-dr="${r.r}" data-dk="${esc(dk)}"${lim ? ` data-lim="${lim}"` : ''} rows="1" dir="auto" ${can ? '' : 'disabled'}>${esc(val)}</textarea><div class="dfoot">${hint ? `<small>${esc(hint)}</small>` : ''}${lim ? `<span class="cnt${val.trim().length > lim ? ' over' : ''}" data-cnt="${r.r}">${val.trim().length}/${lim}</span>` : ''}<span data-ds="${r.r}">${qd ? '<span class="dst">⏳ مستنية دورها — هتتحفظ لوحدها</span>' : val !== s.value ? '<span class="dst">📝 مسودة على الجهاز ما اتحفظتش — اضغطي برا الخانة تتحفظ</span>' : docTag(s)}</span></div></div>`;
   });
   if (can && pr) {   // ✅ خلصت ← «تم» (نفس اللي بيحصل في الشيت: لو التشيك ناقص بيرجع السبب)
@@ -1236,7 +1237,7 @@ function refreshDoc() {   // تحديث من غير ما نقطع الكتابة
       if (tg) tg.innerHTML = '<span class="dst">⏳ الملف كان مشغول — بنحاول تاني لوحدنا</span>';
       setTimeout(flushDocQ, 50); return;
     }
-    if (ta.dataset.dk && (s.st === 'ok' || (s.st === '' && draftGet(ta.dataset.dk) === s.value.replace(/\s+$/, '')))) draftSet(ta.dataset.dk, null);   // اتحفظت ← المسودة ملهاش لازمة
+    { const dr0 = ta.dataset.dk && draftGet(ta.dataset.dk); if (dr0 != null && (s.st === 'ok' || (s.st === '' && (dr0 === s.value.replace(/\s+$/, '') || (dr0.trim() && s.value.includes(dr0.trim())))))) draftSet(ta.dataset.dk, null); }   // اتحفظت ← المسودة ملهاش لازمة
     if (tg) tg.innerHTML = docTag(s);
     if (document.activeElement !== ta && s.st !== 'bad' && ta.value !== s.value && !ta.dataset.dirty) { ta.value = s.value; autoH(ta); }
   });
@@ -1281,7 +1282,8 @@ function docSave(ta) {
   if (clr && s.st === 'wait') return toast('استني الهيبرة اللي قبلها تتحط الأول');
   if (value === s.value.replace(/\s+$/, '') && s.st !== 'bad') return;
   if (ta.dataset.dk) delete docRetry[ta.dataset.dk];
-  saveEdit(docKey(), r, d.I.val, s.value, value).then(refreshDoc); refreshDoc();
+  const raw = String((Array.isArray(r.c[d.I.val]) ? r.c[d.I.val][0] : r.c[d.I.val]) ?? '');   // القديم = اللي في الشيت فعلاً (مش آخر حاجة كتبتها — الكود ممكن يكون زوّد عليها)
+  saveEdit(docKey(), r, d.I.val, s.st === 'wait' ? s.value : raw, value).then(refreshDoc); refreshDoc();
 }
 /* ---------- ➕ طلب جديد (أبو علي) — بيتكتب في تاب «الطلبات والاستلام» زي ما بيكتبه بإيده ---------- */
 const nr = { open: false, name: '', path: '', notes: '' };
