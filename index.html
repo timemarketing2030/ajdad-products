@@ -385,7 +385,7 @@ function tasksFor(role) {
           const code = aq.val(x, iC);
           if (!/^REQ-\d+$/.test(code) || inPz.has(code) || T.some(t => t.price && t.price.code === code)) return;
           if (iTy >= 0 ? aq.val(x, iTy) !== 'طلب' : (!aq.val(x, iN) || aq.val(x, iP) === '↳')) return;
-          if (!done(aq.val(x, iSt))) return;
+          if (aq.val(x, iSt) !== 'تم') return;   // نفس شرط السكريبت (بلوك التسعير بيتعمل لما الحالة «تم» بالظبط)
           const rr = R.find(r => r.code === code) || {};
           T.push({ kind: 'req', title: 'سعّر اقتراحات عبدالله وكرستينا وضيف المنتجات', name: rr.name || aq.val(x, iN), meta: code + ((rr.path || aq.val(x, iP)) ? ' • ' + (rr.path || aq.val(x, iP)) : ''), price: { code, sugg: suggOf(code), sl: suggList(code) || null, ...compOf(code) } });
         });
