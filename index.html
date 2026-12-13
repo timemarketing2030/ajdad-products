@@ -324,7 +324,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '121';
+const APP_V = '122';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -659,7 +659,7 @@ function tasksFor(role) {
   /* ⚡ المرحلة 6 (3): المنتج لسه نازل (ليه SKU في البرنامج) ومش في شيت الشخص لسه ← الكارت يظهر على طول، والضغطة بتتنفذ لوحدها أول ما الصف يوصل */
   const SP = { aliaa: { tab: 'aly_prod', ck: /إنشاء ملف الوصف/, label: '📄 اعملي ملف الوصف' }, christina: { tab: 'chr_seo', ck: /إنشاء ملف السيو/, label: '📄 اعملي ملف السيو' } }[role];
   if (SP) {
-    const sh = S(SP.tab), iS = sh ? sh.col(/SKU/) : -1, have = new Set(sh ? sh.t.rows.map(r => sh.val(r, iS)) : []);
+    const sh = S(SP.tab), iS = sh ? sh.col(/SKU/) : -1, iT = sh ? sh.col(/دورك/) : -1, have = new Set(sh ? sh.t.rows.filter(r => !(iT >= 0 && idle(sh.val(r, iT)))).map(r => sh.val(r, iS)) : []);   /* الصف موجود ودوره جه ← الكارت العادي */
     Object.values(appItems).filter(x => x.sku && !x.deleted && (x.f || {}).stage === true && Date.now() - Date.parse(x.at || 0) < 6 * 3600e3 && !have.has(x.sku) && !T.some(t => String(t.meta || '').startsWith(x.sku)))
       .forEach(x => { const rq = mergeReqs(data.requests).find(r => r.code === x.req) || {}, pk = SP.tab + '|' + x.sku, pd = pendActs[pk];
         if (SP.tab === 'aly_prod' && !((((appWork[x.req] || {}).chr || {}).kws || []).length) && !/الكلمات/.test(rq.stage || '')) return;   /* عليا بتستنى كلمات كرستينا (زي الشيت) */
@@ -1604,6 +1604,8 @@ function flushPend() {
     if (!t) { watchSheet(p.tab); return; }
     const iS = t.head.findIndex(h => /SKU/.test(h)), iC = t.head.findIndex(h => new RegExp(p.ck).test(h)); if (iS < 0 || iC < 0) return;
     const row = t.rows.find(r => String((Array.isArray(r.c[iS]) ? r.c[iS][0] : r.c[iS]) ?? '').trim() === p.sku); if (!row) return;
+    const iT = t.head.findIndex(h => /دورك/.test(h)), todo = iT < 0 ? '' : String((Array.isArray(row.c[iT]) ? row.c[iT][0] : row.c[iT]) ?? '');
+    if (iT >= 0 && (!todo || /^(✔️|↳|⏳)/.test(todo) || /مستني/.test(todo))) return;   /* لسه مش دورها (زي «مستني الكلمات») ← نستنى */
     const cur = String((Array.isArray(row.c[iC]) ? row.c[iC][0] : row.c[iC]) ?? '');
     delete pendActs[k]; ch = true;
     if (cur !== p.value) saveEdit(p.tab, row, iC, cur, p.value).then(render);
