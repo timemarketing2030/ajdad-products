@@ -324,7 +324,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '120';
+const APP_V = '121';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -663,7 +663,7 @@ function tasksFor(role) {
     Object.values(appItems).filter(x => x.sku && !x.deleted && (x.f || {}).stage === true && Date.now() - Date.parse(x.at || 0) < 6 * 3600e3 && !have.has(x.sku) && !T.some(t => String(t.meta || '').startsWith(x.sku)))
       .forEach(x => { const rq = mergeReqs(data.requests).find(r => r.code === x.req) || {}, pk = SP.tab + '|' + x.sku, pd = pendActs[pk];
         if (SP.tab === 'aly_prod' && !((((appWork[x.req] || {}).chr || {}).kws || []).length) && !/الكلمات/.test(rq.stage || '')) return;   /* عليا بتستنى كلمات كرستينا (زي الشيت) */
-        T.push({ kind: 'prod', title: pd ? '⏳ هيتعمل أول ما المنتج يوصل ملفك' : SP.label, name: (x.f || {}).name || x.sheetName, meta: [x.sku, rq.path].filter(Boolean).join(' • '), hint: '⚡ منتج لسه نازل — ' + (pd ? 'ضغطتك محفوظة وهتتنفذ لوحدها خلال ثواني' : 'اضغطي دلوقتي وهيتنفذ لوحده أول ما يوصل ملفك'), tone: pd ? 'wait' : '', acts: pd ? [] : [{ label: SP.label, pend: { k: pk, sku: x.sku, tab: SP.tab, ck: SP.ck.source, value: 'TRUE' } }] }); });
+        T.push({ kind: 'prod', title: pd ? '⏳ هيتعمل أول ما المنتج يوصل ملفك' : SP.label, name: (x.f || {}).name || x.sheetName, meta: [x.sku, rq.path].filter(Boolean).join(' • '), hint: '⚡ منتج لسه نازل — ' + (pd ? 'ضغطتك محفوظة وهتتنفذ لوحدها أول ما يوصل ملفك (دقيقة أو اتنين)' : 'اضغطي دلوقتي وهيتنفذ لوحده أول ما يوصل ملفك'), tone: pd ? 'wait' : '', acts: pd ? [] : [{ label: SP.label, pend: { k: pk, sku: x.sku, tab: SP.tab, ck: SP.ck.source, value: 'TRUE' } }] }); });
   }
   return T.filter(t => !(t.acts || []).some(sent));
 }
@@ -1516,7 +1516,7 @@ function bindNewReq() {
       keepP();
       if (!np.code) return toast('اختار الطلب');
       if (!np.name.trim()) return toast('اكتب اسم المنتج');
-      const value = JSON.stringify({ code: np.code, name: np.name.trim(), weight: np.weight, cost: np.cost, before: np.before, after: np.after, ship: np.ship, gender: np.gender, top: np.top, heart: np.heart, base: np.base });
+      const value = JSON.stringify({ code: np.code, name: np.name.trim(), weight: np.weight, cost: np.cost, before: np.before, after: np.after, ship: np.ship, gender: np.gender, top: np.top, heart: np.heart, base: np.base, abd: !!(((appWork[np.code] || {}).abd || {}).done) });   /* abd: عبدالله قفل من البرنامج ← الشيت يعمل صف الطلب في التسعير على طول */
       if (APPM.abu) {   // 🔄 المنتج يتسجل في البرنامج على طول (كارته بيظهر في ثانية)، والشيت بيتكتب وراه
         const id = 'i_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), x = JSON.parse(value), f = {};
         ['name', 'weight', 'cost', 'before', 'after', 'ship', 'gender', 'top', 'heart', 'base'].forEach(k => { if (String(x[k] ?? '').trim()) f[k] = String(x[k]).trim(); });
