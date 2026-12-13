@@ -324,7 +324,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '108';
+const APP_V = '109';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -348,7 +348,7 @@ const withSheetReqs = (R, q, key) => {
 
 function tasksFor(role) {
   if (!data) return [];
-  const R = mergeReqs(data.requests), P = data.products.filter(p => !/معتمد|مرفوض/.test(p.approve)), T = [];
+  const R = role === 'abuali' ? mergeReqs(data.requests) : data.requests, P = data.products.filter(p => !/معتمد|مرفوض/.test(p.approve)), T = [];   /* الطلبات اللي لسه في البرنامج بس بتظهر لأبو علي — الفريق بيشتغل من شيتاته لحد مرحلته */
   const req = (r, title, link, tone) => T.push({ kind: 'req', title, name: r.name, meta: r.code + ' • ' + r.path, link, tone });
   const prod = (p, title, link, tone) => T.push({ kind: 'prod', title, name: p.name, meta: p.sku + (p.cat ? ' • ' + p.cat : ''), link, tone });
   const S = key => {
