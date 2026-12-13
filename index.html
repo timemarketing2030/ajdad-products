@@ -324,7 +324,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '110';
+const APP_V = '111';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -1442,7 +1442,10 @@ function bindNewReq() {
           await setDoc(doc(db, 'products', id), { app: { kind: 'item', req: x.code, f, sheetName: f.name, by: me.email, at: new Date().toISOString() }, updatedBy: me.email }, { merge: true });
           toast('✓ المنتج اتضاف للطلب'); render();
           await addDoc(collection(db, 'edits'), { tab: 'abu_price', row: 0, col: 0, old: APPW, value, sig: '[]', by: me.email, at: new Date().toISOString(), status: 'pending' });
-        } catch (e) { toast('⚠️ مقدرتش أضيف المنتج: ' + (e.code || e.message)); }
+        } catch (e) {   /* 🛟 البرنامج مقبلش ← المنتج يروح بالطريق القديم */
+          console.warn('npSave app', e); myEdits['abu_price|0|0'] = { value, status: 'pending' };
+          try { await addDoc(collection(db, 'edits'), { tab: 'abu_price', row: 0, col: 0, old: '', value, sig: '[]', by: me.email, at: new Date().toISOString(), status: 'pending' }); toast('✓ المنتج اتبعت (بالطريق القديم)'); } catch (e2) { toast('⚠️ مقدرتش أضيف المنتج: ' + (e2.code || e2.message)); }
+        }
         render(); return;
       }
       myEdits['abu_price|0|0'] = { value, status: 'pending' };
@@ -1472,7 +1475,10 @@ function bindNewReq() {
         await setDoc(doc(db, 'requests', code), { app: { kind: 'req', name: nm, main: main || '', sub: sub || '', sub2: sub2 || '', notes: nt, by: me.email, at: new Date().toISOString() }, updatedBy: me.email }, { merge: true });
         toast('✓ الطلب اتسجل ' + code); render();
         await addDoc(collection(db, 'edits'), { tab: 'abu_reqs', row: 0, col: 0, old: APPW, value: JSON.stringify({ code, name: nm, main: main || '', sub: sub || '', sub2: sub2 || '', notes: nt }), sig: '[]', by: me.email, at: new Date().toISOString(), status: 'pending' });
-      } catch (e) { toast('⚠️ مقدرتش أسجل الطلب: ' + (e.code || e.message)); }
+      } catch (e) {   /* 🛟 البرنامج مقبلش ← الطلب يروح بالطريق القديم */
+        console.warn('nrSave app', e); myEdits['abu_reqs|0|0'] = { value, status: 'pending' };
+        try { await addDoc(collection(db, 'edits'), { tab: 'abu_reqs', row: 0, col: 0, old: '', value, sig: '[]', by: me.email, at: new Date().toISOString(), status: 'pending' }); toast('✓ الطلب اتبعت (بالطريق القديم)'); } catch (e2) { toast('⚠️ مقدرتش أسجل الطلب: ' + (e2.code || e2.message)); }
+      }
       return;
     }
     myEdits['abu_reqs|0|0'] = { value, status: 'pending' };
@@ -1564,7 +1570,7 @@ async function appSave(key, row, i, value) {
   if (!cur) { a.sheetName = nm; if (sku) a.sku = sku; }
   if (del) a.deleted = true; else a.f = { [field]: field === 'stage' ? String(value) === 'TRUE' : String(value).trim() };
   try { await setDoc(doc(db, 'products', id), { app: a, updatedBy: me.email }, { merge: true }); }
-  catch (e) { toast('⚠️ متحفظش: ' + (e.code || e.message)); return true; }
+  catch (e) { console.warn('appSave', e); return false; }   /* 🛟 البرنامج مقبلش ← نفس الطريق القديم (الشيت) فالتعديل ميضيعش */
   toast(del ? '✓ اتمسح' : '✓ اتحفظ'); render();
   if (!row.synth || del) {   // الشيت (الباك أب) — صف لسه متعملش هناك هيتعمل من طلب «منتج جديد» بالقيم الأخيرة
     const sig = sku ? [code, sku] : [code, '', nm];
