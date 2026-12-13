@@ -324,7 +324,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '106';
+const APP_V = '107';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -420,13 +420,19 @@ function tasksFor(role) {
         if (/ضيف منتج|افتح\/اقفل/.test(val(r, iName) + val(r, iW)) || /^📦/.test(val(r, iW))) return;   // صف عنوان الطلب
         const iCo = col(/^✏️ التكلفة/), empty = !named(r) && !val(r, iW).trim() && !(iCo >= 0 && val(r, iCo).trim());
         const rc = empty && T.find(x => x.price && x.price.code === val(r, iCode));
-        if (rc) { (rc.price.empty = rc.price.empty || []).push(r.r); return; }   // صف فاضي اتفتح للطلب ← جوه كارت الطلب نفسه   // صف عنوان الطلب أو صف فاضي ← الطلب ظاهر فوق بالاسم واقتراحات عبدالله   // الطلب ظاهر فوق بالاسم واقتراحات عبدالله
+        if (rc) { (rc.price.empty = rc.price.empty || []).push(r.r); return; }
+        if (empty) {   // 🗑️ صفوف فاضية في طلب ليه منتجات خلاص ← كارت واحد للطلب (بدل كارت لكل صف — كانت باينة منتجات متكررة)
+          let ec = T.find(x => x.emptyOf === val(r, iCode));
+          if (!ec) { const rqN0 = (R.find(x => x.code === val(r, iCode)) || {}).name || val(r, iCode); ec = { kind: 'prod', emptyOf: val(r, iCode), title: '🗑️ صفوف فاضية في الطلبات', name: '«' + rqN0 + '»', meta: val(r, iCode), hint: 'صفوف اتفتحت للطلب ده من غير اسم ولا سعر (مش منتجات) — لو مش محتاجها امسحها. ولو عايز تضيف منتج للطلب: «💰 منتج جديد لطلب» فوق', delrows: [] }; T.push(ec); }
+          ec.delrows.push(r.r); return;
+        }   // صف فاضي اتفتح للطلب ← جوه كارت الطلب نفسه   // صف عنوان الطلب أو صف فاضي ← الطلب ظاهر فوق بالاسم واقتراحات عبدالله   // الطلب ظاهر فوق بالاسم واقتراحات عبدالله
         const rqN = (R.find(x => x.code === val(r, iCode)) || {}).name || '';
         const name = val(r, iFull) || (val(r, iName).includes(val(r, iW)) ? val(r, iName) : val(r, iName) + ' ' + val(r, iW)).trim() || ('منتج لطلب «' + (rqN || val(r, iCode)) + '» — لسه من غير اسم'), profit = parseFloat(val(r, iProfit));
         { const iD = col(/^🗑️ امسح/); if (iD >= 0) T.forEach(x => { if (!x.price) return; const hr = t.rows.find(r => val(r, iCode) === x.price.code && /^📦/.test(val(r, iW))); if (hr) x.price.delReq = { label: '🗑️ امسح الطلب كله', tab: 'abu_price', row: hr.r, i: iD, value: 'DEL:طلب', soft: 1, ask: 'تمسح الطلب «' + x.name + '» كله بكل منتجاته من كل الملفات؟ المسح مش بيرجع' }; }); }
       const iDel = col(/^🗑️ امسح/), del = iDel >= 0 && !val(r, iSku).trim() ? [{ label: '🗑️ امسح الصف ده', tab: 'abu_price', row: r.r, i: iDel, value: 'DEL:منتج:' + val(r, iName).trim(), soft: 1, ask: 'تمسح «' + name + '» من التسعير؟ المسح مش بيرجع' }] : [];
-        const base = { kind: 'prod', name, meta: [val(r, iSku), val(r, iCode), isNaN(profit) ? '' : 'ربح ' + profit].filter(Boolean).join(' • '), warn: profit < 0 ? '⚠️ الربح بالسالب' : '', find: val(r, iSku) || val(r, iCode) };
+        const base = { kind: 'prod', name, meta: [val(r, iSku), val(r, iCode) + (rqN ? ' «' + rqN + '»' : ''), isNaN(profit) ? '' : 'ربح ' + profit].filter(Boolean).join(' • '), warn: profit < 0 ? '⚠️ الربح بالسالب' : '', find: val(r, iSku) || val(r, iCode) };
         const iCost = col(/^✏️ التكلفة/), fields = [[iName, 'اسم المنتج'], [col(/^✏️ الوزن/), 'الوزن / الحجم (مثلاً 100 مل)'], [iCost, 'التكلفة'], [iCost >= 0 ? iCost + 1 : -1, 'السعر قبل الخصم'], [iCost >= 0 ? iCost + 2 : -1, 'السعر بعد الخصم (على المتجر)']];
+        base.edit = named(r) ? fields.filter(([i]) => i >= 0 && val(r, i).trim()).map(([i, ph]) => ({ label: '💾 حفظ', tab: 'abu_price', row: r.r, i, value: '', input: ph, cur: val(r, i).trim(), soft: 1 })) : [];   // ✏️ تعديل الخانات اللي اتكتبت خلاص (الكارت كان بيظهر الفاضي بس)
         const iShip = col(/شحن مجاني/), fill = (extra) => fields.concat(extra || []).filter(([i]) => i >= 0 && !val(r, i).trim()).map(([i, ph]) => ({ label: '💾 حفظ', tab: 'abu_price', row: r.r, i, value: '', input: ph }))
           .concat(iShip >= 0 && !val(r, iShip).trim() ? [{ label: '🚚 شحن مجاني', tab: 'abu_price', row: r.r, i: iShip, value: 'نعم', soft: 1 }, { label: 'من غير شحن مجاني', tab: 'abu_price', row: r.r, i: iShip, value: 'لا', soft: 1 }] : []);
         if (/^①/.test(todo) && needNotes(r)) T.push({ ...base, find: '', title: '✏️ كمّل بيانات المنتج', note: '🌸 النوتات العطرية — من غيرها المنتج مش هينزل للفريق', tone: 'bad', acts: iN.filter(i => i >= 0 && !val(r, i).trim()).map(i => ({ label: '💾 حفظ', tab: 'abu_price', row: r.r, i, value: '', input: '🌸 ' + t.head[i].replace(/^✏️\s*🌸?\s*/, '') })).concat(del) });
@@ -434,6 +440,18 @@ function tasksFor(role) {
         else if (/^②/.test(todo)) T.push({ ...base, find: '', title: '✅ الفريق خلّص — راجع واعتمد', apv: val(r, iSku) });
         else { const a = fill().concat(del); T.push({ ...base, find: a.length ? '' : base.find, title: '✏️ كمّل بيانات المنتج', note: todo.replace(/^\S+\s*/, '').replace(/^(نزل و)?ناقص:\s*/, ''), tone: 'bad', acts: a }); }
       });
+      // ⏳ منتج اتبعت من «💰 منتج جديد لطلب» ولسه مظهرش في التسعير ← كارت واضح لحد ما يظهر
+      npPend = npPend.filter(x => Date.now() - x.at < 15 * 60e3);
+      npPend.forEach(x => {
+        const shown = t.rows.some(r => val(r, iCode) === x.code && val(r, iName).trim() === x.name);
+        if (shown) { x.done = 1; return; }
+        const pp = myEdits['abu_price|0|0'], last = pp && (() => { try { const y = JSON.parse(pp.value); return y.code === x.code && y.name === x.name; } catch (e) { return false; } })();
+        const bad = last && /conflict|error/.test(pp.status), ok = last && pp.status === 'applied';
+        const rqN = (R.find(q => q.code === x.code) || {}).name || '';
+        T.push({ kind: 'prod', title: bad ? '⚠️ منتج متضافش للطلب' : '⏳ منتجات بتتضاف للطلبات', name: x.name + (x.weight ? ' ' + x.weight : ''), meta: x.code + (rqN ? ' «' + rqN + '»' : ''), tone: bad ? 'bad' : 'wait',
+          hint: bad ? '⚠️ ' + (pp.msg || 'متسجلش') + ' — جرب تاني من «💰 منتج جديد لطلب»' : ok ? '✓ اتضاف في التسعير — الكارت بتاعه هيظهر هنا خلال دقيقة' : Date.now() - x.at > 4 * 60e3 ? '⏳ لسه بيتضاف (السيستم مشغول) — متضيفوش تاني، هيظهر لوحده' : '⏳ بيتضاف للطلب… متضيفوش تاني' });
+      });
+      npPend = npPend.filter(x => !x.done);
       // 🚻 الجنس — مهم في العطور: كل منتج عطر من غير جنس ياخد كارت بـ3 أزرار
       const iG = col(/الجنس/);
       if (iG >= 0) t.rows.forEach(r => {
@@ -737,7 +755,7 @@ function render() {
     const a = JSON.parse(b.dataset.act), sh = sheets[a.tab], row = sh && sh.rows.find(x => x.r === a.row);
     if (!row) return toast('حدّث الصفحة وجرّب تاني');
     if (a.ask && !confirm(a.ask)) return;
-    if (a.input) { const inp = b.parentElement.querySelector('input'); a.value = (inp.value || '').trim(); if (!a.value) { inp.focus(); return toast('اكتب القيمة الأول'); } }
+    if (a.input) { const inp = b.parentElement.querySelector('input'); a.value = (inp.value || '').trim(); if (!a.value) { inp.focus(); return toast('اكتب القيمة الأول'); } if (a.cur != null && a.value === String(a.cur).trim()) return toast('مفيش تغيير'); }
     const c = row.c[a.i], cur = (Array.isArray(c) ? c[0] : c) ?? '';
     if (a.count) { const n = (thumbs[sh.rows.find(x => x.r === a.count.row) ? (sh.rows.find(x => x.r === a.count.row).c[0] + '') : ''] || {}).n; const sku = String((Array.isArray(row.c[0]) ? row.c[0][0] : row.c[0]) ?? '').trim(), k = (thumbs[sku] || {}).n || n;
       if (!k && !confirm('مش شايف صور في فولدر المنتج لسه — تقفله «تم» برضه؟')) return;
@@ -1041,7 +1059,7 @@ function viewMine(role, T) {
     const todo = one ? G.map(t => t.acts[0]).filter(a => { const sh = sheets[a.tab], pe = sh && myEdits[a.tab + '|' + a.row + '|' + sh.colIdx[a.i]]; return !pe || /conflict|error/.test(pe.status); }) : [];
     h += `<div class="sec"><h2>${esc(g)}</h2><span class="c">${G.length}</span>${todo.length > 1 ? `<button class="go bulk" data-bulk="${esc(JSON.stringify(todo))}" data-ask="${esc(G[0].acts[0].label + ' لـ ' + todo.length + ' منتج مرة واحدة؟')}">⚡ ${esc(G[0].acts[0].label.replace(/^\S+\s/, ''))} للكل (${todo.length})</button>` : ''}</div><div class="cards">`;
     groups[g].forEach(t => {
-      const acts = (t.acts || []).map(a => {
+      const actHtml = a => {
         const sh = sheets[a.tab];
         let pe = sh && myEdits[a.tab + '|' + a.row + '|' + sh.colIdx[a.i]];
         if (pe && pe.status === 'applied') {   // الشيت اتحدّث وبقى فيه القيمة ← الزرار يرجع طبيعي للخطوة الجاية
@@ -1051,10 +1069,13 @@ function viewMine(role, T) {
         const same = pe && (a.input ? true : pe.value === a.value), bad = pe && /conflict|error/.test(pe.status);
         if (pe && !bad) return same ? `<span class="go wait">${pe.status === 'applied' ? '✓ اتسجل' : '⏳ بيتسجل في الشيت…'}</span>` : '';
         const btn = a.input
-          ? `<span class="ain"><input placeholder="${esc(a.input)}" dir="auto"><button class="go${a.soft ? ' soft' : ''}" data-act="${esc(JSON.stringify(a))}">${esc(a.label)}</button></span>`
+          ? `<span class="ain">${a.cur != null ? `<small class="k" style="flex-basis:100%">${esc(a.input)}</small>` : ''}<input placeholder="${esc(a.input)}" dir="auto"${a.cur != null ? ` value="${esc(a.cur)}"` : ''}><button class="go${a.soft ? ' soft' : ''}" data-act="${esc(JSON.stringify(a))}">${esc(a.label)}</button></span>`
           : `<button class="go${a.soft ? ' soft' : ''}" data-act="${esc(JSON.stringify(a))}">${esc(a.label)}</button>`;
         return (bad && same ? `<span class="emsg">⚠️ ${esc(pe.msg || 'متسجلش')}</span>` : '') + btn;
-      }).join('');
+      };
+      const acts = (t.acts || []).map(actHtml).join('')
+        + ((t.edit || []).length ? `<details class="edt" style="flex-basis:100%"${t.edit.some(a => { const sh = sheets[a.tab], pe = sh && myEdits[a.tab + '|' + a.row + '|' + sh.colIdx[a.i]]; return pe && pe.status !== 'applied'; }) ? ' open' : ''}><summary class="go soft" style="display:inline-block;cursor:pointer;list-style:none">✏️ عدّل الاسم / الوزن / الأسعار</summary><div class="acts" style="margin-top:8px">${t.edit.map(actHtml).join('')}</div></details>` : '')
+        + (t.delrows ? `<button class="go soft" data-delrows="${t.delrows.join(',')}">🗑️ امسح ${t.delrows.length === 1 ? 'الصف الفاضي' : 'الـ ' + t.delrows.length + ' صفوف الفاضية'}</button>` : '');
       h += `<div class="card task${t.acts || t.find || t.rv || t.apv || t.price || t.catPick ? ' col' : ''}${t.sugg ? ' wide' : ''}${t.tone ? ' tone-' + t.tone : ''}"><div class="what"><div class="t">${esc(t.name || '—')}</div><div class="m">${esc(t.meta)}${t.warn ? ` <span style="color:var(--bad)">${esc(t.warn)}</span>` : ''}</div>${t.note ? `<div class="m" style="color:var(--bad)">ناقص: ${esc(t.note)}</div>` : ''}${t.hint && !t.title.includes(t.hint) ? `<div class="m hint">${esc(t.hint)}</div>` : ''}</div><div class="acts">`
         + (t.links && t.links.some(l => l[0]) ? `<span class="links" style="margin:0;flex-basis:100%">${t.links.map(l => link(l[0], l[1])).join('')}</span>` : '')
         + (t.rev ? `<span class="links" style="margin:0;flex-basis:100%">${link(t.rev.final, '📋 الصفحة الجاهزة')}${link(t.rev.descDoc, '✍️ الوصف')}${link(t.rev.seoDoc, '🔎 السيو')}${link(t.rev.images, '📸 الصور')}${link(t.rev.store, '🏪 على المتجر')}</span>` : '')
@@ -1406,6 +1427,7 @@ function bindNewReq() {
       if (!np.name.trim()) return toast('اكتب اسم المنتج');
       const value = JSON.stringify({ code: np.code, name: np.name.trim(), weight: np.weight, cost: np.cost, before: np.before, after: np.after, ship: np.ship, gender: np.gender, top: np.top, heart: np.heart, base: np.base });
       myEdits['abu_price|0|0'] = { value, status: 'pending' };
+      npPend.push({ code: np.code, name: np.name.trim(), weight: String(np.weight || '').trim(), at: Date.now() });
       Object.assign(np, { open: false, name: '', weight: '', cost: '', before: '', after: '', top: '', heart: '', base: '' }); render();
       try { await addDoc(collection(db, 'edits'), { tab: 'abu_price', row: 0, col: 0, old: '', value, sig: '[]', by: me.email, at: new Date().toISOString(), status: 'pending' }); }
       catch (e) { myEdits['abu_price|0|0'] = { value, status: 'error', msg: 'مقدرتش أبعت المنتج: ' + (e.code || e.message) }; render(); }
@@ -1433,6 +1455,7 @@ function bindNewReq() {
 /* ---------- ⬆️ رفع الصور لفولدر المنتج على الدرايف (أحمد) ---------- */
 const ups = {};   // sku ← {busy, sent, total, err}
 let upDocs = [], unsubUps = null;
+let npPend = [];   // ⏳ منتجات اتبعتت من فورم التسعير ولسه مظهرتش في الشيت
 function upText(sku) {
   const u = ups[sku] || {}, mine = upDocs.filter(d => d.sku === sku && (d.status === 'pending' || Date.now() - Date.parse(d.at) < 3 * 3600e3)) /* رفع قديم (أكتر من 3 ساعات) ميظهرش — ممكن يكون لمنتج اتمسح واتعمل مكانه منتج بنفس الـ SKU */, done = mine.filter(d => d.status === 'done').length, wait = mine.filter(d => d.status === 'pending').length, bad = mine.filter(d => d.status === 'error');
   if (u.busy) return `⏳ بيرفع ${u.sent + 1} من ${u.total}… متقفلش الصفحة`;
