@@ -324,7 +324,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '111';
+const APP_V = '112';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -443,7 +443,7 @@ function tasksFor(role) {
       if (APPM.abu) {
         const inBoard = new Set((data.requests || []).map(x => x.code));
         Object.values(appReqs).filter(q => !inBoard.has(q.code) && Date.now() - Date.parse(q.at) < 60 * 60e3).forEach(q => T.push({ kind: 'req', title: '🆕 طلبات جديدة اتسجلت', name: q.name, meta: q.code + ' • ' + [q.main, q.sub, q.sub2].filter(Boolean).join(' › '), hint: '✓ اتسجل في البرنامج — بيوصل لعبدالله وكرستينا خلال دقيقة', tone: 'wait' }));
-        const inReqs = new Set((data.requests || []).map(x => x.code)), live = appSyncErr.filter(d => { try { const x = JSON.parse(d.value); if (x && x.code && inReqs.has(x.code) && Number(d.row) === 0) return false; } catch (e) {} let g = []; try { g = JSON.parse(d.sig || '[]'); } catch (e) {} return !appSyncErr.some(o => o !== d && o.tab === d.tab && o.col === d.col && o.sig === d.sig && o.at > d.at); });   // اللي اتصلح بعد كده (الطلب وصل الشيت، أو نفس الخانة اتبعتت تاني) ميظهرش
+        const inReqs = new Set((data.requests || []).map(x => x.code)), live = appSyncErr.filter(d => { try { const x = JSON.parse(d.value); if (x && x.code && Number(d.row) === 0 && (inReqs.has(x.code) || !(appReqs || {})[x.code])) return false;   /* الطلب وصل الشيت، أو اتمسح */ } catch (e) {} let g = []; try { g = JSON.parse(d.sig || '[]'); } catch (e) {} return !appSyncErr.some(o => o !== d && o.tab === d.tab && o.col === d.col && o.sig === d.sig && o.at > d.at); });   // اللي اتصلح بعد كده (الطلب وصل الشيت، أو نفس الخانة اتبعتت تاني) ميظهرش
         if (live.length) T.push({ kind: 'req', title: '⚠️ الشيت (الباك أب) مقبلش تعديلات', name: live.length + ' تعديل', meta: 'شغلك محفوظ في البرنامج — بس الشيت متحدّثش، وده بيأخّر الفريق', note: live.slice(0, 3).map(d => d.msg || d.status).join(' • '), tone: 'bad' });
       }
       // ⏳ منتج اتبعت من «💰 منتج جديد لطلب» ولسه مظهرش في التسعير ← كارت واضح لحد ما يظهر
