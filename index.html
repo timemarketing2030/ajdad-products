@@ -299,7 +299,7 @@ button.stat{font:inherit;color:inherit;cursor:pointer;text-align:inherit}button.
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.9.0/firebase-app.js';
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, onAuthStateChanged, signOut, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, reload } from 'https://www.gstatic.com/firebasejs/12.9.0/firebase-auth.js';
-import { getFirestore, doc, getDoc, onSnapshot, collection, addDoc, query, where } from 'https://www.gstatic.com/firebasejs/12.9.0/firebase-firestore.js';
+import { getFirestore, doc, getDoc, onSnapshot, collection, addDoc, query, where, setDoc, runTransaction } from 'https://www.gstatic.com/firebasejs/12.9.0/firebase-firestore.js';
 
 const app = initializeApp({
   apiKey: 'AIzaSyC3GrtUG4kWfGi8IwcCzaE1HJ_FxAmH76Q', authDomain: 'ajdad-products.firebaseapp.com', projectId: 'ajdad-products',
@@ -324,7 +324,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '107';
+const APP_V = '108';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -348,7 +348,7 @@ const withSheetReqs = (R, q, key) => {
 
 function tasksFor(role) {
   if (!data) return [];
-  const R = data.requests, P = data.products.filter(p => !/معتمد|مرفوض/.test(p.approve)), T = [];
+  const R = mergeReqs(data.requests), P = data.products.filter(p => !/معتمد|مرفوض/.test(p.approve)), T = [];
   const req = (r, title, link, tone) => T.push({ kind: 'req', title, name: r.name, meta: r.code + ' • ' + r.path, link, tone });
   const prod = (p, title, link, tone) => T.push({ kind: 'prod', title, name: p.name, meta: p.sku + (p.cat ? ' • ' + p.cat : ''), link, tone });
   const S = key => {
@@ -400,7 +400,7 @@ function tasksFor(role) {
     P.filter(p => /جاهز/.test(p.ready) && !/⏳/.test(p.ready)).forEach(p => prod(p, 'الفريق خلّص — اعتمد المنتج', p.links.price));
   }
   if (role === 'abuali') {
-    const t = sheets.abu_price;
+    const t = abuView(sheets.abu_price);   // 🔄 التطبيق هو الأصل لشغل أبو علي (لو المرحلة مفعّلة)
     watchSheet('abu_price');
     if (t) {
       const col = re => t.head.findIndex(h => re.test(h)), val = (r, i) => i < 0 ? '' : String(Array.isArray(r.c[i]) ? r.c[i][0] : r.c[i]);
@@ -440,8 +440,13 @@ function tasksFor(role) {
         else if (/^②/.test(todo)) T.push({ ...base, find: '', title: '✅ الفريق خلّص — راجع واعتمد', apv: val(r, iSku) });
         else { const a = fill().concat(del); T.push({ ...base, find: a.length ? '' : base.find, title: '✏️ كمّل بيانات المنتج', note: todo.replace(/^\S+\s*/, '').replace(/^(نزل و)?ناقص:\s*/, ''), tone: 'bad', acts: a }); }
       });
+      if (APPM.abu) {
+        const inBoard = new Set((data.requests || []).map(x => x.code));
+        Object.values(appReqs).filter(q => !inBoard.has(q.code) && Date.now() - Date.parse(q.at) < 60 * 60e3).forEach(q => T.push({ kind: 'req', title: '🆕 طلبات جديدة اتسجلت', name: q.name, meta: q.code + ' • ' + [q.main, q.sub, q.sub2].filter(Boolean).join(' › '), hint: '✓ اتسجل في البرنامج — بيوصل لعبدالله وكرستينا خلال دقيقة', tone: 'wait' }));
+        if (appSyncErr.length) T.push({ kind: 'req', title: '⚠️ الشيت (الباك أب) مقبلش تعديلات', name: appSyncErr.length + ' تعديل', meta: 'شغلك محفوظ في البرنامج — بس الشيت متحدّثش، وده بيأخّر الفريق', note: appSyncErr.slice(0, 3).map(d => d.msg || d.status).join(' • '), tone: 'bad' });
+      }
       // ⏳ منتج اتبعت من «💰 منتج جديد لطلب» ولسه مظهرش في التسعير ← كارت واضح لحد ما يظهر
-      npPend = npPend.filter(x => Date.now() - x.at < 15 * 60e3);
+      npPend = APPM.abu ? [] : npPend.filter(x => Date.now() - x.at < 15 * 60e3);
       npPend.forEach(x => {
         const shown = t.rows.some(r => val(r, iCode) === x.code && val(r, iName).trim() === x.name);
         if (shown) { x.done = 1; return; }
@@ -752,7 +757,7 @@ function render() {
     toast('🗑️ اتبعت المسح — الشيت هيمسحهم خلال دقيقة');
   });
   document.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
-    const a = JSON.parse(b.dataset.act), sh = sheets[a.tab], row = sh && sh.rows.find(x => x.r === a.row);
+    const a = JSON.parse(b.dataset.act), sh = a.tab === 'abu_price' ? abuView(sheets[a.tab]) : sheets[a.tab], row = sh && sh.rows.find(x => x.r === a.row);
     if (!row) return toast('حدّث الصفحة وجرّب تاني');
     if (a.ask && !confirm(a.ask)) return;
     if (a.input) { const inp = b.parentElement.querySelector('input'); a.value = (inp.value || '').trim(); if (!a.value) { inp.focus(); return toast('اكتب القيمة الأول'); } if (a.cur != null && a.value === String(a.cur).trim()) return toast('مفيش تغيير'); }
@@ -990,6 +995,7 @@ function peOf(t, r, i) {
   return s.every((v, j) => j >= now.length || String(v ?? '').trim() === now[j]) ? pe : undefined;
 }
 async function saveEdit(key, row, i, old, value) {
+  if (APPM.abu && key === 'abu_price' && await appSave(key, row, i, value)) return;   // 🔄 Firestore الأول — والشيت وراه
   const t = sheets[key];
   if (!t || t.colIdx[i] == null) { toast('الخانة دي مش ظاهرة للتطبيق — حدّث الصفحة بعد دقيقتين وجرب تاني'); return; }
   const sig = t.head.map((h, j) => /كود الطلب|SKU/.test(h) && /^🔒/.test(h) ? j : -1).filter(j => j >= 0).map(j => { const x = row.c[j]; return Array.isArray(x) ? x[0] : x; });
@@ -1005,7 +1011,8 @@ function watchMyEdits() {
   const since = Date.now() - 6 * 3600e3;
   unsubEdits = onSnapshot(query(collection(db, 'edits'), where('by', '==', me.email)), s => {
     const m = {};
-    s.docs.map(d => d.data()).filter(d => Date.parse(d.at) > since && !(d.status === 'applied' && Date.now() - Date.parse(d.at) > 12 * 60e3) && !(/conflict|error/.test(d.status) && Date.now() - Date.parse(d.at) > 20 * 60e3))   // ⚠️ تحذير قديم (أكتر من 20 دقيقة) ميفضلش ظاهر — ممكن يكون على منتج اتمسح واتعمل مكانه منتج جديد بنفس الـ SKU.sort((a, b) => a.at < b.at ? -1 : 1)
+    appSyncErr = s.docs.map(d => d.data()).filter(d => d.old === APPW && /conflict|error/.test(d.status) && Date.now() - Date.parse(d.at) < 3 * 3600e3);
+    s.docs.map(d => d.data()).filter(d => d.old !== APPW && Date.parse(d.at) > since && !(d.status === 'applied' && Date.now() - Date.parse(d.at) > 12 * 60e3) && !(/conflict|error/.test(d.status) && Date.now() - Date.parse(d.at) > 20 * 60e3))   // ⚠️ تحذير قديم (أكتر من 20 دقيقة) ميفضلش ظاهر — ممكن يكون على منتج اتمسح واتعمل مكانه منتج جديد بنفس الـ SKU.sort((a, b) => a.at < b.at ? -1 : 1)
       .forEach(d => { let c = d.col; if (d.tab === 'abd_reqs' && Number(d.row) === 0) { try { c = JSON.parse(d.sig || '[]')[0] || 0; } catch (e) {} } if (d.tab === 'abu_final') { try { const x = JSON.parse(d.value); m[finKey(x.sku, x.k, x.i)] = { value: d.value, status: d.status, msg: d.msg || '' }; } catch (e) {} return; } const already = d.status === 'conflict' && String(d.msg || '').includes('(بقت «' + String(d.value).trim() + '»)');   // ضغطة مكررة: الخانة فيها نفس القيمة اللي اتبعتت خلاص ← مش غلطة
         m[d.tab + '|' + d.row + '|' + c] = { value: d.value, status: already ? 'applied' : d.status, msg: already ? '' : (d.msg || ''), sig: d.sig || '' }; });   // اقتراحات عبدالله: مفتاح لكل طلب
     Object.keys(m).forEach(k => { if (/^(aly|chr)_doc\|/.test(k) && m[k].status === 'applied' && myEdits[k] && myEdits[k].status !== 'applied') docWait = Date.now(); });
@@ -1426,6 +1433,17 @@ function bindNewReq() {
       if (!np.code) return toast('اختار الطلب');
       if (!np.name.trim()) return toast('اكتب اسم المنتج');
       const value = JSON.stringify({ code: np.code, name: np.name.trim(), weight: np.weight, cost: np.cost, before: np.before, after: np.after, ship: np.ship, gender: np.gender, top: np.top, heart: np.heart, base: np.base });
+      if (APPM.abu) {   // 🔄 المنتج يتسجل في البرنامج على طول (كارته بيظهر في ثانية)، والشيت بيتكتب وراه
+        const id = 'i_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), x = JSON.parse(value), f = {};
+        ['name', 'weight', 'cost', 'before', 'after', 'ship', 'gender', 'top', 'heart', 'base'].forEach(k => { if (String(x[k] ?? '').trim()) f[k] = String(x[k]).trim(); });
+        Object.assign(np, { open: false, name: '', weight: '', cost: '', before: '', after: '', top: '', heart: '', base: '' });
+        try {
+          await setDoc(doc(db, 'products', id), { app: { kind: 'item', req: x.code, f, sheetName: f.name, by: me.email, at: new Date().toISOString() }, updatedBy: me.email }, { merge: true });
+          toast('✓ المنتج اتضاف للطلب'); render();
+          await addDoc(collection(db, 'edits'), { tab: 'abu_price', row: 0, col: 0, old: APPW, value, sig: '[]', by: me.email, at: new Date().toISOString(), status: 'pending' });
+        } catch (e) { toast('⚠️ مقدرتش أضيف المنتج: ' + (e.code || e.message)); }
+        render(); return;
+      }
       myEdits['abu_price|0|0'] = { value, status: 'pending' };
       npPend.push({ code: np.code, name: np.name.trim(), weight: String(np.weight || '').trim(), at: Date.now() });
       Object.assign(np, { open: false, name: '', weight: '', cost: '', before: '', after: '', top: '', heart: '', base: '' }); render();
@@ -1446,11 +1464,115 @@ function bindNewReq() {
     if (!nr.path || !allP.includes(nr.path)) return toast('كمّل اختيار القسم');
     const [main, sub, sub2] = nr.path.split('›').map(x => x.trim());
     const value = JSON.stringify({ name: nr.name.trim(), main: main || '', sub: sub || '', sub2: sub2 || '', notes: nr.notes.trim() });
+    if (APPM.abu) {   // 🔄 كود الطلب من البرنامج على طول، والشيت بيتكتب وراه
+      nr.open = false; const nm = nr.name.trim(), nt = nr.notes.trim(); nr.name = nr.notes = ''; render();
+      try {
+        const code = await newReqCode();
+        await setDoc(doc(db, 'requests', code), { app: { kind: 'req', name: nm, main: main || '', sub: sub || '', sub2: sub2 || '', notes: nt, by: me.email, at: new Date().toISOString() }, updatedBy: me.email }, { merge: true });
+        toast('✓ الطلب اتسجل ' + code); render();
+        await addDoc(collection(db, 'edits'), { tab: 'abu_reqs', row: 0, col: 0, old: APPW, value: JSON.stringify({ code, name: nm, main: main || '', sub: sub || '', sub2: sub2 || '', notes: nt }), sig: '[]', by: me.email, at: new Date().toISOString(), status: 'pending' });
+      } catch (e) { toast('⚠️ مقدرتش أسجل الطلب: ' + (e.code || e.message)); }
+      return;
+    }
     myEdits['abu_reqs|0|0'] = { value, status: 'pending' };
     nr.open = false; nr.name = nr.notes = ''; render();
     try { await addDoc(collection(db, 'edits'), { tab: 'abu_reqs', row: 0, col: 0, old: '', value, sig: '[]', by: me.email, at: new Date().toISOString(), status: 'pending' }); }
     catch (e) { myEdits['abu_reqs|0|0'] = { value, status: 'error', msg: 'مقدرتش أبعت الطلب: ' + (e.code || e.message) }; render(); }
   };
+}
+
+/* ===================== 🔄 المرحلة 1: شغل أبو علي من البرنامج (قاعدة البيانات هي الأصل، والشيت باك أب وراها) =====================
+ * المفتاح: board/mode.abu = 'app' (المحرك بيقلبه، ويرجّعه 'sheets' في ثانية لو حصلت مشكلة)
+ * الطلبات: requests/{code}.app • منتجات التسعير: products/i_….app (f = الخانات اللي أبو علي بيكتبها)
+ * كل حفظ: قاعدة البيانات الأول (بيظهر في ثانية) ← وبعدين تعديل في طابور الشيت بعلامة ⟪app⟫ (الشيت بياخد قيمة البرنامج) */
+const APPW = '⟪app⟫';
+let APPM = { abu: false }, appReqs = {}, appItems = {}, appSyncErr = [], unsubApp = [];
+const AF = { name: /^✏️ اسم المنتج/, weight: /^✏️ الوزن/, cost: /^✏️ التكلفة/, before: /^✏️ السعر قبل/, after: /^✏️ السعر بعد/, ship: /شحن مجاني/, top: /الافتتاح/, heart: /🌸 القلب/, base: /🌸 القاعدة/, gender: /الجنس/, stage: /جاهز للمرحلة الأولى/ };
+function watchApp() {
+  unsubApp.forEach(u => { try { u(); } catch (e) {} }); unsubApp = [];
+  const rr = () => { if (tab === 'mine' || tab === 'team' || tab === 'progress') render(); };
+  unsubApp.push(onSnapshot(doc(db, 'board', 'mode'), s => { const was = APPM.abu; const m = s.exists() ? s.data() : {}; APPM.abu = m.abu === 'app' || (m.abu === 'test' && (m.testers || []).includes(me.email)); /* test = إسلام بس (تجربة قبل القلب) */ if (was !== APPM.abu) rr(); }, () => {}));
+  unsubApp.push(onSnapshot(query(collection(db, 'products'), where('app.kind', '==', 'item')), s => { const m = {}; s.docs.forEach(d => { m[d.id] = { id: d.id, ...(d.data().app || {}) }; }); appItems = m; rr(); }, e => console.warn('items', e)));
+  unsubApp.push(onSnapshot(query(collection(db, 'requests'), where('app.kind', '==', 'req')), s => { const m = {}; s.docs.forEach(d => { m[d.id] = { code: d.id, ...(d.data().app || {}) }; }); appReqs = m; rr(); }, e => console.warn('reqs', e)));
+}
+/** الطلبات: اللي في الشيتات + الجديدة اللي لسه في البرنامج بس */
+function mergeReqs(list) {
+  list = list || [];
+  if (!APPM.abu) return list;
+  const have = new Set(list.map(x => x.code)), add = Object.values(appReqs).filter(q => !have.has(q.code) && !q.deleted)
+    .map(q => ({ code: q.code, name: q.name, path: [q.main, q.sub, q.sub2].filter(Boolean).join(' › '), stage: '🆕 جديد — عند عبدالله وكرستينا', abd: '', app: 1 }));
+  return add.length ? list.concat(add) : list;
+}
+/** كود طلب جديد (REQ-xxx) — عداد واحد في قاعدة البيانات (عمره ما يرجع لورا) */
+async function newReqCode() {
+  let seen = 0; (data.requests || []).concat(Object.values(appReqs)).forEach(x => { const m = String(x.code || '').match(/^REQ-(\d+)$/); if (m) seen = Math.max(seen, +m[1]); });
+  return runTransaction(db, async tx => {
+    const ref = doc(db, 'requests', '_seq'), s = await tx.get(ref), n = Math.max(s.exists() ? +s.data().last || 0 : 0, seen) + 1;
+    tx.set(ref, { last: n, updatedBy: me.email }, { merge: true });
+    return 'REQ-' + String(n).padStart(3, '0');
+  });
+}
+/** تاب التسعير زي ما التطبيق شايفه: صفوف الشيت + قيم البرنامج فوقها + المنتجات الجديدة اللي لسه موصلتش الشيت */
+function abuView(t) {
+  if (!APPM.abu || !t) return t;
+  const col = re => t.head.findIndex(h => re.test(h)), v = (c, i) => i < 0 ? '' : String((Array.isArray(c[i]) ? c[i][0] : c[i]) ?? '').trim();
+  const I = {}; Object.keys(AF).forEach(k => { I[k] = col(AF[k]); });
+  const iC = col(/كود الطلب/), iS = col(/SKU/), iT = col(/المطلوب منك/), iP = col(/صافي الربح/), iFull = col(/^🔒 اسم المنتج/);
+  const items = Object.values(appItems), used = new Set(), link = [];
+  const rq = code => (data.requests || []).find(x => x.code === code) || appReqs[code] || {};
+  const recalc = (c, sku) => {   // الحالة والربح من قيم البرنامج (قبل الـ SKU — بعده الشيت هو اللي بيحسب مرحلة الفريق)
+    const g = k => v(c, I[k]), path = rq(v(c, iC)).path || [rq(v(c, iC)).main].join('');
+    const pr = profitOf(g('cost'), g('after'), g('ship'), ruleVals()); if (pr && iP >= 0) c[iP] = String(pr.p);
+    if (iFull >= 0 && g('name')) c[iFull] = (g('name').includes(g('weight')) ? g('name') : (g('name') + ' ' + g('weight')).trim());
+    if (sku || iT < 0) return c;
+    const miss = [['name', 'الاسم'], ['weight', 'الوزن'], ['cost', 'التكلفة'], ['before', 'قبل الخصم'], ['after', 'بعد الخصم'], ['ship', 'الشحن']].filter(([k]) => !g(k)).map(x => x[1]);
+    if (/^(العطور|مخمريات)/.test(path)) { const fm = [['top', 'الافتتاحية'], ['heart', 'القلب'], ['base', 'القاعدة']].filter(([k]) => I[k] >= 0 && !g(k)).map(x => x[1]); if (fm.length) miss.push('🌸 ' + fm.join(' و ')); }
+    const staged = /^TRUE$/i.test(g('stage'));
+    c[iT] = staged ? (miss.length ? '⛔ نزل وناقص: ' + miss.join('، ') : '⏳ بينزل للفريق (الـ SKU بيتعمل)') : miss.length ? '⚠️ ناقص: ' + miss.join('، ') : '① جاهز — نزّله للفريق';
+    return c;
+  };
+  const put = (c, it) => { const f = it.f || {}; Object.keys(f).forEach(k => { if (I[k] >= 0) c[I[k]] = k === 'stage' ? (f[k] === true || f[k] === 'TRUE' ? 'TRUE' : 'FALSE') : String(f[k]); }); return c; };
+  const rows = t.rows.map(r => {
+    const code = v(r.c, iC), sku = v(r.c, iS), nm = v(r.c, I.name);
+    if (!code || /ضيف منتج|افتح\/اقفل/.test(nm)) return r;
+    const it = items.find(x => !used.has(x.id) && (x.sku ? x.sku === sku : (x.req === code && nm && (nm === x.sheetName || nm === (x.f || {}).name))));
+    if (!it) return r;
+    used.add(it.id);
+    if (it.deleted) return null;
+    if (sku && !it.sku) link.push([it.id, sku]);
+    return { ...r, c: recalc(put(r.c.slice(), it), sku), appId: it.id };
+  }).filter(Boolean);
+  let k = 0;
+  items.filter(x => !used.has(x.id) && !x.deleted && !x.sku && x.req).forEach(x => {   // ⏳ لسه موصلش الشيت ← صف من البرنامج
+    const c = t.head.map(() => ''); c[iC] = x.req;
+    rows.push({ r: -1 - (k++), c: recalc(put(c, x), ''), appId: x.id, synth: 1 });
+  });
+  if (link.length) setTimeout(() => link.forEach(([id, sku]) => setDoc(doc(db, 'products', id), { app: { sku }, updatedBy: me.email }, { merge: true }).catch(() => {})), 0);   // 🔗 الـ SKU اتعمل ← الربط يثبت
+  return { ...t, rows };
+}
+/** حفظ خانة من خانات أبو علي: قاعدة البيانات الأول، والشيت في الطابور وراها */
+async function appSave(key, row, i, value) {
+  const t = sheets[key]; if (!t) return false;
+  const h = t.head[i] || '', field = Object.keys(AF).find(k => AF[k].test(h)), del = /^🗑️ امسح/.test(h) && /^DEL:منتج/.test(String(value));
+  if (!field && !del) return false;
+  const col = re => t.head.findIndex(x => re.test(x)), v = j => j < 0 ? '' : String((Array.isArray(row.c[j]) ? row.c[j][0] : row.c[j]) ?? '').trim();
+  const code = v(col(/كود الطلب/)), sku = v(col(/SKU/)), nm = v(col(AF.name));
+  if (!code) return false;
+  const id = row.appId || ('i_' + (sku || code + '_' + Date.now().toString(36))), cur = appItems[id];
+  const a = { kind: 'item', req: code, by: me.email, at: new Date().toISOString() };
+  if (!cur) { a.sheetName = nm; if (sku) a.sku = sku; }
+  if (del) a.deleted = true; else a.f = { [field]: field === 'stage' ? String(value) === 'TRUE' : String(value).trim() };
+  try { await setDoc(doc(db, 'products', id), { app: a, updatedBy: me.email }, { merge: true }); }
+  catch (e) { toast('⚠️ متحفظش: ' + (e.code || e.message)); return true; }
+  toast(del ? '✓ اتمسح' : '✓ اتحفظ'); render();
+  if (!row.synth || del) {   // الشيت (الباك أب) — صف لسه متعملش هناك هيتعمل من طلب «منتج جديد» بالقيم الأخيرة
+    const sig = sku ? [code, sku] : [code, '', nm];
+    try { await addDoc(collection(db, 'edits'), { tab: key, row: row.r > 0 ? row.r : 0, col: t.colIdx[i] ?? 0, old: APPW, value: String(value), sig: JSON.stringify(sig), by: me.email, at: new Date().toISOString(), status: 'pending' }); } catch (e) {}
+  } else {   // منتج لسه في الطابور: الخانة الجديدة تتبعت برضه (الشيت بيطبّقها بالترتيب بعد ما الصف يتعمل)
+    const sig = [code, '', (cur && cur.f && cur.f.name) || nm];
+    try { await addDoc(collection(db, 'edits'), { tab: key, row: 0, col: t.colIdx[i] ?? 1, old: APPW, value: String(value), sig: JSON.stringify(sig), by: me.email, at: new Date().toISOString(), status: 'pending' }); } catch (e) {}
+  }
+  return true;
 }
 /* ---------- ⬆️ رفع الصور لفولدر المنتج على الدرايف (أحمد) ---------- */
 const ups = {};   // sku ← {busy, sent, total, err}
@@ -1554,7 +1676,7 @@ function bindSugg() {
   });
 }
 function statsBlock() {
-  const R = data.requests, P = data.products;
+  const R = mergeReqs(data.requests), P = data.products;
   const st = [[R.length, 'طلب'], [R.filter(r => /اتعمل منه/.test(r.stage)).length, 'طلب اتعمل منه منتجات'], [P.length, 'منتج في السيستم'],
     [P.filter(p => /معتمد/.test(p.approve)).length, 'منتج اتعمد'], [P.filter(p => !/معتمد|مرفوض/.test(p.approve)).length, 'منتج لسه شغال']];
   return '<div class="stats">' + st.map(([v, l]) => `<div class="stat"><div class="v">${v}</div><div class="l">${l}</div></div>`).join('') + '</div>';
@@ -1732,7 +1854,7 @@ function viewSalla() {
 }
 let rqCat = '', rqSt = 'w';
 function viewReqs() {   // 📋 الطلبات: قسم قسم (أزرار فوق) بدل ليستة طويلة
-  const R = data.requests || [], P = data.products || [];
+  const R = mergeReqs(data.requests || []), P = data.products || [];
   const isDone = r => /اتعمل منه/.test(r.stage), cnt = {};
   R.forEach(r => { const c = r.path || 'من غير قسم'; cnt[c] = cnt[c] || { n: 0, d: 0 }; cnt[c].n++; if (isDone(r)) cnt[c].d++; });
   const cats = Object.keys(cnt).sort((a, b) => (cnt[a].n === cnt[a].d) - (cnt[b].n === cnt[b].d) || cnt[b].n - cnt[a].n);
@@ -2167,6 +2289,7 @@ onAuthStateChanged(auth, async u => {
   tab = me.role === 'owner' ? 'progress' : BOSS(me.role) ? 'team' : 'mine';
   render();
   watchMyEdits();
+  watchApp();
   if (unsubThumbs) { unsubThumbs(); unsubThumbs = null; }
   if (unsubIdx) unsubIdx();
   unsubIdx = onSnapshot(doc(db, 'board', 'tabs'), s => { if (!s.exists()) return; try { tabIndex = JSON.parse(s.data().json); } catch (e) { return; } render(); });
