@@ -324,7 +324,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '112';
+const APP_V = '113';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -348,7 +348,7 @@ const withSheetReqs = (R, q, key) => {
 
 function tasksFor(role) {
   if (!data) return [];
-  const R = role === 'abuali' ? mergeReqs(data.requests) : data.requests, P = data.products.filter(p => !/معتمد|مرفوض/.test(p.approve)), T = [];   /* الطلبات اللي لسه في البرنامج بس بتظهر لأبو علي — الفريق بيشتغل من شيتاته لحد مرحلته */
+  const R = (role === 'abuali' || (role === 'christina' && APPM.chr) || (role === 'abdullah' && APPM.abd)) ? mergeReqs(data.requests) : data.requests, P = data.products.filter(p => !/معتمد|مرفوض/.test(p.approve)), T = [];   /* الطلبات اللي لسه في البرنامج بس بتظهر لأبو علي — الفريق بيشتغل من شيتاته لحد مرحلته */
   const req = (r, title, link, tone) => T.push({ kind: 'req', title, name: r.name, meta: r.code + ' • ' + r.path, link, tone });
   const prod = (p, title, link, tone) => T.push({ kind: 'prod', title, name: p.name, meta: p.sku + (p.cat ? ' • ' + p.cat : ''), link, tone });
   const S = key => {
@@ -365,6 +365,7 @@ function tasksFor(role) {
       const o = { comp: [], kw: [] };
       if (pz) { const iC = pz.col(/كود الطلب/), iM = pz.col(/منافسين كرستينا/), h = pz.t.rows.find(x => pz.val(x, iC) === code && pz.val(x, iM)); if (h) o.comp = pz.val(h, iM).split(/\n|•/).map(x => x.replace(/^🏁\s*|^🔗\s*/, '').trim()).filter(Boolean); }
       if (rq) { const iC = rq.col(/كود الطلب/), iK = rq.col(/الكلمات المفتاحية/), iM2 = rq.col(/^🔒 المنافسين/), h = rq.t.rows.find(x => rq.val(x, iC) === code); if (h) { if (!o.comp.length && iM2 >= 0) o.comp = rq.val(h, iM2).split(/\n|•/).map(x => x.replace(/^🏁\s*|^🔗\s*/, '').trim()).filter(Boolean); if (iK >= 0) o.kw = [...new Set(rq.val(h, iK).split(/\n/).map(x => x.split(/\s*—\s*/)[0].trim()).filter(x => x && !/^—/.test(x)))]; } }
+      const W = (appWork[code] || {}).chr; if (W) { o.comp = [...new Set(o.comp.concat(W.comps || []))]; o.kw = [...new Set(o.kw.concat(W.kws || []))]; }   /* 🔄 منافسين كرستينا من البرنامج على طول */
       return o;
     };
     R.filter(r => /دورك/.test(r.stage)).forEach(r => T.push({ kind: 'req', title: 'سعّر اقتراحات عبدالله وكرستينا وضيف المنتجات', name: r.name, meta: r.code + ' • ' + r.path, price: { code: r.code, sugg: suggOf(r.code), sl: (watchSheet('abd_reqs'), suggList(r.code)) || null, ...compOf(r.code) } }));
@@ -377,6 +378,12 @@ function tasksFor(role) {
         T.push({ kind: 'req', title: 'سعّر اقتراحات عبدالله وكرستينا وضيف المنتجات', name: rq.name || pz.val(x, iNm), meta: code + (rq.path ? ' • ' + rq.path : ''), price: { code, sugg: suggOf(code), sl: (watchSheet('abd_reqs'), suggList(code)) || null, ...compOf(code) } });
       });
     }
+    Object.keys(appWork).forEach(code => {   /* 🔄 عبدالله قفل من البرنامج ← كارت التسعير على طول */
+      const A = appWork[code].abd; if (!A || !A.done || T.some(t => t.price && t.price.code === code)) return;
+      const rr = R.find(r => r.code === code) || {}; if (/اتقفل|خلص/.test(rr.stage || '')) return;
+      if (pz) { const pC = pz.col(/كود الطلب/); if (pz.t.rows.some(x => pz.val(x, pC) === code)) return; }   /* بلوك التسعير اتعمل ← الكارت بييجي من الشيت */
+      T.push({ kind: 'req', title: 'سعّر اقتراحات عبدالله وكرستينا وضيف المنتجات', name: rr.name || (appReqs[code] || {}).name || code, meta: code + (rr.path ? ' • ' + rr.path : ''), price: { code, sugg: suggOf(code), sl: (watchSheet('abd_reqs'), suggList(code)) || null, ...compOf(code) } });
+    });
     { watchSheet('abd_reqs'); const aq = S('abd_reqs');   // ⚡ عبدالله قفل الطلب ← كارت التسعير يظهر على طول من شيت عبدالله (من غير ما يستنى بلوك التسعير ومرايته)
       if (pz && aq) {
         const iC = aq.col(/كود الطلب/), iTy = aq.col(/^نوع$/), iP = aq.col(/^🔒 القسم$/), iSt = aq.col(/الحالة/), iN = aq.col(/^🔒 الطلب$/), pC = pz.col(/كود الطلب/);
@@ -475,6 +482,21 @@ function tasksFor(role) {
     const q = S('abd_reqs');
     withSheetReqs(R, q, 'abd').filter(r => !done(r.abd)).forEach(r => {
       const t = { kind: 'req', title: /شغال|جاري/.test(r.abd) ? '🔎 كمّل البحث عن عروض' : '🔎 ابدأ البحث عن عروض واقتراحات', name: r.name, meta: r.code + ' • ' + r.path, find: r.code, ftab: 'abd_reqs', flabel: 'افتح في الطلبات', tone: /شغال|جاري/.test(r.abd) ? 'wait' : '', sugg: r.code };
+      if (APPM.abd) {   /* 🔄 من البرنامج على طول — والشيت وراه */
+        const W = (appWork[r.code] || {}).abd || {}, ws = appWorkSt['abd_reqs|' + r.code], bad = ws && /conflict|error/.test(ws.status);
+        if (W.done && !bad) return;
+        let curD = '', curS = '';
+        if (q) { const iC = q.col(/كود الطلب/), iCat = q.col(/القسم/), iD = q.col(/مقترحات على الوصف/), iS = q.col(/مقترحات على السيو/), head = q.t.rows.find(x => q.val(x, iC) === r.code && q.val(x, iCat) !== '↳' && !/^📁/.test(q.val(x, 0))); if (head) { curD = q.val(head, iD); curS = q.val(head, iS); } }
+        if (W.d != null) curD = W.d; if (W.s != null) curS = W.s;
+        if (bad) { t.warn = '⚠️ الشيت مقبلش: ' + (ws.msg || 'متسجلش') + ' — اضغط تاني'; t.tone = 'bad'; }
+        if (r.app && !q) t.find = '';
+        t.acts = [
+          { label: '💬 حفظ', w: { who: 'abd', code: r.code, k: 'd' }, input: curD ? 'مقترحك على الوصف: ' + curD.slice(0, 40) : '💬 مقترح على الوصف (بيظهر لعليا) — اختياري', soft: 1 },
+          { label: '💬 حفظ', w: { who: 'abd', code: r.code, k: 's' }, input: curS ? 'مقترحك على السيو: ' + curS.slice(0, 40) : '💬 مقترح على السيو (بيظهر لكرستينا) — اختياري', soft: 1 },
+          { label: '✅ خلصت الطلب — تم', w: { who: 'abd', code: r.code, k: 'done' }, value: 'تم', ask: 'تقفل الطلب «' + r.name + '»؟ الاقتراحات هتنزل لأبو علي في التسعير.' }
+        ];
+        T.push(t); return;
+      }
       if (q) {
         const iC = q.col(/كود الطلب/), iCat = q.col(/القسم/), iSt = q.col(/الحالة/), iD = q.col(/مقترحات على الوصف/), iS = q.col(/مقترحات على السيو/);
         const head = q.t.rows.find(x => q.val(x, iC) === r.code && q.val(x, iCat) !== '↳' && !/^📁/.test(q.val(x, 0)));
@@ -502,6 +524,28 @@ function tasksFor(role) {
     const cq = S('chr_reqs');
     withSheetReqs(R, cq, 'chr').filter(r => !done(r.chr)).forEach(r => {
       const t = { kind: 'req', title: /شغال|جاري/.test(r.chr) ? '🏁 كمّلي المنافسين والكلمات' : '🏁 المنافسين والكلمات المفتاحية', name: r.name, meta: r.code + ' • ' + r.path, find: r.code, ftab: 'chr_reqs', flabel: 'افتحي في الطلبات', tone: /شغال|جاري/.test(r.chr) ? 'wait' : '' };
+      if (APPM.chr) {   /* 🔄 من البرنامج على طول — والشيت وراه («تم» بتستنى الشيت يوافق) */
+        const W = (appWork[r.code] || {}).chr || {}, ws = appWorkSt['chr_reqs|' + r.code], bad = ws && /conflict|error/.test(ws.status);
+        let comps = [], kws = [], hSt = '';
+        if (cq) {
+          const iC = cq.col(/كود الطلب/), iP = cq.col(/^🔒 القسم$/), iSt = cq.col(/الحالة/), iL = cq.col(/لينك المنافس/), iK = cq.col(/الكلمات المفتاحية/);
+          const mine = cq.t.rows.filter(x => cq.val(x, iC) === r.code && !/^📁/.test(cq.val(x, 0))), head = mine.find(x => cq.val(x, iP) !== '↳'), subs = mine.filter(x => cq.val(x, iP) === '↳');
+          if (head) hSt = cq.val(head, iSt);
+          if (iL >= 0) comps = subs.map(x => cq.url(x, iL) || cq.val(x, iL)).filter(Boolean); if (iK >= 0) kws = subs.map(x => cq.val(x, iK)).filter(Boolean);
+        }
+        if (done(hSt) || (W.done && ws && ws.status === 'applied' && ws.at >= W.at)) return;
+        comps = [...new Set(comps.concat(W.comps || []))]; kws = [...new Set(kws.concat(W.kws || []))];
+        t.hint = '🏁 ' + comps.length + ' منافس • 🔑 ' + kws.length + ' كلمة' + (comps.length ? ' — ' + comps.map(u => String(u).replace(/^https?:\/\/(www\.)?/, '').split('/')[0]).join('، ') : '') + (kws.length ? ' — ' + kws.join('، ') : '');
+        if (r.app && !cq) t.find = '';
+        if (W.done && !bad) { t.title = '⏳ اتقفل — بيتأكد في الشيت وينزل لأبو علي'; t.tone = 'wait'; t.acts = []; T.push(t); return; }
+        if (bad) { t.warn = '⚠️ الشيت مقبلش: ' + (ws.msg || 'متسجلش'); t.tone = 'bad'; }
+        t.acts = [
+          { label: '💾 حفظ', w: { who: 'chr', code: r.code, k: 'comp' }, input: '🏁 لينك منافس ' + (comps.length + 1), soft: 1 },
+          { label: '💾 حفظ', w: { who: 'chr', code: r.code, k: 'kw' }, input: '🔑 كلمة مفتاحية ' + (kws.length + 1), soft: 1 },
+          { label: '✅ خلصت الطلب — تم', w: { who: 'chr', code: r.code, k: 'done' }, value: 'تم', ask: 'تقفلي الطلب «' + r.name + '»؟ المنافسين والكلمات هتنزل لأبو علي في التسعير.' }
+        ];
+        T.push(t); return;
+      }
       if (cq) {   // ✍️ نفس كارت عبدالله: المنافسين والكلمات و«تم» من الكارت على طول (من غير الجدول)
         const iC = cq.col(/كود الطلب/), iP = cq.col(/^🔒 القسم$/), iSt = cq.col(/الحالة/), iL = cq.col(/لينك المنافس/), iK = cq.col(/الكلمات المفتاحية/), iAdd = cq.col(/ضيف صف/);
         const mine = cq.t.rows.filter(x => cq.val(x, iC) === r.code && !/^📁/.test(cq.val(x, 0)));
@@ -758,7 +802,13 @@ function render() {
     toast('🗑️ اتبعت المسح — الشيت هيمسحهم خلال دقيقة');
   });
   document.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
-    const a = JSON.parse(b.dataset.act), sh = a.tab === 'abu_price' ? abuView(sheets[a.tab]) : sheets[a.tab], row = sh && sh.rows.find(x => x.r === a.row);
+    const a = JSON.parse(b.dataset.act);
+    if (a.w) {   /* 🔄 شغل كرستينا/عبدالله على الطلب ← البرنامج على طول */
+      if (a.ask && !confirm(a.ask)) return;
+      if (a.input) { const inp = b.parentElement.querySelector('input'); a.value = (inp.value || '').trim(); if (!a.value) { inp.focus(); return toast('اكتب القيمة الأول'); } }
+      workSave(a.w, a.value); return;
+    }
+    const sh = a.tab === 'abu_price' ? abuView(sheets[a.tab]) : sheets[a.tab], row = sh && sh.rows.find(x => x.r === a.row);
     if (!row) return toast('حدّث الصفحة وجرّب تاني');
     if (a.ask && !confirm(a.ask)) return;
     if (a.input) { const inp = b.parentElement.querySelector('input'); a.value = (inp.value || '').trim(); if (!a.value) { inp.focus(); return toast('اكتب القيمة الأول'); } if (a.cur != null && a.value === String(a.cur).trim()) return toast('مفيش تغيير'); }
@@ -1012,7 +1062,8 @@ function watchMyEdits() {
   const since = Date.now() - 6 * 3600e3;
   unsubEdits = onSnapshot(query(collection(db, 'edits'), where('by', '==', me.email)), s => {
     const m = {};
-    appSyncErr = s.docs.map(d => d.data()).filter(d => d.old === APPW && /conflict|error/.test(d.status) && Date.now() - Date.parse(d.at) < 3 * 3600e3);
+    appSyncErr = s.docs.map(d => d.data()).filter(d => d.old === APPW && d.tab === 'abu_price' || d.old === APPW && d.tab === 'abu_reqs').filter(d => /conflict|error/.test(d.status) && Date.now() - Date.parse(d.at) < 3 * 3600e3);
+    { const W = {}; s.docs.map(d => d.data()).filter(d => d.old === APPW && /^(chr|abd)_reqs$/.test(d.tab) && Number(d.row) === 0).forEach(d => { let c = ''; try { c = JSON.parse(d.sig || '[]')[0] || ''; } catch (e) {} const k = d.tab + '|' + c; if (!W[k] || W[k].at < d.at) W[k] = { status: d.status, msg: d.msg || '', at: d.at }; }); appWorkSt = W; }
     s.docs.map(d => d.data()).filter(d => d.old !== APPW && Date.parse(d.at) > since && !(d.status === 'applied' && Date.now() - Date.parse(d.at) > 12 * 60e3) && !(/conflict|error/.test(d.status) && Date.now() - Date.parse(d.at) > 20 * 60e3))   // ⚠️ تحذير قديم (أكتر من 20 دقيقة) ميفضلش ظاهر — ممكن يكون على منتج اتمسح واتعمل مكانه منتج جديد بنفس الـ SKU.sort((a, b) => a.at < b.at ? -1 : 1)
       .forEach(d => { let c = d.col; if (d.tab === 'abd_reqs' && Number(d.row) === 0) { try { c = JSON.parse(d.sig || '[]')[0] || 0; } catch (e) {} } if (d.tab === 'abu_final') { try { const x = JSON.parse(d.value); m[finKey(x.sku, x.k, x.i)] = { value: d.value, status: d.status, msg: d.msg || '' }; } catch (e) {} return; } const already = d.status === 'conflict' && String(d.msg || '').includes('(بقت «' + String(d.value).trim() + '»)');   // ضغطة مكررة: الخانة فيها نفس القيمة اللي اتبعتت خلاص ← مش غلطة
         m[d.tab + '|' + d.row + '|' + c] = { value: d.value, status: already ? 'applied' : d.status, msg: already ? '' : (d.msg || ''), sig: d.sig || '' }; });   // اقتراحات عبدالله: مفتاح لكل طلب
@@ -1493,13 +1544,14 @@ function bindNewReq() {
  * الطلبات: requests/{code}.app • منتجات التسعير: products/i_….app (f = الخانات اللي أبو علي بيكتبها)
  * كل حفظ: قاعدة البيانات الأول (بيظهر في ثانية) ← وبعدين تعديل في طابور الشيت بعلامة ⟪app⟫ (الشيت بياخد قيمة البرنامج) */
 const APPW = '⟪app⟫';
-let APPM = { abu: false }, appReqs = {}, appItems = {}, appSyncErr = [], unsubApp = [];
+let APPM = { abu: false, chr: false, abd: false }, appReqs = {}, appItems = {}, appSyncErr = [], unsubApp = [], appWork = {}, appWorkSt = {};
 const AF = { name: /^✏️ اسم المنتج/, weight: /^✏️ الوزن/, cost: /^✏️ التكلفة/, before: /^✏️ السعر قبل/, after: /^✏️ السعر بعد/, ship: /شحن مجاني/, top: /الافتتاح/, heart: /🌸 القلب/, base: /🌸 القاعدة/, gender: /الجنس/, stage: /جاهز للمرحلة الأولى/ };
 function watchApp() {
   unsubApp.forEach(u => { try { u(); } catch (e) {} }); unsubApp = [];
   const rr = () => { if (tab === 'mine' || tab === 'team' || tab === 'progress') render(); };
-  unsubApp.push(onSnapshot(doc(db, 'board', 'mode'), s => { const was = APPM.abu; const m = s.exists() ? s.data() : {}; APPM.abu = m.abu === 'app' || (m.abu === 'test' && (m.testers || []).includes(me.email)); /* test = إسلام بس (تجربة قبل القلب) */ if (was !== APPM.abu) rr(); }, () => {}));
+  unsubApp.push(onSnapshot(doc(db, 'board', 'mode'), s => { const was = JSON.stringify(APPM); const m = s.exists() ? s.data() : {}; ['abu', 'chr', 'abd'].forEach(k => { APPM[k] = m[k] === 'app' || (m[k] === 'test' && (m.testers || []).includes(me.email)); }); /* test = إسلام بس (تجربة قبل القلب) */ if (was !== JSON.stringify(APPM)) rr(); }, () => {}));
   unsubApp.push(onSnapshot(query(collection(db, 'products'), where('app.kind', '==', 'item')), s => { const m = {}; s.docs.forEach(d => { m[d.id] = { id: d.id, ...(d.data().app || {}) }; }); appItems = m; rr(); }, e => console.warn('items', e)));
+  unsubApp.push(onSnapshot(query(collection(db, 'requests'), where('work', '==', true)), s => { const m = {}; s.docs.forEach(d => { const x = d.data(); m[d.id] = { chr: x.chr || null, abd: x.abd || null }; }); appWork = m; rr(); }, e => console.warn('work', e)));   /* 🔄 المرحلة 2: شغل كرستينا وعبدالله على الطلبات */
   unsubApp.push(onSnapshot(query(collection(db, 'requests'), where('app.kind', '==', 'req')), s => { const m = {}; s.docs.forEach(d => { m[d.id] = { code: d.id, ...(d.data().app || {}) }; }); appReqs = m; rr(); }, e => console.warn('reqs', e)));
 }
 /** الطلبات: اللي في الشيتات + الجديدة اللي لسه في البرنامج بس */
@@ -1509,6 +1561,23 @@ function mergeReqs(list) {
   const have = new Set(list.map(x => x.code)), add = Object.values(appReqs).filter(q => !have.has(q.code) && !q.deleted)
     .map(q => ({ code: q.code, name: q.name, path: [q.main, q.sub, q.sub2].filter(Boolean).join(' › '), stage: '🆕 جديد — عند عبدالله وكرستينا', abd: '', app: 1 }));
   return add.length ? list.concat(add) : list;
+}
+/** 🔄 المرحلة 2: حفظ شغل كرستينا (منافسين/كلمات/تم) وعبدالله (مقترحات/تم) — requests/{code}.chr|abd ← وبعدين الشيت وراه (JSON واحد بكل الحالة) */
+async function workSave(w, value) {
+  const cur = Object.assign({}, (appWork[w.code] || {})[w.who] || {}), v = String(value || '').trim();
+  if (w.k === 'comp') cur.comps = [...new Set((cur.comps || []).concat(v))];
+  else if (w.k === 'kw') cur.kws = [...new Set((cur.kws || []).concat(v))];
+  else if (w.k === 'd' || w.k === 's') cur[w.k] = v;
+  else if (w.k === 'done') cur.done = true;
+  cur.by = me.email; cur.at = new Date().toISOString();
+  appWork[w.code] = Object.assign({}, appWork[w.code], { [w.who]: cur });
+  if (w.k === 'done') delete appWorkSt[(w.who === 'chr' ? 'chr_reqs|' : 'abd_reqs|') + w.code];
+  render();
+  try { await setDoc(doc(db, 'requests', w.code), { work: true, [w.who]: cur, updatedBy: me.email }, { merge: true }); }
+  catch (e) { console.warn('workSave', e); toast('⚠️ متحفظش: ' + (e.code || e.message)); return; }
+  toast(w.k === 'done' ? (w.who === 'chr' ? '✓ اتقفل — بيتأكد في الشيت' : '✓ اتقفل — نزل لأبو علي') : '✓ اتحفظ');
+  const value2 = JSON.stringify({ w: w.who, code: w.code, comps: cur.comps || [], kws: cur.kws || [], d: cur.d, s: cur.s, done: !!cur.done, t: Date.now() });
+  try { await addDoc(collection(db, 'edits'), { tab: w.who === 'chr' ? 'chr_reqs' : 'abd_reqs', row: 0, col: 0, old: APPW, value: value2, sig: JSON.stringify([w.code]), by: me.email, at: new Date().toISOString(), status: 'pending' }); } catch (e) {}
 }
 /** كود طلب جديد (REQ-xxx) — عداد واحد في قاعدة البيانات (عمره ما يرجع لورا) */
 async function newReqCode() {
