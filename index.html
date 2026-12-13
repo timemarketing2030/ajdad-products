@@ -324,7 +324,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '118';
+const APP_V = '119';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -1565,12 +1565,12 @@ function bindNewReq() {
  * الطلبات: requests/{code}.app • منتجات التسعير: products/i_….app (f = الخانات اللي أبو علي بيكتبها)
  * كل حفظ: قاعدة البيانات الأول (بيظهر في ثانية) ← وبعدين تعديل في طابور الشيت بعلامة ⟪app⟫ (الشيت بياخد قيمة البرنامج) */
 const APPW = '⟪app⟫';
-let APPM = { abu: false, chr: false, abd: false, doc: false }, appReqs = {}, appItems = {}, appSyncErr = [], unsubApp = [], appWork = {}, appWorkSt = {};
+let APPM = { abu: false, chr: false, abd: false, doc: false, sku: false }, appReqs = {}, appItems = {}, appSyncErr = [], unsubApp = [], appWork = {}, appWorkSt = {};
 const AF = { name: /^✏️ اسم المنتج/, weight: /^✏️ الوزن/, cost: /^✏️ التكلفة/, before: /^✏️ السعر قبل/, after: /^✏️ السعر بعد/, ship: /شحن مجاني/, top: /الافتتاح/, heart: /🌸 القلب/, base: /🌸 القاعدة/, gender: /الجنس/, stage: /جاهز للمرحلة الأولى/ };
 function watchApp() {
   unsubApp.forEach(u => { try { u(); } catch (e) {} }); unsubApp = [];
   const rr = () => { if (tab === 'mine' || tab === 'team' || tab === 'progress') render(); };
-  unsubApp.push(onSnapshot(doc(db, 'board', 'mode'), s => { const was = JSON.stringify(APPM); const m = s.exists() ? s.data() : {}; ['abu', 'chr', 'abd', 'doc'].forEach(k => { APPM[k] = m[k] === 'app' || (m[k] === 'test' && (m.testers || []).includes(me.email)); }); /* test = إسلام بس (تجربة قبل القلب) */ if (was !== JSON.stringify(APPM)) rr(); }, () => {}));
+  unsubApp.push(onSnapshot(doc(db, 'board', 'mode'), s => { const was = JSON.stringify(APPM); const m = s.exists() ? s.data() : {}; ['abu', 'chr', 'abd', 'doc', 'sku'].forEach(k => { APPM[k] = m[k] === 'app' || (m[k] === 'test' && (m.testers || []).includes(me.email)); }); /* test = إسلام بس (تجربة قبل القلب) */ if (was !== JSON.stringify(APPM)) rr(); }, () => {}));
   unsubApp.push(onSnapshot(query(collection(db, 'products'), where('app.kind', '==', 'item')), s => { const m = {}; s.docs.forEach(d => { m[d.id] = { id: d.id, ...(d.data().app || {}) }; }); appItems = m; rr(); }, e => console.warn('items', e)));
   unsubApp.push(onSnapshot(query(collection(db, 'requests'), where('work', '==', true)), s => { const m = {}; s.docs.forEach(d => { const x = d.data(); m[d.id] = { chr: x.chr || null, abd: x.abd || null }; }); appWork = m; rr(); }, e => console.warn('work', e)));   /* 🔄 المرحلة 2: شغل كرستينا وعبدالله على الطلبات */
   unsubApp.push(onSnapshot(query(collection(db, 'requests'), where('app.kind', '==', 'req')), s => { const m = {}; s.docs.forEach(d => { m[d.id] = { code: d.id, ...(d.data().app || {}) }; }); appReqs = m; rr(); }, e => console.warn('reqs', e)));
@@ -1601,6 +1601,25 @@ async function workSave(w, value) {
   const value2 = JSON.stringify({ w: w.who, code: w.code, comps: cur.comps || [], kws: cur.kws || [], d: cur.d, s: cur.s, done: !!cur.done, t: Date.now() });
   try { await addDoc(collection(db, 'edits'), { tab: w.who === 'chr' ? 'chr_reqs' : 'abd_reqs', row: 0, col: 0, old: APPW, value: value2, sig: JSON.stringify([w.code]), by: me.email, at: new Date().toISOString(), status: 'pending' }); }
   catch (e) { appWorkSt[(w.who === 'chr' ? 'chr_reqs|' : 'abd_reqs|') + w.code] = { status: 'error', msg: 'مقدرتش أبعت للشيت (' + (e.code || e.message) + ') — جرب تاني', at: new Date().toISOString() }; toast('⚠️ مقدرتش أبعت للشيت — جرب تاني'); render(); }
+}
+/** 🏷️ SKU جديد لمنتج الطلب — نفس قاعدة الشيت: البادئة من تاب الأقسام (المسار بالظبط، أو أول فرعي تحته، وإلا Gen) + أكبر رقم + 1 — عداد واحد في requests/_sku (عمره ما يرجع لورا) */
+function skuPrefix(path) {
+  const p = String(path || '').split('›').map(x => x.trim()).filter(Boolean).join(' › '), L = (data.pfx || []).map(([a, b]) => [String(a).split('›').map(x => x.trim()).filter(Boolean).join(' › '), b]);
+  const c = L.find(x => x[0] === p) || L.find(x => p && x[0].indexOf(p + ' › ') === 0);
+  return (c && c[1]) || 'Gen';
+}
+async function newSku(code) {
+  if (!(data.pfx || []).length) return null;   // البوابة لسه منزّلتش البادئات ← الشيت يعمله زي الأول
+  const rq = mergeReqs(data.requests).find(r => r.code === code); if (!rq) return null;
+  const pf = skuPrefix(rq.path), re = new RegExp('^' + pf + '_(\\d+)$');
+  let seen = 0; const see = x => { const m = String(x || '').trim().match(re); if (m) seen = Math.max(seen, +m[1]); };
+  (data.products || []).forEach(p => see(p.sku)); Object.values(appItems).forEach(x => see(x.sku));
+  { const t = sheets.abu_price; if (t) { const i = t.head.findIndex(h => /SKU/.test(h)); if (i >= 0) t.rows.forEach(r => see(Array.isArray(r.c[i]) ? r.c[i][0] : r.c[i])); } }
+  return runTransaction(db, async tx => {
+    const ref = doc(db, 'requests', '_sku'), s = await tx.get(ref), n = Math.max(s.exists() ? +((s.data().n || {})[pf]) || 0 : 0, seen) + 1;
+    tx.set(ref, { n: { [pf]: n }, updatedBy: me.email }, { merge: true });
+    return pf + '_' + String(n).padStart(3, '0');
+  });
 }
 /** كود طلب جديد (REQ-xxx) — عداد واحد في قاعدة البيانات (عمره ما يرجع لورا) */
 async function newReqCode() {
@@ -1634,12 +1653,13 @@ function abuView(t) {
   const rows = t.rows.map(r => {
     const code = v(r.c, iC), sku = v(r.c, iS), nm = v(r.c, I.name);
     if (!code || /ضيف منتج|افتح\/اقفل/.test(nm)) return r;
-    const it = items.find(x => !used.has(x.id) && (x.sku ? x.sku === sku : (x.req === code && nm && (nm === x.sheetName || nm === (x.f || {}).name))));
+    const it = items.find(x => !used.has(x.id) && (x.sku && sku ? x.sku === sku : (x.req === code && nm && (nm === x.sheetName || nm === (x.f || {}).name))));   /* SKU من البرنامج والشيت لسه مكتبهوش ← بالاسم */
     if (!it) return r;
     used.add(it.id);
     if (it.deleted) return null;
     if (sku && !it.sku) link.push([it.id, sku]);
-    return { ...r, c: recalc(put(r.c.slice(), it), sku), appId: it.id };
+    const c2 = recalc(put(r.c.slice(), it), sku); if (it.sku && !sku && iS >= 0) c2[iS] = it.sku;
+    return { ...r, c: c2, appId: it.id };
   }).filter(Boolean);
   let k = 0;
   items.filter(x => !used.has(x.id) && !x.deleted && !x.sku && x.req).forEach(x => {   // ⏳ لسه موصلش الشيت ← صف من البرنامج
@@ -1661,15 +1681,19 @@ async function appSave(key, row, i, value) {
   const a = { kind: 'item', req: code, by: me.email, at: new Date().toISOString() };
   if (!cur) { a.sheetName = nm; if (sku) a.sku = sku; }
   if (del) a.deleted = true; else a.f = { [field]: field === 'stage' ? String(value) === 'TRUE' : String(value).trim() };
+  let wv = String(value);
+  if (APPM.sku && field === 'stage' && String(value) === 'TRUE' && !sku && !(cur && cur.sku)) {   /* 🏷️ المرحلة 6: الـ SKU من البرنامج على طول — الشيت بياخد نفس الرقم */
+    try { const ns = await newSku(code); if (ns) { a.sku = ns; wv = 'TRUE|SKU:' + ns; } } catch (e) { console.warn('sku', e); }
+  }
   try { await setDoc(doc(db, 'products', id), { app: a, updatedBy: me.email }, { merge: true }); }
   catch (e) { console.warn('appSave', e); return false; }   /* 🛟 البرنامج مقبلش ← نفس الطريق القديم (الشيت) فالتعديل ميضيعش */
   toast(del ? '✓ اتمسح' : '✓ اتحفظ'); render();
   if (!row.synth || del) {   // الشيت (الباك أب) — صف لسه متعملش هناك هيتعمل من طلب «منتج جديد» بالقيم الأخيرة
     const sig = sku ? [code, sku] : [code, '', nm];
-    try { await addDoc(collection(db, 'edits'), { tab: key, row: row.r > 0 ? row.r : 0, col: t.colIdx[i] ?? 0, old: APPW, value: String(value), sig: JSON.stringify(sig), by: me.email, at: new Date().toISOString(), status: 'pending' }); } catch (e) {}
+    try { await addDoc(collection(db, 'edits'), { tab: key, row: row.r > 0 ? row.r : 0, col: t.colIdx[i] ?? 0, old: APPW, value: wv, sig: JSON.stringify(sig), by: me.email, at: new Date().toISOString(), status: 'pending' }); } catch (e) {}
   } else {   // منتج لسه في الطابور: الخانة الجديدة تتبعت برضه (الشيت بيطبّقها بالترتيب بعد ما الصف يتعمل)
     const sig = [code, '', (cur && cur.f && cur.f.name) || nm];
-    try { await addDoc(collection(db, 'edits'), { tab: key, row: 0, col: t.colIdx[i] ?? 1, old: APPW, value: String(value), sig: JSON.stringify(sig), by: me.email, at: new Date().toISOString(), status: 'pending' }); } catch (e) {}
+    try { await addDoc(collection(db, 'edits'), { tab: key, row: 0, col: t.colIdx[i] ?? 1, old: APPW, value: wv, sig: JSON.stringify(sig), by: me.email, at: new Date().toISOString(), status: 'pending' }); } catch (e) {}
   }
   return true;
 }
