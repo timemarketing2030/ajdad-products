@@ -324,7 +324,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '113';
+const APP_V = '114';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -380,7 +380,7 @@ function tasksFor(role) {
     }
     Object.keys(appWork).forEach(code => {   /* 🔄 عبدالله قفل من البرنامج ← كارت التسعير على طول */
       const A = appWork[code].abd; if (!A || !A.done || T.some(t => t.price && t.price.code === code)) return;
-      const rr = R.find(r => r.code === code) || {}; if (/اتقفل|خلص/.test(rr.stage || '')) return;
+      const rr = R.find(r => r.code === code); if (!rr || /اتقفل|خلص/.test(rr.stage || '')) return;   /* الطلب اتمسح أو خلص */
       if (pz) { const pC = pz.col(/كود الطلب/); if (pz.t.rows.some(x => pz.val(x, pC) === code)) return; }   /* بلوك التسعير اتعمل ← الكارت بييجي من الشيت */
       T.push({ kind: 'req', title: 'سعّر اقتراحات عبدالله وكرستينا وضيف المنتجات', name: rr.name || (appReqs[code] || {}).name || code, meta: code + (rr.path ? ' • ' + rr.path : ''), price: { code, sugg: suggOf(code), sl: (watchSheet('abd_reqs'), suggList(code)) || null, ...compOf(code) } });
     });
@@ -1558,7 +1558,7 @@ function watchApp() {
 function mergeReqs(list) {
   list = list || [];
   if (!APPM.abu) return list;
-  const have = new Set(list.map(x => x.code)), add = Object.values(appReqs).filter(q => !have.has(q.code) && !q.deleted)
+  const have = new Set(list.map(x => x.code)), add = Object.values(appReqs).filter(q => !have.has(q.code) && !q.deleted && Date.now() - Date.parse(q.at || 0) < 45 * 60e3)   /* بعد 45 دقيقة الطلب بيكون في الشيتات — لو مش موجود يبقى اتمسح */
     .map(q => ({ code: q.code, name: q.name, path: [q.main, q.sub, q.sub2].filter(Boolean).join(' › '), stage: '🆕 جديد — عند عبدالله وكرستينا', abd: '', app: 1 }));
   return add.length ? list.concat(add) : list;
 }
@@ -1573,11 +1573,13 @@ async function workSave(w, value) {
   appWork[w.code] = Object.assign({}, appWork[w.code], { [w.who]: cur });
   if (w.k === 'done') delete appWorkSt[(w.who === 'chr' ? 'chr_reqs|' : 'abd_reqs|') + w.code];
   render();
+  let okDb = true;
   try { await setDoc(doc(db, 'requests', w.code), { work: true, [w.who]: cur, updatedBy: me.email }, { merge: true }); }
-  catch (e) { console.warn('workSave', e); toast('⚠️ متحفظش: ' + (e.code || e.message)); return; }
-  toast(w.k === 'done' ? (w.who === 'chr' ? '✓ اتقفل — بيتأكد في الشيت' : '✓ اتقفل — نزل لأبو علي') : '✓ اتحفظ');
+  catch (e) { console.warn('workSave', e); okDb = false; }   /* 🛟 البرنامج مقبلش ← الشيت لسه هيتكتب (التعديل تحت) فمفيش حاجة بتضيع */
+  toast(!okDb ? '✓ اتبعت للشيت (بياخد دقيقة)' : w.k === 'done' ? (w.who === 'chr' ? '✓ اتقفل — بيتأكد في الشيت' : '✓ اتقفل — نزل لأبو علي') : '✓ اتحفظ');
   const value2 = JSON.stringify({ w: w.who, code: w.code, comps: cur.comps || [], kws: cur.kws || [], d: cur.d, s: cur.s, done: !!cur.done, t: Date.now() });
-  try { await addDoc(collection(db, 'edits'), { tab: w.who === 'chr' ? 'chr_reqs' : 'abd_reqs', row: 0, col: 0, old: APPW, value: value2, sig: JSON.stringify([w.code]), by: me.email, at: new Date().toISOString(), status: 'pending' }); } catch (e) {}
+  try { await addDoc(collection(db, 'edits'), { tab: w.who === 'chr' ? 'chr_reqs' : 'abd_reqs', row: 0, col: 0, old: APPW, value: value2, sig: JSON.stringify([w.code]), by: me.email, at: new Date().toISOString(), status: 'pending' }); }
+  catch (e) { appWorkSt[(w.who === 'chr' ? 'chr_reqs|' : 'abd_reqs|') + w.code] = { status: 'error', msg: 'مقدرتش أبعت للشيت (' + (e.code || e.message) + ') — جرب تاني', at: new Date().toISOString() }; toast('⚠️ مقدرتش أبعت للشيت — جرب تاني'); render(); }
 }
 /** كود طلب جديد (REQ-xxx) — عداد واحد في قاعدة البيانات (عمره ما يرجع لورا) */
 async function newReqCode() {
@@ -1721,6 +1723,13 @@ const notifyBtn = () => ('Notification' in window || /iPhone|iPad/.test(navigato
 /* ---------- 💡 اقتراحات عبدالله: يكتبها في الكارت ويحفظها مرة واحدة (البوابة بتكتبها في صفوف الطلب في شيته) ---------- */
 const sg = {};   // كود الطلب ← اقتراحات لسه متحفظتش
 function suggList(code) {
+  const A = (((appWork[code] || {}).abd || {}).items || []), L0 = suggList0(code);   /* 🔄 اقتراحات عبدالله من البرنامج على طول + اللي في الشيت */
+  if (!A.length) return L0;
+  const L = (L0 || []).slice(), k = x => (String(x.o || '').trim() + '|' + String(x.n || '').trim()).toLowerCase();
+  A.forEach(x => { if (!L.some(y => k(y) === k(x))) L.push(x); });
+  return L;
+}
+function suggList0(code) {
   const t = sheets.abd_reqs; if (!t) return null;
   const col = re => t.head.findIndex(h => re.test(h)), v = (r, i) => i < 0 ? '' : String((Array.isArray(r.c[i]) ? r.c[i][0] : r.c[i]) ?? '').trim();
   const u = (r, i) => { if (i < 0) return ''; const c = r.c[i]; return Array.isArray(c) ? (c[1] || c[0] || '') : String(c ?? '').trim(); };
@@ -1747,6 +1756,11 @@ function bindSugg() {
     const code = b.dataset.sgsave, Q = sg[code] || []; if (!Q.length) return;
     const value = JSON.stringify({ code, items: Q.map(x => ({ offer: x.o, link: x.l, name: x.n })) }), k = 'abd_reqs|0|' + code;
     myEdits[k] = { value, status: 'pending' }; sg[code] = []; render();
+    if (APPM.abd) {   /* 🔄 الاقتراحات في البرنامج على طول (كارت التسعير عند أبو علي بيشوفها في ثانية) */
+      const cur = Object.assign({}, (appWork[code] || {}).abd || {}); cur.items = (cur.items || []).concat(Q.map(x => ({ o: x.o || '', l: x.l || '', n: x.n || '' }))); cur.by = me.email; cur.at = new Date().toISOString();
+      appWork[code] = Object.assign({}, appWork[code], { abd: cur }); render();
+      setDoc(doc(db, 'requests', code), { work: true, abd: cur, updatedBy: me.email }, { merge: true }).catch(e => console.warn('sugg app', e));
+    }
     try { await addDoc(collection(db, 'edits'), { tab: 'abd_reqs', row: 0, col: 0, old: '', value, sig: JSON.stringify([code]), by: me.email, at: new Date().toISOString(), status: 'pending' }); }
     catch (e) { myEdits[k] = { value, status: 'error', msg: 'مقدرتش أبعت: ' + (e.code || e.message) }; sg[code] = Q; render(); }
   });
