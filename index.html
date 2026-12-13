@@ -324,7 +324,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '117';
+const APP_V = '118';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -654,7 +654,9 @@ function tasksFor(role) {
     if (n.sku && p.name) fixActs(t, p, role);
     T.unshift(t);
   });
-  return T;
+  /* ⚡ المرحلة 4: أحمد/رحاب داسوا «تم» ← الكارت يمشي على طول (التعديل في الطابور ومبيترفضش) — لو الشيت رفض بيرجع بالغلطة */
+  const sent = a => { const sh = sheets[a.tab]; if (!sh || !/^(ahm_prod|din_prod)$/.test(a.tab)) return false; return [{ i: a.i, value: a.value }].concat(a.also || []).some(x => { if (x.value !== 'تم') return false; const pe = myEdits[a.tab + '|' + a.row + '|' + sh.colIdx[x.i]]; return pe && pe.value === 'تم' && !/conflict|error/.test(pe.status); }); };
+  return T.filter(t => !(t.acts || []).some(sent));
 }
 
 /* ---------- المسار لكل منتج ---------- */
