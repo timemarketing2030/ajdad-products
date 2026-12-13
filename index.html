@@ -324,7 +324,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '115';
+const APP_V = '116';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -445,7 +445,7 @@ function tasksFor(role) {
         if (/^①/.test(todo) && needNotes(r)) T.push({ ...base, find: '', title: '✏️ كمّل بيانات المنتج', note: '🌸 النوتات العطرية — من غيرها المنتج مش هينزل للفريق', tone: 'bad', acts: iN.filter(i => i >= 0 && !val(r, i).trim()).map(i => ({ label: '💾 حفظ', tab: 'abu_price', row: r.r, i, value: '', input: '🌸 ' + t.head[i].replace(/^✏️\s*🌸?\s*/, '') })).concat(del) });
         else if (/^①/.test(todo)) T.push({ ...base, title: '🚀 نزّل المنتج للفريق (جاهز للمرحلة الأولى)', acts: [{ label: '🚀 نزّله للفريق', tab: 'abu_price', row: r.r, i: iStage, value: 'TRUE' }] });
         else if (/^②/.test(todo)) T.push({ ...base, find: '', title: '✅ الفريق خلّص — راجع واعتمد', apv: val(r, iSku) });
-        else { const a = fill().concat(del); T.push({ ...base, find: a.length ? '' : base.find, title: '✏️ كمّل بيانات المنتج', note: todo.replace(/^\S+\s*/, '').replace(/^(نزل و)?ناقص:\s*/, ''), tone: 'bad', acts: a }); }
+        else { const a = fill(needNotes(r) ? iN.filter(i => i >= 0).map(i => [i, '🌸 ' + t.head[i].replace(/^✏️\s*🌸?\s*/, '')]) : []).concat(del);   /* 🌸 النوتات كمان (البرنامج بيقول «ناقص 🌸» ومكانش فيه مكان يكتبها) */ T.push({ ...base, find: a.length ? '' : base.find, title: '✏️ كمّل بيانات المنتج', note: todo.replace(/^\S+\s*/, '').replace(/^(نزل و)?ناقص:\s*/, ''), tone: 'bad', acts: a }); }
       });
       if (APPM.abu) {
         const inBoard = new Set((data.requests || []).map(x => x.code));
