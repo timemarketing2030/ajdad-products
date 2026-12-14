@@ -191,6 +191,7 @@ table.sheet{border-collapse:separate;border-spacing:0;font-size:12.5px;min-width
 .cps{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}.cps .k{min-width:74px}.cp{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:20px;padding:6px 13px;font:inherit;cursor:pointer}.cp.on{background:var(--brand);color:#fff8ee;border-color:var(--brand)}
 .hyptext{white-space:pre-wrap;line-height:2;font-size:15.5px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--bg);user-select:text;-webkit-user-select:text}
 .hyptext mark.hl{background:rgba(42,120,220,.14);color:#1a5fc0;text-decoration:underline;border-radius:3px;padding:0 1px}.hyptext mark.pend{background:rgba(255,200,87,.35);color:inherit}
+.hypbar.flt{position:absolute;z-index:60;margin:0;background:var(--card);border:2px solid var(--gold);box-shadow:0 10px 30px rgba(0,0,0,.25)}
 .hypbar{margin-top:10px;padding:10px;border:1px dashed var(--gold);border-radius:12px;background:var(--gold-soft)}.hypbar .ain{margin-top:6px;display:flex}
 .hli{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:13.5px;flex-wrap:wrap}.hli a,.hli span[dir]{color:var(--muted);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;max-width:60%}.hli.gone{opacity:.5;text-decoration:line-through}.hli.pend b{color:var(--gold)}
 .hx{margin-inline-start:auto;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:2px 9px;cursor:pointer}
@@ -337,7 +338,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '138';
+const APP_V = '139';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 const verCheck = () => fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t) && !document.querySelector('textarea:focus,input:focus')) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -1369,7 +1370,7 @@ function hyperBlock(d, sku, can) {
     <h3 class="dh">🔗 هيبرة الوصف <span class="k">— ${x.links.length} لينك في الملف</span></h3>
     <div class="k" style="margin-bottom:8px">${can ? 'حددي الكلمة في النص (بالماوس، أو اضغطي عليها مطوّل على الموبايل) — هيظهر مكان تحطي فيه اللينك. حطي كل اللينكات وبعدين «احفظي».' : 'للقراءة بس'}</div>
     <div class="hyptext" id="hypText" dir="rtl">${html}</div>
-    <div class="hypbar" id="hypBar" ${hyp.sel ? '' : 'hidden'}><div class="k">الكلام اللي اخترتيه: <b id="hypW">${hyp.sel ? esc(hyp.sel.w) : ''}</b></div><div class="ain"><input id="hypU" dir="ltr" placeholder="https://ajdad2030.com/…"><button class="go" id="hypAdd">➕ حطي اللينك</button></div></div>
+    <div class="hypbar" id="hypBar" ${hyp.sel ? '' : 'hidden'}><div class="k" style="display:flex;gap:6px;align-items:center">🔗 <span style="flex:1">لينك لـ «<b id="hypW">${hyp.sel ? esc(hyp.sel.w) : ''}</b>»</span><button class="hx" id="hypX" title="إلغاء">✖</button></div><div class="ain"><input id="hypU" dir="ltr" placeholder="https://ajdad2030.com/…"><button class="go" id="hypAdd">➕ حطي اللينك</button></div></div>
     ${qL ? `<div class="hq"><div class="k" style="margin:10px 0 4px">لسه متحفظتش:</div>${qL}<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><button class="go" id="hypSave" ${st.st === 'wait' ? 'disabled' : ''}>💾 احفظي ${hyp.q.length === 1 ? 'اللينك' : hyp.q.length + ' لينكات'} في ملف الوصف</button></div></div>` : ''}
     <div style="margin-top:6px">${docTag(st)}</div>
     ${x.links.length ? `<div class="k" style="margin:12px 0 4px">اللينكات اللي في الملف:</div>${linksL}` : '<div class="k" style="margin-top:10px">لسه مفيش ولا لينك — لازم لينك واحد على الأقل قبل «تم النهائي»</div>'}
@@ -1377,6 +1378,7 @@ function hyperBlock(d, sku, can) {
   </div>`;
 }
 function hyperBind() {
+  document.querySelectorAll('body > .hypbar.flt').forEach(e => e.remove());
   const box = $('#hypText'); if (!box) return;
   const d = docRows(docSku()), x = d && hyperData(d); if (!x) return;
   const off = (node, o) => { const r = document.createRange(); r.setStart(box, 0); r.setEnd(node, o); return r.toString().length; };
@@ -1391,15 +1393,26 @@ function hyperBind() {
     const taken = x.links.concat(hyp.q.filter(o => o.op === 'add')).some(l => s < l.e && e > l.s);
     if (taken) return toast('الكلام ده عليه لينك — اختاري كلام تاني (أو شيلي اللينك الأول)');
     hyp.sel = { s, e, w };
-    $('#hypW').textContent = w; $('#hypBar').hidden = false; setTimeout(() => { const u = $('#hypU'); if (u) u.focus(); }, 50);
+    /* 🎯 خانة اللينك بتطلع جنب الكلمة اللي اتحددت على طول (مش تحت النص) */
+    const bar = $('#hypBar'); $('#hypW').textContent = w; bar.hidden = false;
+    const R = rg.getBoundingClientRect(), Wd = Math.min(380, innerWidth - 16);
+    if (bar.parentElement !== document.body) document.body.appendChild(bar);
+    bar.classList.add('flt'); bar.style.width = Wd + 'px';
+    const below = R.bottom + 10 + 120 < innerHeight || R.top < 140;
+    bar.style.top = (below ? R.bottom + scrollY + 10 : R.top + scrollY - 10 - bar.offsetHeight) + 'px';
+    bar.style.left = Math.min(Math.max(8, R.left + R.width / 2 - Wd / 2), innerWidth - Wd - 8) + scrollX + 'px';
+    setTimeout(() => { const u = $('#hypU'); if (u) u.focus({ preventScroll: true }); }, 60);
   };
   box.onmouseup = pick; box.ontouchend = () => setTimeout(pick, 350);
   document.onselectionchange = () => { if (window.__hypT) clearTimeout(window.__hypT); window.__hypT = setTimeout(() => { if ($('#hypText') && 'ontouchstart' in window) pick(); }, 700); };
+  const closeBar = () => { hyp.sel = null; const b = $('#hypBar'); if (b) { b.hidden = true; if (b.parentElement === document.body) b.remove(); } };
+  const hx = $('#hypX'); if (hx) hx.onclick = e => { e.preventDefault(); closeBar(); render(); };
+  const hu = $('#hypU'); if (hu) hu.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); const a = $('#hypAdd'); if (a) a.click(); } else if (e.key === 'Escape') { closeBar(); render(); } };
   const add = $('#hypAdd'); if (add) add.onclick = () => {
     let u = ($('#hypU').value || '').trim(); if (!hyp.sel) return;
     if (u && !/^https?:\/\//.test(u)) u = 'https://' + u;
     if (!/^https?:\/\/\S+\.\S+/.test(u)) return toast('حطي لينك صح (زي https://ajdad2030.com/…)');
-    hyp.q.push({ op: 'add', s: hyp.sel.s, e: hyp.sel.e, w: hyp.sel.w, u }); hyp.sel = null; getSelection().removeAllRanges(); render();
+    hyp.q.push({ op: 'add', s: hyp.sel.s, e: hyp.sel.e, w: hyp.sel.w, u }); closeBar(); getSelection().removeAllRanges(); render();
   };
   document.querySelectorAll('[data-hdel]').forEach(b => b.onclick = () => { const l = x.links[Number(b.dataset.hdel)]; if (l) { hyp.q.push({ op: 'del', s: l.s, e: l.e, w: l.w }); render(); } });
   document.querySelectorAll('[data-hq]').forEach(b => b.onclick = () => { hyp.q.splice(Number(b.dataset.hq), 1); render(); });
