@@ -337,7 +337,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '137';
+const APP_V = '138';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 const verCheck = () => fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t) && !document.querySelector('textarea:focus,input:focus')) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -557,8 +557,8 @@ function tasksFor(role) {
         if (W.done && !bad) { t.title = '⏳ اتقفل — بيتأكد في الشيت وينزل لأبو علي'; t.tone = 'wait'; t.acts = []; T.push(t); return; }
         if (bad) { t.warn = '⚠️ الشيت مقبلش: ' + (ws.msg || 'متسجلش'); t.tone = 'bad'; }
         t.acts = [
-          { label: '💾 حفظ', w: { who: 'chr', code: r.code, k: 'comp' }, input: '🏁 لينك منافس ' + (comps.length + 1), soft: 1 },
-          { label: '💾 حفظ', w: { who: 'chr', code: r.code, k: 'kw' }, input: '🔑 كلمة مفتاحية ' + (kws.length + 1), soft: 1 },
+          { label: '💾 حفظ', w: { who: 'chr', code: r.code, k: 'comp' }, input: '🏁 لينك منافس ' + (comps.length + 1) + ' — أو الزقي كذا لينك مرة واحدة', soft: 1 },
+          { label: '💾 حفظ', w: { who: 'chr', code: r.code, k: 'kw' }, input: '🔑 كلمة مفتاحية ' + (kws.length + 1) + ' — أو كذا كلمة بينهم ،', soft: 1 },
           { label: '✅ خلصت الطلب — تم', w: { who: 'chr', code: r.code, k: 'done' }, value: 'تم', ask: 'تقفلي الطلب «' + r.name + '»؟ المنافسين والكلمات هتنزل لأبو علي في التسعير.' }
         ];
         T.push(t); return;
@@ -1691,8 +1691,10 @@ function flushPend() {
 /** 🔄 المرحلة 2: حفظ شغل كرستينا (منافسين/كلمات/تم) وعبدالله (مقترحات/تم) — requests/{code}.chr|abd ← وبعدين الشيت وراه (JSON واحد بكل الحالة) */
 async function workSave(w, value) {
   const cur = Object.assign({}, (appWork[w.code] || {})[w.who] || {}), v = String(value || '').trim();
-  if (w.k === 'comp') cur.comps = [...new Set((cur.comps || []).concat(v))];
-  else if (w.k === 'kw') cur.kws = [...new Set((cur.kws || []).concat(v))];
+  /* 📋 كذا حاجة مرة واحدة: اللينكات بأي فاصل (سطر/مسافة/،) — والكلمات بينهم ، أو سطر جديد */
+  const many = w.k === 'comp' ? v.split(/[\s,،;]+/).map(x => x.trim()).filter(x => /\./.test(x)) : w.k === 'kw' ? v.split(/\s*[\n,،;]\s*/).map(x => x.trim()).filter(Boolean) : [];
+  if (w.k === 'comp') cur.comps = [...new Set((cur.comps || []).concat(many.length ? many : [v]))];
+  else if (w.k === 'kw') cur.kws = [...new Set((cur.kws || []).concat(many.length ? many : [v]))];
   else if (w.k === 'd' || w.k === 's') cur[w.k] = v;
   else if (w.k === 'done') cur.done = true;
   cur.by = me.email; cur.at = new Date().toISOString();
@@ -1702,7 +1704,7 @@ async function workSave(w, value) {
   let okDb = true;
   try { await setDoc(doc(db, 'requests', w.code), { work: true, [w.who]: cur, updatedBy: me.email }, { merge: true }); }
   catch (e) { console.warn('workSave', e); okDb = false; }   /* 🛟 البرنامج مقبلش ← الشيت لسه هيتكتب (التعديل تحت) فمفيش حاجة بتضيع */
-  toast(!okDb ? '✓ اتبعت للشيت (بياخد دقيقة)' : w.k === 'done' ? (w.who === 'chr' ? '✓ اتقفل — بيتأكد في الشيت' : '✓ اتقفل — نزل لأبو علي') : '✓ اتحفظ');
+  toast(!okDb ? '✓ اتبعت للشيت (بياخد دقيقة)' : w.k === 'done' ? (w.who === 'chr' ? '✓ اتقفل — بيتأكد في الشيت' : '✓ اتقفل — نزل لأبو علي') : many.length > 1 ? '✓ اتحفظ ' + many.length + (w.k === 'comp' ? ' منافس' : ' كلمة') + ' مرة واحدة' : '✓ اتحفظ');
   const value2 = JSON.stringify({ w: w.who, code: w.code, comps: cur.comps || [], kws: cur.kws || [], d: cur.d, s: cur.s, done: !!cur.done, t: Date.now() });
   try { await addDoc(collection(db, 'edits'), { tab: w.who === 'chr' ? 'chr_reqs' : 'abd_reqs', row: 0, col: 0, old: APPW, value: value2, sig: JSON.stringify([w.code]), by: me.email, at: new Date().toISOString(), status: 'pending' }); }
   catch (e) { appWorkSt[(w.who === 'chr' ? 'chr_reqs|' : 'abd_reqs|') + w.code] = { status: 'error', msg: 'مقدرتش أبعت للشيت (' + (e.code || e.message) + ') — جرب تاني', at: new Date().toISOString() }; toast('⚠️ مقدرتش أبعت للشيت — جرب تاني'); render(); }
