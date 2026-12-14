@@ -115,6 +115,7 @@ h1{font-size:22px;margin:4px 0 2px}
 .ftw{margin-top:12px;overflow-x:auto;padding:0}.ft{width:100%;border-collapse:collapse;font-size:13px;min-width:980px}.ft th{position:sticky;top:0;background:var(--card);color:var(--muted);font-weight:600;font-size:12px;text-align:start;padding:9px 8px;border-bottom:1px solid var(--line);white-space:nowrap}.ft td{padding:8px;border-bottom:1px solid var(--line);vertical-align:top}.ft td.fn{position:sticky;inset-inline-start:0;background:var(--card);min-width:190px;max-width:240px}.ft tr.late td.fn{box-shadow:inset 3px 0 0 var(--bad)}.ft .fw{font-size:12.5px;min-width:150px}.ft .fl{color:var(--bad);font-weight:700;white-space:nowrap}.ft a{text-decoration:none}
 .fl{color:var(--bad);font-weight:700}.cmpd{margin:4px 0 8px}.cmpd summary{cursor:pointer;color:var(--muted);font-size:13px;padding:6px 0}
 @media (max-width:700px){.card.task .acts .ain{min-width:0;flex:1 1 100%;flex-wrap:wrap}.card.task .acts .ain input{flex:1 1 100%;min-width:0;padding:11px 12px}.card.task .acts .ain .go{flex:1 1 100%}}
+.card.task.wide .acts .ain{flex:1 1 40%;min-width:240px}
 .chp{display:flex;gap:16px;flex-wrap:wrap;flex-basis:100%}.chp .chc{flex:1 1 260px;min-width:0}.chp .sgi a{word-break:break-all}
 .fcards{display:none}.fcard{margin-top:10px}.fcard.late{border-inline-start:3px solid var(--bad)}.fw2{margin-top:8px;font-size:13px}.fchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.fchips a{text-decoration:none}
 @media (max-width:700px){.ftw{display:none}.fcards{display:block}.fqi{min-width:0;flex:1 1 100%;margin-inline-start:0}}
@@ -339,7 +340,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '141';
+const APP_V = '142';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 const verCheck = () => fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t) && !document.querySelector('textarea:focus,input:focus')) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -560,8 +561,8 @@ function tasksFor(role) {
         if (bad) { t.warn = '⚠️ الشيت مقبلش: ' + (ws.msg || 'متسجلش'); t.tone = 'bad'; }
         t.wide = 1; t.chrp = { comps, kws }; t.hint = '';   /* 🗂️ كارت عريض زي عبدالله: المنافسين والكلمات قدامها في لوحة */
         t.acts = [
-          { label: '💾 حفظ', w: { who: 'chr', code: r.code, k: 'comp' }, input: '🏁 لينك منافس ' + (comps.length + 1) + ' — أو الزقي كذا لينك مرة واحدة', soft: 1 },
-          { label: '💾 حفظ', w: { who: 'chr', code: r.code, k: 'kw' }, input: '🔑 كلمة مفتاحية ' + (kws.length + 1) + ' — أو كذا كلمة بينهم ،', soft: 1 },
+          { label: '💾 حفظ', w: { who: 'chr', code: r.code, k: 'comp' }, input: '🏁 لينكات المنافسين (واحد أو أكتر)', soft: 1 },
+          { label: '💾 حفظ', w: { who: 'chr', code: r.code, k: 'kw' }, input: '🔑 الكلمات المفتاحية (بينهم ،)', soft: 1 },
           { label: '✅ خلصت الطلب — تم', w: { who: 'chr', code: r.code, k: 'done' }, value: 'تم', ask: 'تقفلي الطلب «' + r.name + '»؟ المنافسين والكلمات هتنزل لأبو علي في التسعير.', block: !comps.length || !kws.length ? '⛔ مينفعش تقفلي الطلب وهو فاضي — حطي ' + (!comps.length && !kws.length ? 'المنافسين والكلمات المفتاحية' : !comps.length ? 'المنافسين' : 'الكلمات المفتاحية') + ' الأول' : '' }
         ];
         T.push(t); return;
