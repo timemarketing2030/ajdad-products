@@ -114,7 +114,7 @@ h1{font-size:22px;margin:4px 0 2px}
 .tm .tmi{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px;font-size:12.5px;color:var(--muted)}.tm .tmi b{color:var(--ink)}
 .ftw{margin-top:12px;overflow-x:auto;padding:0}.ft{width:100%;border-collapse:collapse;font-size:13px;min-width:980px}.ft th{position:sticky;top:0;background:var(--card);color:var(--muted);font-weight:600;font-size:12px;text-align:start;padding:9px 8px;border-bottom:1px solid var(--line);white-space:nowrap}.ft td{padding:8px;border-bottom:1px solid var(--line);vertical-align:top}.ft td.fn{position:sticky;inset-inline-start:0;background:var(--card);min-width:190px;max-width:240px}.ft tr.late td.fn{box-shadow:inset 3px 0 0 var(--bad)}.ft .fw{font-size:12.5px;min-width:150px}.ft .fl{color:var(--bad);font-weight:700;white-space:nowrap}.ft a{text-decoration:none}
 .fl{color:var(--bad);font-weight:700}.cmpd{margin:4px 0 8px}.cmpd summary{cursor:pointer;color:var(--muted);font-size:13px;padding:6px 0}
-@media (max-width:700px){.ain{min-width:0;flex:1 1 100%;flex-wrap:nowrap}.ain input{flex:1 1 auto;min-width:0}.card.task.col .acts .ain .go{flex:0 0 auto}}
+@media (max-width:700px){.card.task .acts .ain{min-width:0;flex:1 1 100%;flex-wrap:wrap}.card.task .acts .ain input{flex:1 1 100%;min-width:0;padding:11px 12px}.card.task .acts .ain .go{flex:1 1 100%}}
 .fcards{display:none}.fcard{margin-top:10px}.fcard.late{border-inline-start:3px solid var(--bad)}.fw2{margin-top:8px;font-size:13px}.fchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.fchips a{text-decoration:none}
 @media (max-width:700px){.ftw{display:none}.fcards{display:block}.fqi{min-width:0;flex:1 1 100%;margin-inline-start:0}}
 .fc{display:inline-block;padding:3px 8px;border-radius:12px;font-size:12px;white-space:nowrap}.fc.g{background:#2e9d5a22;color:#2e9d5a}.fc.y{background:#d9a40022;color:#b98a00}.fc.r{background:#d9443322;color:#d94433}.fc.n{color:var(--muted)}.fqi{margin-inline-start:auto;border:1px solid var(--line);border-radius:20px;padding:6px 12px;font:inherit;background:var(--card);color:var(--ink);min-width:200px}
@@ -337,7 +337,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '136';
+const APP_V = '137';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 const verCheck = () => fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t) && !document.querySelector('textarea:focus,input:focus')) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
