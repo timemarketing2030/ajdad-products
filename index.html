@@ -324,7 +324,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '123';
+const APP_V = '124';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -1194,8 +1194,8 @@ function viewDoc() {
   if (!d.rows.length) {   /* الفورم فيه المنتجات اللي لسه شغالة بس — المنتج الـ«تم» ← نعرض الملف نفسه وزرار فتح للتعديل بدل ما يفضل يحمّل */
     const pr0 = sheets[D.prod], st0 = pr0 && (() => { const iS = pr0.head.findIndex(x => /^🔒 SKU/.test(x)), iSt = pr0.head.findIndex(x => /^✏️ الحالة/.test(x)), r = pr0.rows.find(x => cv(x, iS) === sku); return r ? cv(r, iSt) : ''; })();
     const vk = key === 'chr_doc' ? 'seo' : 'desc', mayOpen = me.role === 'admin' || (!viewAs && (key === 'chr_doc' ? me.role === 'christina' : me.role === 'aliaa'));
-    if (st0 === 'تم') return h + `<div class="card empty" id="docwait"><div class="big">🔒</div>المنتج ده حالته «تم»، فالفورم بتاعه مقفول.<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px"><button class="go soft" data-vf="${vk}:${esc(sku)}">👁 اعرض ${esc(D.file)}</button>${mayOpen ? `<button class="go" data-reopen="${esc(sku)}" data-dkey="${esc(key)}">🔓 افتحه للتعديل</button>` : ''}</div></div>`;
-    return h + '<div class="card empty" id="docwait"><div class="spin"></div>⏳ الفورم بيتجهّز — هيظهر هنا لوحده أول ما يجهز (عادة دقيقة أو اتنين، من غير ما تحدّث الصفحة).</div>';
+    if (st0 === 'تم' && !(Date.now() - (reopenAt[key + sku] || 0) < 15 * 60e3)) return h + `<div class="card empty" id="docwait"><div class="big">🔒</div>المنتج ده حالته «تم»، فالفورم بتاعه مقفول.<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px"><button class="go soft" data-vf="${vk}:${esc(sku)}">👁 اعرض ${esc(D.file)}</button>${mayOpen ? `<button class="go" data-reopen="${esc(sku)}" data-dkey="${esc(key)}">🔓 افتحه للتعديل</button>` : ''}</div></div>`;
+    return h + '<div class="card empty" id="docwait"><div class="spin"></div>⏳ الفورم بيتجهّز — هيظهر هنا لوحده أول ما يجهز (عادة دقيقة أو اتنين، من غير ما تحدّث الصفحة). تقدر ترجع وتكمّل شغلك، والمنتج هيبقى «جاري» عندك.</div>';
   }
   const pr = sheets[D.prod], isDone = pr && pr.rows.some(r => { const g = re => { const i = pr.head.findIndex(x => re.test(x)), c = r.c[i]; return String((Array.isArray(c) ? c[0] : c) ?? '').trim(); }; return g(/SKU/) === sku && g(/^✏️ الحالة/) === 'تم'; });
   const can = !isDone && me.role !== 'owner' && viewAs !== 'owner' && (me.role === 'admin' || (!viewAs && (d.t.roles || []).includes(me.role)));
@@ -2066,7 +2066,9 @@ async function docStatusRow(dkey, sku) {
   const r = t.rows.find(x => cv(x, iS) === sku);
   return r && iSt >= 0 ? { D, t, r, iSt, cur: cv(r, iSt) } : null;
 }
+const reopenAt = {};
 async function reopenDoc(sku, dkey) {
+  reopenAt[dkey + sku] = Date.now();
   const x = await docStatusRow(dkey, sku);
   if (!x) return toast('مش لاقي المنتج في الشيت — حدّث الصفحة وجرب تاني');
   if (x.cur === 'تم') { await saveEdit(x.D.prod, x.r, x.iSt, x.cur, 'جاري'); toast('🔓 اتفتح للتعديل — الفورم بيجهز خلال دقيقة أو اتنين'); }
