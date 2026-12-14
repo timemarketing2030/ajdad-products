@@ -112,6 +112,8 @@ h1{font-size:22px;margin:4px 0 2px}
 .tm{cursor:default}.tm .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#bbb;margin-inline-end:6px}.tm .dot.on{background:#2e9d5a;box-shadow:0 0 0 3px #2e9d5a33}
 .tm ul{list-style:none;margin:10px 0 0;padding:0;border-top:1px solid var(--line)}.tm li{padding:7px 0;border-bottom:1px dashed var(--line);font-size:13.5px;display:flex;gap:8px;align-items:baseline}.tm li b{font-weight:600}.tm li .w{margin-inline-start:auto;white-space:nowrap;color:var(--muted);font-size:12px}.tm li .w.late{color:var(--bad);font-weight:700}
 .tm .tmi{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px;font-size:12.5px;color:var(--muted)}.tm .tmi b{color:var(--ink)}
+.ftw{margin-top:12px;overflow-x:auto;padding:0}.ft{width:100%;border-collapse:collapse;font-size:13px;min-width:980px}.ft th{position:sticky;top:0;background:var(--card);color:var(--muted);font-weight:600;font-size:12px;text-align:start;padding:9px 8px;border-bottom:1px solid var(--line);white-space:nowrap}.ft td{padding:8px;border-bottom:1px solid var(--line);vertical-align:top}.ft td.fn{position:sticky;inset-inline-start:0;background:var(--card);min-width:190px;max-width:240px}.ft tr.late td.fn{box-shadow:inset 3px 0 0 var(--bad)}.ft .fw{font-size:12.5px;min-width:150px}.ft .fl{color:var(--bad);font-weight:700;white-space:nowrap}.ft a{text-decoration:none}
+.fc{display:inline-block;padding:3px 8px;border-radius:12px;font-size:12px;white-space:nowrap}.fc.g{background:#2e9d5a22;color:#2e9d5a}.fc.y{background:#d9a40022;color:#b98a00}.fc.r{background:#d9443322;color:#d94433}.fc.n{color:var(--muted)}.fqi{margin-inline-start:auto;border:1px solid var(--line);border-radius:20px;padding:6px 12px;font:inherit;background:var(--card);color:var(--ink);min-width:200px}
 .lg td,.lg th{padding:7px 8px;border-bottom:1px solid var(--line);text-align:start;font-size:13px;vertical-align:top}.lg{width:100%;border-collapse:collapse}.lg th{color:var(--muted);font-weight:600;font-size:12px}
 .tl{margin-top:10px}.tl .e{display:flex;gap:10px;padding:8px 0;border-bottom:1px dashed var(--line);font-size:13.5px}.tl .e .h{min-width:52px;color:var(--muted);font-variant-numeric:tabular-nums}.tl .e.ss{color:#2e6d4a}.tl .e.bad{color:var(--bad)}
 .member.zero .cnt{color:var(--ok)}
@@ -329,7 +331,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '127';
+const APP_V = '128';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 const verCheck = () => fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t) && !document.querySelector('textarea:focus,input:focus')) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -764,7 +766,7 @@ function render() {
   const sheetsT = sheetTabsFor(role).map(t => ['s:' + t.key, '📄 ' + t.title]);
   let T;
   if (BOSS(role)) {   // المتابعة: أبو فهد / أحمد سلام / إسلام
-    T = [['progress', '📊 الإنجاز'], ['notes', '📝 رجّع شغل', notesOpen()], ['team', '👥 الفريق'], ['log', '🕓 اللوج'], ['reqs', 'كل الطلبات'], ['prods', 'كل المنتجات'], ['done', '✨ اللي خلصت']].concat(sheetsT);
+    T = [['progress', '📊 الإنجاز'], ['follow', '📋 المتابعة'], ['notes', '📝 رجّع شغل', notesOpen()], ['team', '👥 الفريق']].concat(role === 'manager' ? [] : [['log', '🕓 اللوج']], [['reqs', 'كل الطلبات'], ['prods', 'كل المنتجات'], ['done', '✨ اللي خلصت']].concat(sheetsT));
     if (me.role === 'admin' && !viewAs) T.splice(1, 0, ['approve', '✅ الاعتماد', apvList().length]), T.push(['salla', '🛒 الرفع على سلة']);   // لإسلام بس
   } else {   // الفريق: شغلي الأول، وبعده شيتاتي، وبعدها الصورة الكاملة
     if (role === 'abuali') {   // نفس ترتيب الشغل: الطلبات ← التسعير ← الاعتماد ← الفيديو
@@ -793,7 +795,8 @@ function render() {
   else if (tab === 'notes') h += viewNotes();
   else if (tab === 'done') h += viewDone();
   else if (tab === 'team') h += viewTeam();
-  else if (tab === 'log') h += viewLog();
+  else if (tab === 'log') h += role === 'manager' ? '' : viewLog();
+  else if (tab === 'follow') h += data ? viewFollow() : '';
   else if (tab === 'progress') h += viewProgress();
   else if (tab === 'salla') h += me.role === 'admin' && !viewAs ? viewSalla() : '';
   else if (tab.startsWith('s:')) h += viewSheet(tab.slice(2));
@@ -886,7 +889,7 @@ function render() {
   hyperBind();
   document.querySelectorAll('#docform textarea, #hyp textarea').forEach(ta => { autoH(ta); ta.oninput = () => autoH(ta); ta.onchange = () => docSave(ta); });
   document.querySelectorAll('[data-eye]').forEach(el => el.onclick = () => { viewAs = el.dataset.eye; tab = 'mine'; render(); scrollTo(0, 0); });
-  bindLog();
+  bindLog(); bindFollow();
   if (me && /^(s:|d:|r:|v:)?[a-z_:]+/.test(tab)) beatTabs[tab.replace(/^([drv]):.*$/, '$1:')] = 1;
 }
 /* ---------- 📄 التابات زي الشيت بالظبط ---------- */
@@ -1947,6 +1950,32 @@ function viewProgress() {
   }
   return h + '</div>';
 }
+/* ---------- 📋 المتابعة: لوحة أحمد سلام (زي «ملف المتابعة» في الشيتات) — صف لكل منتج وحالة كل مرحلة ---------- */
+const fu = { q: '', cat: '', st: 'work' };
+const fCls = v => { v = String(v || '').trim(); return !v ? 'n' : /^(تم|موافق|معتمد|✅|نعم)/.test(v) || /^✅/.test(v) ? 'g' : /تعديل|مرفوض|🔁|⛔|لا$/.test(v) ? 'r' : 'y'; };
+const fCell = (v, u) => { const t = String(v || '').trim(); const x = `<span class="fc ${fCls(t)}">${esc(t || '—')}</span>`; return u ? `<a href="${esc(u)}" target="_blank" rel="noopener">${x}</a>` : x; };
+function viewFollow() {
+  const all = (data.products || []).filter(p => !/مرفوض/.test(p.approve || ''));
+  const cats = [...new Set(all.map(p => String(p.cat || '').split('›')[0].trim()).filter(Boolean))];
+  const late = p => isLate(p), ok = p => /معتمد/.test(p.approve || '');
+  const ST = { work: ['شغال', p => !ok(p)], late: ['⏰ متأخر', late], ready: ['جاهز للاعتماد', p => !ok(p) && /✅|جاهز/.test(p.ready || '')], done: ['اتعمد', ok], all: ['الكل', () => true] };
+  const q = fu.q.trim().toLowerCase();
+  const L = all.filter(ST[fu.st][1]).filter(p => !fu.cat || String(p.cat || '').startsWith(fu.cat)).filter(p => !q || (p.sku + ' ' + p.name).toLowerCase().includes(q))
+    .sort((a, b) => fu.st === 'done' ? String(a.sku).localeCompare(String(b.sku)) : (a.since || 9e15) - (b.since || 9e15));
+  let h = '<h1>📋 المتابعة</h1><p class="sub">كل منتج في سطر، وحالة كل واحد في الفريق عليه — زي ملف المتابعة بالظبط، بس بيتحدّث لحظيًا. اضغط على أي حالة تفتح الملف بتاعها.</p>';
+  h += '<div class="cps"><span class="k">عرض</span>' + Object.keys(ST).map(k => `<button class="cp ${fu.st === k ? 'on' : ''}" data-fst="${k}">${ST[k][0]} <small>${all.filter(ST[k][1]).length}</small></button>`).join('') + '</div>';
+  h += '<div class="cps"><span class="k">القسم</span>' + [['', 'الكل']].concat(cats.map(c => [c, c])).map(([c, n]) => `<button class="cp ${fu.cat === c ? 'on' : ''}" data-fcat="${esc(c)}">${esc(n)}</button>`).join('') + `<input id="ffq" class="fqi" placeholder="🔍 دوّر بالاسم أو الـ SKU" value="${esc(fu.q)}"></div>`;
+  h += `<div class="card ftw"><table class="ft"><thead><tr><th>المنتج</th><th>السيو</th><th>مراجعة عبدالله</th><th>الوصف</th><th>الصور</th><th>المتجر</th><th>الاعتماد</th><th>واقف فين</th><th>من</th><th>السعر</th><th>الربح</th></tr></thead><tbody>`;
+  h += L.map(p => { const lk = p.links || {}, w = p.since ? Date.now() - p.since : 0, lt = late(p); return `<tr class="${lt ? 'late' : ''}"><td class="fn"><b>${esc(p.name)}</b><div class="k">${esc(p.sku)} • ${esc(String(p.cat || '').split('›').pop().trim())}</div></td>
+    <td>${fCell(p.seoSt, lk.seoDoc)}</td><td>${fCell(p.review, lk.seoDoc)}</td><td>${fCell(p.descSt, lk.descDoc)}</td><td>${fCell(p.imgSt, lk.images)}</td><td>${fCell(p.dinSt || p.decision, lk.store || lk.rehab)}</td><td>${fCell(p.approve, lk.final)}</td>
+    <td class="fw">${esc(ok(p) ? '✓ خلص' : p.where || '')}</td><td class="${lt ? 'fl' : 'k'}">${!ok(p) && w ? fmtWait(w) : ''}</td><td>${esc(p.price || '')}${p.before && p.before !== p.price ? `<div class="k"><s>${esc(p.before)}</s></div>` : ''}</td><td style="color:${Number(p.profit) < 0 ? 'var(--bad)' : 'inherit'}">${esc(p.profit || '')}</td></tr>`; }).join('') || '<tr><td colspan="11" class="k" style="padding:14px">مفيش منتجات هنا</td></tr>';
+  return h + '</tbody></table></div>';
+}
+function bindFollow() {
+  document.querySelectorAll('[data-fst]').forEach(b => b.onclick = () => { fu.st = b.dataset.fst; render(); });
+  document.querySelectorAll('[data-fcat]').forEach(b => b.onclick = () => { fu.cat = b.dataset.fcat; render(); });
+  const i = $('#ffq'); if (i) i.oninput = () => { fu.q = i.value; clearTimeout(i._t); i._t = setTimeout(() => { const pos = i.selectionStart; render(); const j = $('#ffq'); if (j) { j.focus(); j.setSelectionRange(pos, pos); } }, 350); };
+}
 /* ---------- 🟢 الحضور: مين فاتح التطبيق وقعد قد إيه ← requests/_on_<email>_<يوم> (وثيقة لكل واحد في اليوم) ---------- */
 const cairoDay = t => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date(t));
 let beatSid = '', beatA = 0, beatLast = 0, beatTabs = {}, beatT = null;
@@ -1990,14 +2019,15 @@ const tabName = k => TABN[k] || (/^s:/.test(k) ? ((tabIndex.find(t => 's:' + t.k
 const nameOfSku = s => { if (!data) return ''; const p = (data.products || []).find(x => x.sku === s); if (p) return p.name; const r = (data.requests || []).find(x => x.code === s); return r ? r.name : ''; };
 function viewTeam() {
   const today = cairoDay(Date.now()), P = (data && data.products) || [];
-  let h = '<h1>👥 الفريق دلوقتي</h1><p class="sub">مين فاتح التطبيق، قعد قد إيه النهارده، وعليه إيه بالظبط — بيتحدّث لوحده</p>' + (data ? statsBlock() : '') + '<div class="cards" style="margin-top:14px">';
+  const spy = (viewAs || me.role) !== 'manager';   /* أحمد سلام: الشغل بس — من غير مين دخل وقعد قد إيه */
+  let h = `<h1>👥 الفريق دلوقتي</h1><p class="sub">${spy ? 'مين فاتح التطبيق، قعد قد إيه النهارده، و' : 'كل واحد '}عليه إيه بالظبط وواقف من إمتى — بيتحدّث لوحده</p>` + (data ? statsBlock() : '') + '<div class="cards" style="margin-top:14px">';
   WORKERS.forEach(w => {
     const T = tasksFor(w), S = sessFor(w, today), last = lastSeenOf(w), on = last && Date.now() - last < 5 * 60e3, acts = actsOf(w, today);
-    h += `<div class="card tm"><div class="row"><div><div class="t" style="font-weight:700"><span class="dot ${on ? 'on' : ''}"></span>${esc(NAMES[w])}</div><div class="k">${esc(ROLES[w])}</div></div><span class="spacer"></span><div style="font-size:26px;font-weight:700;color:${T.length ? 'var(--gold)' : 'var(--ok)'}">${T.length || '✓'}</div></div>
-      <div class="tmi"><span>${on ? '🟢 <b>فاتح دلوقتي</b>' : last ? '⚪ آخر ظهور <b>' + ago(last) + '</b>' : '⚪ <b>ما فتحش</b> من ساعة ما التسجيل اشتغل'}</span><span>⏱ النهارده: <b>${S.length ? fmtDur(dur(S)) : '—'}</b>${S.length ? ' (' + S.length + ' مرة)' : ''}</span><span>✏️ عمل النهارده: <b>${acts.length}</b></span><span style="color:${pushSt[w] ? 'var(--ok)' : 'var(--bad)'}">${pushSt[w] ? '🔔 الإشعارات شغالة' : '🔕 الإشعارات مقفولة'}</span></div>`;
+    h += `<div class="card tm"><div class="row"><div><div class="t" style="font-weight:700">${spy ? `<span class="dot ${on ? 'on' : ''}"></span>` : ''}${esc(NAMES[w])}</div><div class="k">${esc(ROLES[w])}</div></div><span class="spacer"></span><div style="font-size:26px;font-weight:700;color:${T.length ? 'var(--gold)' : 'var(--ok)'}">${T.length || '✓'}</div></div>
+      <div class="tmi">${spy ? `<span>${on ? '🟢 <b>فاتح دلوقتي</b>' : last ? '⚪ آخر ظهور <b>' + ago(last) + '</b>' : '⚪ <b>ما فتحش</b> من ساعة ما التسجيل اشتغل'}</span><span>⏱ النهارده: <b>${S.length ? fmtDur(dur(S)) : '—'}</b>${S.length ? ' (' + S.length + ' مرة)' : ''}</span><span>✏️ عمل النهارده: <b>${acts.length}</b></span>` : ''}<span style="color:${pushSt[w] ? 'var(--ok)' : 'var(--bad)'}">${pushSt[w] ? '🔔 الإشعارات شغالة' : '🔕 الإشعارات مقفولة'}</span></div>`;
     if (T.length) h += '<ul>' + T.slice(0, 8).map(t => { const sku = String(t.meta || '').split(' • ')[0], p = t.kind === 'prod' ? P.find(x => x.sku === sku) : null, wt = p && p.since ? Date.now() - p.since : 0; return `<li><span>${esc(t.title)} — <b>${esc(t.name)}</b> <span class="k">${esc(sku)}</span></span>${wt ? `<span class="w ${wt > 2 * 864e5 ? 'late' : ''}">واقف ${fmtWait(wt)}</span>` : ''}</li>`; }).join('') + (T.length > 8 ? `<li class="k">+ ${T.length - 8} كمان</li>` : '') + '</ul>';
     else h += '<div class="k" style="margin-top:8px">مفيش حاجة مستنياه دلوقتي ✓</div>';
-    h += `<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button class="go soft" data-eye="${w}">👁 شوف بعينه</button><button class="go soft" data-logwho="${w}">🕓 اللوج بتاعه</button></div></div>`;
+    h += `<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button class="go soft" data-eye="${w}">👁 شوف بعينه</button>${spy ? `<button class="go soft" data-logwho="${w}">🕓 اللوج بتاعه</button>` : ''}</div></div>`;
   });
   return h + '</div>';
 }
@@ -2552,7 +2582,7 @@ onAuthStateChanged(auth, async u => {
   if (unsubIdx) unsubIdx();
   unsubIdx = onSnapshot(doc(db, 'board', 'tabs'), s => { if (!s.exists()) return; try { tabIndex = JSON.parse(s.data().json); } catch (e) { return; } render(); });
   onSnapshot(doc(db, 'board', 'log'), s => { try { plog = s.exists() ? JSON.parse(s.data().json).items || [] : []; } catch (e) {} if (tab.startsWith('v:log:') || tab === 'log' || tab === 'team') render(); }, () => {});
-  startBeat(); if (BOSS(me.role)) watchSeen();
+  startBeat(); if (['admin', 'owner'].includes(me.role)) watchSeen();
   onSnapshot(doc(db, 'board', 'push'), s => { try { pushSt = s.exists() ? JSON.parse(s.data().json) : {}; } catch (e) {} if (tab === 'team') render(); }, () => {});
   unsubNotes = onSnapshot(doc(db, 'board', 'notes'), s => {
     try { notes = s.exists() ? (JSON.parse(s.data().json).items || []) : []; } catch (e) { return; }
