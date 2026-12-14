@@ -166,7 +166,8 @@ table.sheet{border-collapse:separate;border-spacing:0;font-size:12.5px;min-width
 .echips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.chip{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:20px;padding:4px 10px;cursor:pointer}
 #toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#22180c;color:#fff8ee;padding:10px 16px;border-radius:10px;opacity:0;transition:opacity .2s;z-index:60;pointer-events:none}#toast.show{opacity:1}
 .sheet td.empty{text-align:center;color:var(--muted);padding:20px}
-.acts{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:flex-end}.nbox{margin-top:8px;padding:10px 12px;border-radius:10px;background:#d9443314;border-inline-start:4px solid var(--bad);color:var(--ink);font-size:14.5px;line-height:1.6;white-space:pre-wrap}
+.acts{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:flex-end}.ordl{display:flex;flex-direction:column;gap:8px}.ordr{display:flex;align-items:center;gap:10px;padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--card);cursor:grab}.ordr img{width:72px;height:72px;object-fit:cover;border-radius:8px}.ordr .on{min-width:28px;text-align:center;font-size:18px;color:var(--gold)}.ordr .ob{display:flex;gap:6px;flex-wrap:wrap;margin-inline-start:auto}.ordr .ob .go{padding:8px 10px}
+.ntbox{margin-top:8px;padding:10px 12px;border-radius:10px;background:#d9443314;border-inline-start:4px solid var(--bad);color:var(--ink);font-size:14.5px;line-height:1.6;white-space:pre-wrap}
 .card.task.col{flex-direction:column;align-items:stretch;gap:10px}.card.task.col .acts{justify-content:flex-start}.card.task.col .m{white-space:normal}.go.soft{background:transparent;color:var(--ink);border:1px solid var(--line)}.go.wait{background:transparent;color:var(--muted);border:1px dashed var(--line)}button.go{border:0;cursor:pointer;font:inherit;font-weight:700}button.go.soft{border:1px solid var(--line)}
 .gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px}
 @media (max-width:520px){.gal{grid-template-columns:repeat(2,1fr);gap:10px}}
@@ -332,7 +333,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '131';
+const APP_V = '132';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 const verCheck = () => fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t) && !document.querySelector('textarea:focus,input:focus')) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -709,6 +710,21 @@ function workBtns(p, role) {   // أزرار شغل المنتج — كلها ب
   return b.length ? `<div class="wbs">${b.join('')}</div>` : '';
 }
 const views = {}, viewSubs = {}, viewAsked = {};
+const ordUi = { sku: '', ids: [] }, ordPend = {};
+function bindOrder() {
+  document.querySelectorAll('[data-ord]').forEach(b => b.onclick = () => { const s = b.dataset.ord; try { ordUi.ids = JSON.parse(gals[s].gal || '[]').map(x => x.id); } catch (e) { return; } ordUi.sku = s; render(); });
+  const mv = (i, j) => { const a = ordUi.ids; if (j < 0 || j >= a.length) return; const [x] = a.splice(i, 1); a.splice(j, 0, x); const y = scrollY; render(); scrollTo(0, y); };
+  document.querySelectorAll('[data-omv]').forEach(b => b.onclick = () => { const [i, d] = b.dataset.omv.split('|'); mv(+i, d === 'top' ? 0 : +i + +d); });
+  let from = -1;
+  document.querySelectorAll('.ordr').forEach(el => { el.ondragstart = () => { from = +el.dataset.oi; }; el.ondragover = e => e.preventDefault(); el.ondrop = e => { e.preventDefault(); if (from >= 0) mv(from, +el.dataset.oi); from = -1; }; });
+  const x = $('#ordX'); if (x) x.onclick = () => { ordUi.sku = ''; render(); };
+  const sv = $('#ordSave'); if (sv) sv.onclick = async () => {
+    sv.disabled = true; const sku = ordUi.sku, ids = ordUi.ids.slice();
+    try { await addDoc(collection(db, 'edits'), { tab: 'view', row: 0, col: 0, old: '', value: JSON.stringify({ sku, kind: 'order', ids }), sig: '[]', by: me.email, at: new Date().toISOString(), status: 'pending' }); ordPend[sku] = { t: Date.now(), at: new Date().toISOString() }; ordUi.sku = ''; toast('⏳ الترتيب بيتسجل في فولدر الصور…'); }
+    catch (e) { sv.disabled = false; toast('مقدرتش أحفظ: ' + (e.code || e.message)); }
+    render();
+  };
+}
 function watchView(id) {
   if (viewSubs[id]) return;
   viewSubs[id] = onSnapshot(doc(db, 'thumbs', 'view_' + id), d => { views[id] = d.exists() ? d.data() : { none: 1 }; if (tab === 'v:' + id.replace(/_(desc|seo|final)$/, '') || tab.startsWith('v:') && tab.endsWith(':' + id.split('_').slice(0, -1).join('_'))) { const y = scrollY; render(); scrollTo(0, y); } }, () => { views[id] = { err: 1 }; });
@@ -736,7 +752,13 @@ function viewFile() {
     const imgs = gals[sku] ? JSON.parse(gals[sku].gal || '[]') : [];
     if (!imgs.length && gals[sku] && !+gals[sku].n) return h + `<div class="card empty"><div class="big">📭</div>لسه مفيش صور في فولدر المنتج${url ? ` — <a href="${esc(url)}" target="_blank" rel="noopener">افتح الفولدر ↗</a>` : ''}</div>`;
     if (!imgs.length) { askView(sku, 'imgs'); return h + `<div class="card empty"><div class="spin"></div>⏳ بنجهّز الصور… (أقل من دقيقة)${url ? '' : '<br>مفيش فولدر صور للمنتج لسه'}</div>`; }
-    return h + `<div class="card"><div class="gal">${imgs.map((x, i) => `<figure class="gf${i === 0 ? ' big' : ''}"><img src="${x.src}" alt="" title="${esc(x.n || '')}"><figcaption>${i === 0 ? '⭐ ' : ''}${esc(String(x.n || i + 1).replace(/\.[a-z]+$/i, ''))}</figcaption></figure>`).join('')}</div><div class="k" style="margin-top:6px">📸 ${gals[sku].n} صورة — الكبيرة هي رقم 1 (الرئيسية)</div></div>`;
+    const canOrd = ['designer', 'abuali', 'admin'].includes(viewAs || me.role) && me.role !== 'owner' && imgs.every(x => x.id);
+    const pend = ordPend[sku] && Date.now() - ordPend[sku].t < 5 * 60e3 && gals[sku].at <= ordPend[sku].at ? ordPend[sku] : null;
+    if (ordUi.sku === sku) {   /* ↕️ ترتيب الصور: بالأسهم (والسحب على الكمبيوتر) ← الفولدر بيتسمّى 1، 2، 3 بنفس الترتيب */
+      const byId = {}; imgs.forEach(x => byId[x.id] = x);
+      return h + `<div class="card"><h2 style="margin-top:0">↕️ رتّب الصور</h2><p class="sub">حرّك الصور بالأسهم (أو اسحبها على الكمبيوتر). الأولى ⭐ هي الصورة الرئيسية على المتجر. لما تخلص دوس «احفظ الترتيب» — الصور في الفولدر هتتسمّى 1، 2، 3… بنفس الترتيب.</p><div class="ordl">${ordUi.ids.map((id, i) => `<div class="ordr" draggable="true" data-oi="${i}"><b class="on">${i === 0 ? '⭐' : i + 1}</b><img src="${byId[id].src}" alt=""><span class="ob"><button class="go soft" data-omv="${i}|-1" ${i === 0 ? 'disabled' : ''}>⬆️</button><button class="go soft" data-omv="${i}|1" ${i === ordUi.ids.length - 1 ? 'disabled' : ''}>⬇️</button>${i ? `<button class="go soft" data-omv="${i}|top">⭐ خليها الأولى</button>` : ''}</span></div>`).join('')}</div>${+gals[sku].n > imgs.length ? `<div class="k" style="margin:8px 0">في الفولدر ${gals[sku].n} صورة — اللي مش ظاهرة هنا هتفضل بعد دول بنفس ترتيبها</div>` : ''}<div class="row2" style="margin-top:12px;gap:8px"><button class="go" id="ordSave">💾 احفظ الترتيب</button><button class="go soft" id="ordX">إلغاء</button></div></div>`;
+    }
+    return h + `<div class="card">${pend ? '<div class="dst" style="margin-bottom:10px">⏳ الترتيب الجديد بيتسجل في الفولدر… (أقل من دقيقة)</div>' : ''}${canOrd && !pend && imgs.length > 1 ? `<button class="go" data-ord="${esc(sku)}" style="margin-bottom:12px">↕️ رتّب الصور</button>` : ''}<div class="gal">${imgs.map((x, i) => `<figure class="gf${i === 0 ? ' big' : ''}"><img src="${x.src}" alt="" title="${esc(x.n || '')}"><figcaption>${i === 0 ? '⭐ ' : ''}${esc(String(x.n || i + 1).replace(/\.[a-z]+$/i, ''))}</figcaption></figure>`).join('')}</div><div class="k" style="margin-top:6px">📸 ${gals[sku].n} صورة — الكبيرة هي رقم 1 (الرئيسية)</div></div>`;
   }
   if (!url) return h + '<div class="card empty">الملف ده لسه متعملش</div>';
   const id = sku + '_' + k; watchView(id);
@@ -896,7 +918,7 @@ function render() {
   hyperBind();
   document.querySelectorAll('#docform textarea, #hyp textarea').forEach(ta => { autoH(ta); ta.oninput = () => autoH(ta); ta.onchange = () => docSave(ta); });
   document.querySelectorAll('[data-eye]').forEach(el => el.onclick = () => { viewAs = el.dataset.eye; tab = 'mine'; render(); scrollTo(0, 0); });
-  bindLog(); bindFollow();
+  bindLog(); bindFollow(); bindOrder();
   if (me && /^(s:|d:|r:|v:)?[a-z_:]+/.test(tab)) beatTabs[tab.replace(/^([drv]):.*$/, '$1:')] = 1;
 }
 /* ---------- 📄 التابات زي الشيت بالظبط ---------- */
@@ -1171,7 +1193,7 @@ function viewMine(role, T) {
       const acts = (t.acts || []).map(actHtml).join('')
         + ((t.edit || []).length ? `<details class="edt" style="flex-basis:100%"${t.edit.some(a => { const sh = sheets[a.tab], pe = sh && myEdits[a.tab + '|' + a.row + '|' + sh.colIdx[a.i]]; return pe && pe.status !== 'applied'; }) ? ' open' : ''}><summary class="go soft" style="display:inline-block;cursor:pointer;list-style:none">✏️ عدّل الاسم / الوزن / الأسعار</summary><div class="acts" style="margin-top:8px">${t.edit.map(actHtml).join('')}</div></details>` : '')
         + (t.delrows ? `<button class="go soft" data-delrows="${t.delrows.join(',')}">🗑️ امسح ${t.delrows.length === 1 ? 'الصف الفاضي' : 'الـ ' + t.delrows.length + ' صفوف الفاضية'}</button>` : '');
-      h += `<div class="card task${t.acts || t.find || t.rv || t.apv || t.price || t.catPick || t.nid ? ' col' : ''}${t.sugg || t.nid ? ' wide' : ''}${t.tone ? ' tone-' + t.tone : ''}"><div class="what"><div class="t">${esc(t.name || '—')}</div><div class="m">${esc(t.meta)}${t.warn ? ` <span style="color:var(--bad)">${esc(t.warn)}</span>` : ''}</div>${t.ntext ? `<div class="nbox">📝 ${esc(t.ntext)}</div>` : ''}${t.note ? `<div class="m" style="color:var(--bad)">ناقص: ${esc(t.note)}</div>` : ''}${t.hint && !t.title.includes(t.hint) ? `<div class="m hint">${esc(t.hint)}</div>` : ''}</div><div class="acts">`
+      h += `<div class="card task${t.acts || t.find || t.rv || t.apv || t.price || t.catPick || t.nid ? ' col' : ''}${t.sugg || t.nid ? ' wide' : ''}${t.tone ? ' tone-' + t.tone : ''}"><div class="what"><div class="t">${esc(t.name || '—')}</div><div class="m">${esc(t.meta)}${t.warn ? ` <span style="color:var(--bad)">${esc(t.warn)}</span>` : ''}</div>${t.ntext ? `<div class="ntbox">📝 ${esc(t.ntext)}</div>` : ''}${t.note ? `<div class="m" style="color:var(--bad)">ناقص: ${esc(t.note)}</div>` : ''}${t.hint && !t.title.includes(t.hint) ? `<div class="m hint">${esc(t.hint)}</div>` : ''}</div><div class="acts">`
         + (t.links && t.links.some(l => l[0]) ? `<span class="links" style="margin:0;flex-basis:100%">${t.links.map(l => link(l[0], l[1])).join('')}</span>` : '')
         + ((t.vfs || []).length ? `<span style="display:flex;gap:6px;flex-wrap:wrap;flex-basis:100%">${t.vfs.map(v => `<button class="go soft" data-vf="${esc(v[0])}">${esc(v[1])}</button>`).join('')}</span>` : '')
         + (t.rev ? `<span class="links" style="margin:0;flex-basis:100%">${link(t.rev.final, '📋 الصفحة الجاهزة')}${link(t.rev.descDoc, '✍️ الوصف')}${link(t.rev.seoDoc, '🔎 السيو')}${link(t.rev.images, '📸 الصور')}${link(t.rev.store, '🏪 على المتجر')}</span>` : '')
