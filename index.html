@@ -331,7 +331,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '128';
+const APP_V = '129';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 const verCheck = () => fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t) && !document.querySelector('textarea:focus,input:focus')) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -1957,18 +1957,22 @@ const fCell = (v, u) => { const t = String(v || '').trim(); const x = `<span cla
 function viewFollow() {
   const all = (data.products || []).filter(p => !/مرفوض/.test(p.approve || ''));
   const cats = [...new Set(all.map(p => String(p.cat || '').split('›')[0].trim()).filter(Boolean))];
-  const late = p => isLate(p), ok = p => /معتمد/.test(p.approve || '');
-  const ST = { work: ['شغال', p => !ok(p)], late: ['⏰ متأخر', late], ready: ['جاهز للاعتماد', p => !ok(p) && /✅|جاهز/.test(p.ready || '')], done: ['اتعمد', ok], all: ['الكل', () => true] };
+  const mgr = (viewAs || me.role) === 'manager';   /* أحمد سلام: الفريق بس — من غير أسعار ولا ربح ولا أبو علي */
+  const tDone = p => STAGES.slice(0, 4).every(x => x[1](p)), ok = p => mgr ? tDone(p) : /معتمد/.test(p.approve || '');
+  const late = p => mgr ? !tDone(p) && p.since && Date.now() - p.since > 2 * 864e5 : isLate(p);
+  const ST = mgr ? { work: ['شغال', p => !tDone(p)], late: ['⏰ متأخر', late], done: ['الفريق خلّصه', tDone], all: ['الكل', () => true] }
+    : { work: ['شغال', p => !ok(p)], late: ['⏰ متأخر', late], ready: ['جاهز للاعتماد', p => !ok(p) && /✅|جاهز/.test(p.ready || '')], done: ['اتعمد', ok], all: ['الكل', () => true] };
+  if (!ST[fu.st]) fu.st = 'work';
   const q = fu.q.trim().toLowerCase();
   const L = all.filter(ST[fu.st][1]).filter(p => !fu.cat || String(p.cat || '').startsWith(fu.cat)).filter(p => !q || (p.sku + ' ' + p.name).toLowerCase().includes(q))
     .sort((a, b) => fu.st === 'done' ? String(a.sku).localeCompare(String(b.sku)) : (a.since || 9e15) - (b.since || 9e15));
   let h = '<h1>📋 المتابعة</h1><p class="sub">كل منتج في سطر، وحالة كل واحد في الفريق عليه — زي ملف المتابعة بالظبط، بس بيتحدّث لحظيًا. اضغط على أي حالة تفتح الملف بتاعها.</p>';
   h += '<div class="cps"><span class="k">عرض</span>' + Object.keys(ST).map(k => `<button class="cp ${fu.st === k ? 'on' : ''}" data-fst="${k}">${ST[k][0]} <small>${all.filter(ST[k][1]).length}</small></button>`).join('') + '</div>';
   h += '<div class="cps"><span class="k">القسم</span>' + [['', 'الكل']].concat(cats.map(c => [c, c])).map(([c, n]) => `<button class="cp ${fu.cat === c ? 'on' : ''}" data-fcat="${esc(c)}">${esc(n)}</button>`).join('') + `<input id="ffq" class="fqi" placeholder="🔍 دوّر بالاسم أو الـ SKU" value="${esc(fu.q)}"></div>`;
-  h += `<div class="card ftw"><table class="ft"><thead><tr><th>المنتج</th><th>السيو</th><th>مراجعة عبدالله</th><th>الوصف</th><th>الصور</th><th>المتجر</th><th>الاعتماد</th><th>واقف فين</th><th>من</th><th>السعر</th><th>الربح</th></tr></thead><tbody>`;
+  h += `<div class="card ftw"><table class="ft"><thead><tr><th>المنتج</th><th>السيو</th><th>مراجعة عبدالله</th><th>الوصف</th><th>الصور</th><th>المتجر</th>${mgr ? '' : '<th>الاعتماد</th>'}<th>واقف فين</th><th>من</th>${mgr ? '' : '<th>السعر</th><th>الربح</th>'}</tr></thead><tbody>`;
   h += L.map(p => { const lk = p.links || {}, w = p.since ? Date.now() - p.since : 0, lt = late(p); return `<tr class="${lt ? 'late' : ''}"><td class="fn"><b>${esc(p.name)}</b><div class="k">${esc(p.sku)} • ${esc(String(p.cat || '').split('›').pop().trim())}</div></td>
-    <td>${fCell(p.seoSt, lk.seoDoc)}</td><td>${fCell(p.review, lk.seoDoc)}</td><td>${fCell(p.descSt, lk.descDoc)}</td><td>${fCell(p.imgSt, lk.images)}</td><td>${fCell(p.dinSt || p.decision, lk.store || lk.rehab)}</td><td>${fCell(p.approve, lk.final)}</td>
-    <td class="fw">${esc(ok(p) ? '✓ خلص' : p.where || '')}</td><td class="${lt ? 'fl' : 'k'}">${!ok(p) && w ? fmtWait(w) : ''}</td><td>${esc(p.price || '')}${p.before && p.before !== p.price ? `<div class="k"><s>${esc(p.before)}</s></div>` : ''}</td><td style="color:${Number(p.profit) < 0 ? 'var(--bad)' : 'inherit'}">${esc(p.profit || '')}</td></tr>`; }).join('') || '<tr><td colspan="11" class="k" style="padding:14px">مفيش منتجات هنا</td></tr>';
+    <td>${fCell(p.seoSt, lk.seoDoc)}</td><td>${fCell(p.review, lk.seoDoc)}</td><td>${fCell(p.descSt, lk.descDoc)}</td><td>${fCell(p.imgSt, lk.images)}</td><td>${fCell(p.dinSt || p.decision, lk.store || lk.rehab)}</td>${mgr ? '' : `<td>${fCell(p.approve, lk.final)}</td>`}
+    <td class="fw">${esc(ok(p) ? (mgr ? '✓ الفريق خلّصه' : '✓ خلص') : (mgr ? String(p.where || '').replace(/\s*أبو علي[^،]*$/, '').trim() : p.where || ''))}</td><td class="${lt ? 'fl' : 'k'}">${!ok(p) && w ? fmtWait(w) : ''}</td>${mgr ? '' : `<td>${esc(p.price || '')}${p.before && p.before !== p.price ? `<div class="k"><s>${esc(p.before)}</s></div>` : ''}</td><td style="color:${Number(p.profit) < 0 ? 'var(--bad)' : 'inherit'}">${esc(p.profit || '')}</td>`}</tr>`; }).join('') || `<tr><td colspan="${mgr ? 8 : 11}" class="k" style="padding:14px">مفيش منتجات هنا</td></tr>`;
   return h + '</tbody></table></div>';
 }
 function bindFollow() {
@@ -2021,7 +2025,7 @@ function viewTeam() {
   const today = cairoDay(Date.now()), P = (data && data.products) || [];
   const spy = (viewAs || me.role) !== 'manager';   /* أحمد سلام: الشغل بس — من غير مين دخل وقعد قد إيه */
   let h = `<h1>👥 الفريق دلوقتي</h1><p class="sub">${spy ? 'مين فاتح التطبيق، قعد قد إيه النهارده، و' : 'كل واحد '}عليه إيه بالظبط وواقف من إمتى — بيتحدّث لوحده</p>` + (data ? statsBlock() : '') + '<div class="cards" style="margin-top:14px">';
-  WORKERS.forEach(w => {
+  WORKERS.filter(w => spy || w !== 'abuali').forEach(w => {
     const T = tasksFor(w), S = sessFor(w, today), last = lastSeenOf(w), on = last && Date.now() - last < 5 * 60e3, acts = actsOf(w, today);
     h += `<div class="card tm"><div class="row"><div><div class="t" style="font-weight:700">${spy ? `<span class="dot ${on ? 'on' : ''}"></span>` : ''}${esc(NAMES[w])}</div><div class="k">${esc(ROLES[w])}</div></div><span class="spacer"></span><div style="font-size:26px;font-weight:700;color:${T.length ? 'var(--gold)' : 'var(--ok)'}">${T.length || '✓'}</div></div>
       <div class="tmi">${spy ? `<span>${on ? '🟢 <b>فاتح دلوقتي</b>' : last ? '⚪ آخر ظهور <b>' + ago(last) + '</b>' : '⚪ <b>ما فتحش</b> من ساعة ما التسجيل اشتغل'}</span><span>⏱ النهارده: <b>${S.length ? fmtDur(dur(S)) : '—'}</b>${S.length ? ' (' + S.length + ' مرة)' : ''}</span><span>✏️ عمل النهارده: <b>${acts.length}</b></span>` : ''}<span style="color:${pushSt[w] ? 'var(--ok)' : 'var(--bad)'}">${pushSt[w] ? '🔔 الإشعارات شغالة' : '🔕 الإشعارات مقفولة'}</span></div>`;
