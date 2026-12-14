@@ -333,7 +333,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '132';
+const APP_V = '133';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 const verCheck = () => fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t) && !document.querySelector('textarea:focus,input:focus')) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -709,6 +709,20 @@ function workBtns(p, role) {   // أزرار شغل المنتج — كلها ب
   if (p.links && p.links.store) b.push(`<a class="wb" href="${esc(p.links.store)}" target="_blank" rel="noopener">🛒 على المتجر ↗</a>`);
   return b.length ? `<div class="wbs">${b.join('')}</div>` : '';
 }
+let navPop = false;
+function navSync() {
+  const st = { tab, va: viewAs || '' }, cur = history.state;
+  if (navPop) { navPop = false; return; }
+  if (!cur || cur.tab == null) { try { history.replaceState(st, ''); } catch (e) {} return; }
+  if (cur.lb) return;
+  if (cur.tab !== st.tab || (cur.va || '') !== st.va) { st.prev = cur.tab; try { history.pushState(st, ''); } catch (e) {} }
+}
+window.addEventListener('popstate', e => {
+  const lb = document.querySelector('.lbx'); if (lb) { lb.remove(); return; }   /* الصورة المكبّرة مفتوحة ← تتقفل بس */
+  const s = e.state; if (!s || s.tab == null || !me) return;
+  if (s.tab === tab && (s.va || '') === (viewAs || '')) return;
+  navPop = true; tab = s.tab; if (BOSS(me.role)) viewAs = s.va || ''; render(); if (tab === 'prods') renderList(); scrollTo(0, 0);
+});
 const views = {}, viewSubs = {}, viewAsked = {};
 const ordUi = { sku: '', ids: [] }, ordPend = {};
 function bindOrder() {
@@ -911,7 +925,7 @@ function render() {
   clearTimeout(window.__ntf); window.__ntf = setTimeout(notifyCheck, 800);
   document.querySelectorAll('input[data-up]').forEach(inp => inp.onchange = () => { const fs = [...inp.files]; if (fs.length) uploadImages(inp.dataset.up, fs); });
   if (document.querySelector('input[data-up]')) { watchUps(); if (!unsubThumbs) unsubThumbs = onSnapshot(query(collection(db, 'thumbs'), where('img', '>', '')), s => { const m = {}; s.docs.forEach(d => { const x = d.data(); m[x.sku || d.id] = x; }); thumbs = m; if (tab === 'mine' || (tab === 'approve' && !apvEdit)) render(); }, () => {}); }
-  const bk = $('#docback'); if (bk) bk.onclick = () => { tab = lastMain || 'mine'; render(); scrollTo(0, 0); };
+  const bk = $('#docback'); if (bk) bk.onclick = () => { if (history.state && history.state.prev === (lastMain || 'mine')) return history.back(); tab = lastMain || 'mine'; render(); scrollTo(0, 0); };
   document.querySelectorAll('[data-rv]').forEach(b => b.onclick = () => { tab = 'r:' + b.dataset.rv; render(); scrollTo(0, 0); });
   document.querySelectorAll('[data-apv]').forEach(b => b.onclick = () => openApv(b.dataset.apv));
   bindReview(); bindApprove(); if (tab === 'approve' || tab === 'edit') bindCommon($('#view'));
@@ -919,6 +933,7 @@ function render() {
   document.querySelectorAll('#docform textarea, #hyp textarea').forEach(ta => { autoH(ta); ta.oninput = () => autoH(ta); ta.onchange = () => docSave(ta); });
   document.querySelectorAll('[data-eye]').forEach(el => el.onclick = () => { viewAs = el.dataset.eye; tab = 'mine'; render(); scrollTo(0, 0); });
   bindLog(); bindFollow(); bindOrder();
+  navSync();   /* ⬅️ زرار الرجوع في الموبايل/المتصفح بيرجع للشاشة اللي قبلها جوه التطبيق بدل ما يخرج منه */
   if (me && /^(s:|d:|r:|v:)?[a-z_:]+/.test(tab)) beatTabs[tab.replace(/^([drv]):.*$/, '$1:')] = 1;
 }
 /* ---------- 📄 التابات زي الشيت بالظبط ---------- */
@@ -2548,8 +2563,8 @@ function bindApprove() {
     const [sku, k] = im.dataset.lb.split('|'), g = gals[sku]; let L = []; try { L = JSON.parse(g.gal); } catch (e) {} let i = +k;
     const box = document.createElement('div'); box.className = 'lbx';
     const show = () => { box.innerHTML = `<img src="${L[i].src}" alt=""><div style="display:flex;gap:14px;align-items:center"><button class="go soft" data-n="-1">→</button><span style="color:#fff">${i + 1} / ${L.length}</span><button class="go soft" data-n="1">←</button><a href="https://drive.google.com/file/d/${L[i].id}/view" target="_blank" rel="noopener">الصورة بالحجم الكامل ↗</a></div>`; };
-    show(); box.onclick = e => { const n = e.target.closest('[data-n]'); if (n) { i = (i + +n.dataset.n + L.length) % L.length; show(); return; } if (e.target === box) box.remove(); };
-    document.body.appendChild(box);
+    show(); box.onclick = e => { const n = e.target.closest('[data-n]'); if (n) { i = (i + +n.dataset.n + L.length) % L.length; show(); return; } if (e.target === box) { box.remove(); if (history.state && history.state.lb) history.back(); } };
+    document.body.appendChild(box); try { history.pushState(Object.assign({}, history.state, { lb: 1 }), ''); } catch (e) {}
   });
 }
 
