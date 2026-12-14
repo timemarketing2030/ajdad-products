@@ -324,7 +324,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '122';
+const APP_V = '123';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t)) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -858,6 +858,7 @@ function render() {
   if (tab.startsWith('s:')) paintSheet();
   document.querySelectorAll('[data-doc]').forEach(b => b.onclick = () => { tab = 'd:' + (b.dataset.dkey || 'aly_doc') + ':' + b.dataset.doc; render(); scrollTo(0, 0); });
   bindNotes(document);
+  document.querySelectorAll('#docwait [data-reopen]').forEach(b => b.onclick = () => { b.disabled = true; reopenDoc(b.dataset.reopen, b.dataset.dkey); });
   document.querySelectorAll('[data-vf]').forEach(b => b.onclick = () => { tab = 'v:' + b.dataset.vf; render(); scrollTo(0, 0); });
   if (tab === 'mine' && !viewAs) notes.forEach(n => { if (!n.closed && n.to.includes(me.role) && !(n.seen || {})[me.role]) noteAck(n.id, 'seen'); });   // 👁 فتح التطبيق وشاف الملاحظة ← بيتسجل بالساعة
   bindNewReq(); bindSugg(); bindRule();
@@ -1190,7 +1191,12 @@ function viewDoc() {
   let h = `<div class="shbar"><button class="go soft" id="docback">→ رجوع</button><h1>✍️ ${esc(p.name || sku)}</h1>${p.links && p.links[D.link] ? `<a class="go soft" href="${esc(p.links[D.link])}" target="_blank" rel="noopener">افتحي ملف الدوكس ↗</a>` : ''}</div>
     <p class="sub">نفس الخانات اللي في ${D.file}. اكتبي في الخانة واخرجي منها — بتتحفظ لوحدها في ملف الدوكس خلال دقيقة أو اتنين، والتشيك بيتحدّث بعدها.</p>`;
   if (!d) return h + '<div class="spin"></div>';
-  if (!d.rows.length) return h + '<div class="card empty"><div class="big">⏳</div>الملف لسه بيتجهّز للتطبيق — بيظهر هنا خلال دقايق من إنشاء الملف. (المنتج اللي حالته «تم» مش بيظهر هنا)</div>';
+  if (!d.rows.length) {   /* الفورم فيه المنتجات اللي لسه شغالة بس — المنتج الـ«تم» ← نعرض الملف نفسه وزرار فتح للتعديل بدل ما يفضل يحمّل */
+    const pr0 = sheets[D.prod], st0 = pr0 && (() => { const iS = pr0.head.findIndex(x => /^🔒 SKU/.test(x)), iSt = pr0.head.findIndex(x => /^✏️ الحالة/.test(x)), r = pr0.rows.find(x => cv(x, iS) === sku); return r ? cv(r, iSt) : ''; })();
+    const vk = key === 'chr_doc' ? 'seo' : 'desc', mayOpen = me.role === 'admin' || (!viewAs && (key === 'chr_doc' ? me.role === 'christina' : me.role === 'aliaa'));
+    if (st0 === 'تم') return h + `<div class="card empty" id="docwait"><div class="big">🔒</div>المنتج ده حالته «تم»، فالفورم بتاعه مقفول.<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px"><button class="go soft" data-vf="${vk}:${esc(sku)}">👁 اعرض ${esc(D.file)}</button>${mayOpen ? `<button class="go" data-reopen="${esc(sku)}" data-dkey="${esc(key)}">🔓 افتحه للتعديل</button>` : ''}</div></div>`;
+    return h + '<div class="card empty" id="docwait"><div class="spin"></div>⏳ الفورم بيتجهّز — هيظهر هنا لوحده أول ما يجهز (عادة دقيقة أو اتنين، من غير ما تحدّث الصفحة).</div>';
+  }
   const pr = sheets[D.prod], isDone = pr && pr.rows.some(r => { const g = re => { const i = pr.head.findIndex(x => re.test(x)), c = r.c[i]; return String((Array.isArray(c) ? c[0] : c) ?? '').trim(); }; return g(/SKU/) === sku && g(/^✏️ الحالة/) === 'تم'; });
   const can = !isDone && me.role !== 'owner' && viewAs !== 'owner' && (me.role === 'admin' || (!viewAs && (d.t.roles || []).includes(me.role)));
   if (isDone) h += '<div class="card" style="margin-bottom:12px;border-color:var(--gold)">👁 معاينة للقراءة بس — المنتج ده حالته «تم». المنتج اللي لسه شغال بيتكتب فيه عادي.</div>';
@@ -1335,7 +1341,8 @@ function hyperBind() {
   };
 }
 function refreshDoc() {   // تحديث من غير ما نقطع الكتابة: التشيك + حالة الحفظ + الخانات اللي مش واقفة عليها
-  const d = docRows(docSku()); if (!d || !$('#docform')) return;
+  const d = docRows(docSku()); if (!d) return;
+  if (!$('#docform')) return $('#docwait') || $('#view .spin') ? render() : undefined;   /* كان بيفضل على «بيتجهّز» لحد ما تخرج وترجع */
   if (document.querySelectorAll('#docform [data-dr],#docform [data-dl]').length !== d.rows.filter(r => d.v(r, d.I.type) !== 'عنوان' && !isHypRow(d.v(r, d.I.key))).length && !document.querySelector('#docform textarea:focus')) return render();
   const hb = $('#hyp'); if (hb && hb.dataset.sig !== hyperSig(d) && !hyp.q.length && !hyp.sel) return render();   // الهيبرة اتحدّثت من الملف
   d.rows.forEach(r => {
