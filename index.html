@@ -331,7 +331,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '129';
+const APP_V = '130';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 const verCheck = () => fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t) && !document.querySelector('textarea:focus,input:focus')) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -2187,6 +2187,7 @@ async function docStatusRow(dkey, sku) {
 }
 const reopenAt = {};
 async function reopenDoc(sku, dkey) {
+  if ((dkey || 'aly_doc') === 'aly_doc' && !confirm('فتح الوصف للتعديل هيرجّع المنتج لكرستينا: لازم تراجع الوصف وتهيبره وتعلّم ✔ «تم النهائي» تاني بعد ما تخلّصي. نكمّل؟')) return;
   reopenAt[dkey + sku] = Date.now();
   const x = await docStatusRow(dkey, sku);
   if (!x) return toast('مش لاقي المنتج في الشيت — حدّث الصفحة وجرب تاني');
