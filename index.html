@@ -333,7 +333,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '133';
+const APP_V = '134';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 const verCheck = () => fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t) && !document.querySelector('textarea:focus,input:focus')) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -709,19 +709,21 @@ function workBtns(p, role) {   // أزرار شغل المنتج — كلها ب
   if (p.links && p.links.store) b.push(`<a class="wb" href="${esc(p.links.store)}" target="_blank" rel="noopener">🛒 على المتجر ↗</a>`);
   return b.length ? `<div class="wbs">${b.join('')}</div>` : '';
 }
-let navPop = false;
+let navPop = false, navY = 0;
+addEventListener('scroll', () => { navY = scrollY; }, { passive: true });
 function navSync() {
   const st = { tab, va: viewAs || '' }, cur = history.state;
   if (navPop) { navPop = false; return; }
   if (!cur || cur.tab == null) { try { history.replaceState(st, ''); } catch (e) {} return; }
   if (cur.lb) return;
-  if (cur.tab !== st.tab || (cur.va || '') !== st.va) { st.prev = cur.tab; try { history.pushState(st, ''); } catch (e) {} }
+  if (cur.tab !== st.tab || (cur.va || '') !== st.va) { st.prev = cur.tab; try { history.replaceState(Object.assign({}, cur, { y: navY }), ''); history.pushState(st, ''); } catch (e) {} }
+  navY = scrollY;
 }
 window.addEventListener('popstate', e => {
   const lb = document.querySelector('.lbx'); if (lb) { lb.remove(); return; }   /* الصورة المكبّرة مفتوحة ← تتقفل بس */
   const s = e.state; if (!s || s.tab == null || !me) return;
   if (s.tab === tab && (s.va || '') === (viewAs || '')) return;
-  navPop = true; tab = s.tab; if (BOSS(me.role)) viewAs = s.va || ''; render(); if (tab === 'prods') renderList(); scrollTo(0, 0);
+  navPop = true; tab = s.tab; if (BOSS(me.role)) viewAs = s.va || ''; render(); if (tab === 'prods') renderList(); const y = s.y || 0; scrollTo(0, y); setTimeout(() => scrollTo(0, y), 60);
 });
 const views = {}, viewSubs = {}, viewAsked = {};
 const ordUi = { sku: '', ids: [] }, ordPend = {};
