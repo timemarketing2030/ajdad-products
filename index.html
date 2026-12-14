@@ -109,6 +109,11 @@ h1{font-size:22px;margin:4px 0 2px}
 .member{cursor:pointer;transition:border-color .15s}
 .member:hover{border-color:var(--gold)}
 .member .cnt{font-size:28px;font-weight:700;color:var(--gold)}
+.tm{cursor:default}.tm .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#bbb;margin-inline-end:6px}.tm .dot.on{background:#2e9d5a;box-shadow:0 0 0 3px #2e9d5a33}
+.tm ul{list-style:none;margin:10px 0 0;padding:0;border-top:1px solid var(--line)}.tm li{padding:7px 0;border-bottom:1px dashed var(--line);font-size:13.5px;display:flex;gap:8px;align-items:baseline}.tm li b{font-weight:600}.tm li .w{margin-inline-start:auto;white-space:nowrap;color:var(--muted);font-size:12px}.tm li .w.late{color:var(--bad);font-weight:700}
+.tm .tg{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px;font-size:12.5px;color:var(--muted)}.tm .tg b{color:var(--ink)}
+.lg td,.lg th{padding:7px 8px;border-bottom:1px solid var(--line);text-align:start;font-size:13px;vertical-align:top}.lg{width:100%;border-collapse:collapse}.lg th{color:var(--muted);font-weight:600;font-size:12px}
+.tl{margin-top:10px}.tl .e{display:flex;gap:10px;padding:8px 0;border-bottom:1px dashed var(--line);font-size:13.5px}.tl .e .h{min-width:52px;color:var(--muted);font-variant-numeric:tabular-nums}.tl .e.ss{color:#2e6d4a}.tl .e.bad{color:var(--bad)}
 .member.zero .cnt{color:var(--ok)}
 .bar{height:6px;border-radius:99px;background:var(--idle-soft);overflow:hidden;margin-top:8px}
 .bar i{display:block;height:100%;background:var(--ok)}
@@ -316,7 +321,7 @@ const ROLES = {
   manager: 'مدير الفريق — متابعة', owner: 'المالك — متابعة', admin: 'إدارة السيستم'
 };
 const WORKERS = ['abuali', 'abdullah', 'christina', 'aliaa', 'rehab', 'designer'];
-const NAMES = { owner: 'أبو فهد (المالك)', abuali: 'أبو علي', abdullah: 'عبدالله', christina: 'كرستينا', aliaa: 'عليا', rehab: 'رحاب', designer: 'أحمد عبدالله', mona: 'منى' };
+const NAMES = { owner: 'أبو فهد (المالك)', abuali: 'أبو علي', abdullah: 'عبدالله', christina: 'كرستينا', aliaa: 'عليا', rehab: 'رحاب', designer: 'أحمد عبدالله', mona: 'منى', manager: 'أحمد سلام', admin: 'إسلام' };
 const BOSS = r => ['manager', 'owner', 'admin'].includes(r);
 
 let me = null, data = null, updated = '', tab = 'mine', viewAs = '', unsub = null;
@@ -324,7 +329,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '125';
+const APP_V = '126';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 const verCheck = () => fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t) && !document.querySelector('textarea:focus,input:focus')) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -759,7 +764,7 @@ function render() {
   const sheetsT = sheetTabsFor(role).map(t => ['s:' + t.key, '📄 ' + t.title]);
   let T;
   if (BOSS(role)) {   // المتابعة: أبو فهد / أحمد سلام / إسلام
-    T = [['progress', '📊 الإنجاز'], ['notes', '📝 رجّع شغل', notesOpen()], ['team', '👥 الفريق'], ['reqs', 'كل الطلبات'], ['prods', 'كل المنتجات'], ['done', '✨ اللي خلصت']].concat(sheetsT);
+    T = [['progress', '📊 الإنجاز'], ['notes', '📝 رجّع شغل', notesOpen()], ['team', '👥 الفريق'], ['log', '🕓 اللوج'], ['reqs', 'كل الطلبات'], ['prods', 'كل المنتجات'], ['done', '✨ اللي خلصت']].concat(sheetsT);
     if (me.role === 'admin' && !viewAs) T.splice(1, 0, ['approve', '✅ الاعتماد', apvList().length]), T.push(['salla', '🛒 الرفع على سلة']);   // لإسلام بس
   } else {   // الفريق: شغلي الأول، وبعده شيتاتي، وبعدها الصورة الكاملة
     if (role === 'abuali') {   // نفس ترتيب الشغل: الطلبات ← التسعير ← الاعتماد ← الفيديو
@@ -777,7 +782,7 @@ function render() {
   if (G.length) { const at = T.findIndex(x => OLDG(x[0])); TB = T.filter(x => !OLDG(x[0])); TB.splice(Math.min(at, TB.length), 0, [G.some(x => x[0] === oldLast) ? oldLast : G[0][0], '🗂️ الداشبورد القديمة', 0, 'old']); }
   $('#tabs').innerHTML = TB.map(([k, l, n, o]) => `<button data-t="${k}" class="${(o ? inOld : tab === k) ? 'on' : ''}">${l}${n ? `<span class="n">${n}</span>` : ''}</button>`).join('');
   let h = '';
-  if (boss) h += `<div class="viewas">👁️ شوف التطبيق بعين:<select id="va"><option value="">نفسي (${esc(ROLES[me.role])})</option>${(me.role === 'admin' ? ['owner'] : []).concat(WORKERS).map(w => `<option value="${w}" ${viewAs === w ? 'selected' : ''}>${NAMES[w]}</option>`).join('')}</select></div>`;
+  if (boss) h += `<div class="viewas">👁️ شوف التطبيق بعين:<select id="va"><option value="">نفسي (${esc(ROLES[me.role])})</option>${(me.role === 'admin' ? ['owner', 'manager'] : []).concat(WORKERS).map(w => `<option value="${w}" ${viewAs === w ? 'selected' : ''}>${NAMES[w]}</option>`).join('')}</select></div>`;
   if (data && inOld && G.length) h += `<div class="subtabs">${G.map(([k, l]) => `<button data-t="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
   if (!data) h += '<div class="spin"></div>';
   else if (tab === 'mine') h += viewMine(role, mine);
@@ -788,6 +793,7 @@ function render() {
   else if (tab === 'notes') h += viewNotes();
   else if (tab === 'done') h += viewDone();
   else if (tab === 'team') h += viewTeam();
+  else if (tab === 'log') h += viewLog();
   else if (tab === 'progress') h += viewProgress();
   else if (tab === 'salla') h += me.role === 'admin' && !viewAs ? viewSalla() : '';
   else if (tab.startsWith('s:')) h += viewSheet(tab.slice(2));
@@ -802,7 +808,7 @@ function render() {
   document.querySelectorAll('[data-rqs]').forEach(b => b.onclick = () => { rqSt = b.dataset.rqs; render(); });
   document.querySelectorAll('[data-gop]').forEach(b => b.onclick = () => { ui.q = b.dataset.gop; ui.cat = ''; ui.st = 'all'; ui.stSet = 1; ui.jump = b.dataset.gop; tab = 'prods'; render(); renderList(); scrollTo(0, 0); });
   document.querySelectorAll('#view .subtabs button[data-t]').forEach(b => b.onclick = () => { tab = b.dataset.t; render(); if (tab === 'prods') renderList(); });
-  const va = $('#va'); if (va) va.onchange = e => { viewAs = e.target.value; tab = !viewAs ? (me.role === 'owner' ? 'progress' : 'team') : viewAs === 'owner' ? 'progress' : 'mine'; render(); };
+  const va = $('#va'); if (va) va.onchange = e => { viewAs = e.target.value; tab = !viewAs ? (me.role === 'owner' ? 'progress' : 'team') : viewAs === 'owner' ? 'progress' : viewAs === 'manager' ? 'team' : 'mine'; render(); };
   const q = $('#fq'); if (q) { q.oninput = e => { ui.q = e.target.value; renderList(); }; }
   ['#fc', '#fs'].forEach(id => { const el = $(id); if (el) el.onchange = e => { ui[id === '#fc' ? 'cat' : 'st'] = e.target.value; renderList(); }; });
   document.querySelectorAll('[data-sf]').forEach(b => b.onclick = () => { sallaF = b.dataset.sf; render(); });
@@ -879,7 +885,9 @@ function render() {
   bindReview(); bindApprove(); if (tab === 'approve' || tab === 'edit') bindCommon($('#view'));
   hyperBind();
   document.querySelectorAll('#docform textarea, #hyp textarea').forEach(ta => { autoH(ta); ta.oninput = () => autoH(ta); ta.onchange = () => docSave(ta); });
-  document.querySelectorAll('.member').forEach(el => el.onclick = () => { viewAs = el.dataset.r; tab = 'mine'; render(); scrollTo(0, 0); });
+  document.querySelectorAll('[data-eye]').forEach(el => el.onclick = () => { viewAs = el.dataset.eye; tab = 'mine'; render(); scrollTo(0, 0); });
+  bindLog();
+  if (me && /^(s:|d:|r:|v:)?[a-z_:]+/.test(tab)) beatTabs[tab.replace(/^([drv]):.*$/, '$1:')] = 1;
 }
 /* ---------- 📄 التابات زي الشيت بالظبط ---------- */
 function sheetTabsFor(role) {
@@ -1939,13 +1947,86 @@ function viewProgress() {
   }
   return h + '</div>';
 }
+/* ---------- 🟢 الحضور: مين فاتح التطبيق وقعد قد إيه ← requests/_on_<email>_<يوم> (وثيقة لكل واحد في اليوم) ---------- */
+const cairoDay = t => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date(t));
+let beatSid = '', beatA = 0, beatLast = 0, beatTabs = {}, beatT = null;
+const beatDev = () => /iPhone|iPad|Android|Mobile/i.test(navigator.userAgent) ? 'موبايل' : 'كمبيوتر';
+async function beat(final) {
+  if (!me || !me.email) return;
+  const now = Date.now();
+  if (!final && document.visibilityState !== 'visible') return;
+  if (!final && beatSid && now - beatLast < 120e3) return;
+  if (!beatSid || now - beatLast > 6 * 60e3) { if (final) return; beatSid = now.toString(36); beatA = now; beatTabs = {}; }
+  beatLast = now;
+  const em = me.email.toLowerCase(), day = cairoDay(beatA);
+  try { await setDoc(doc(db, 'requests', '_on_' + em + '_' + day), { kind: 'seen', day, email: em, role: me.role, name: me.name || '', updatedBy: em, s: { [beatSid]: { a: new Date(beatA).toISOString(), b: new Date(now).toISOString(), d: beatDev(), o: Object.keys(beatTabs).slice(0, 30) } } }, { merge: true }); } catch (e) {}
+}
+function startBeat() {
+  if (beatT) return;
+  beat(); beatT = setInterval(() => beat(), 60e3);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { if (Date.now() - beatLast > 6 * 60e3) beatSid = ''; beat(); } else beat(true); });
+}
+let seen = {}, unsubSeen = null;
+function watchSeen() {
+  if (unsubSeen) return;
+  const days = [...Array(7)].map((_, i) => cairoDay(Date.now() - i * 864e5));
+  unsubSeen = onSnapshot(query(collection(db, 'requests'), where('day', 'in', days)), s => {
+    const m = {}; s.docs.forEach(d => { const x = d.data(); if (x.kind !== 'seen') return; (m[x.email] = m[x.email] || {})[x.day] = x; });
+    seen = m; if (tab === 'team' || tab === 'log') { const y = scrollY; render(); scrollTo(0, y); }
+  }, () => {});
+}
+const BY_ROLE = { 'أبو علي': 'abuali', 'عبدالله': 'abdullah', 'كرستينا': 'christina', 'عليا': 'aliaa', 'رحاب': 'rehab', 'أحمد عبدالله': 'designer', 'منى': 'mona', 'أحمد سلام': 'manager', 'أبو فهد': 'owner', 'إسلام': 'admin' };
+const PNAME = r => r === 'owner' ? 'أبو فهد' : r === 'admin' ? 'إسلام' : NAMES[r] || r;
+const sessFor = (role, day) => { const out = []; Object.keys(seen).forEach(em => { const x = (seen[em] || {})[day]; if (!x || x.role !== role) return; Object.values(x.s || {}).forEach(v => out.push({ a: Date.parse(v.a), b: Date.parse(v.b), d: v.d || '', o: v.o || [] })); }); return out.sort((p, q) => p.a - q.a); };
+const lastSeenOf = role => { let t = 0; Object.keys(seen).forEach(em => Object.values(seen[em]).forEach(x => { if (x.role === role) Object.values(x.s || {}).forEach(v => { t = Math.max(t, Date.parse(v.b) || 0); }); })); return t; };
+const dur = S => S.reduce((n, v) => n + Math.max(60e3, v.b - v.a), 0);
+const fmtDur = ms => { const m = Math.max(1, Math.round(ms / 60e3)); return m < 60 ? m + ' دقيقة' : Math.floor(m / 60) + ' ساعة' + (m % 60 ? ' و' + (m % 60) + ' دقيقة' : ''); };
+const fmtWait = ms => ms < 3600e3 ? Math.max(1, Math.round(ms / 60e3)) + ' دقيقة' : ms < 864e5 ? Math.round(ms / 3600e3) + ' ساعة' : Math.floor(ms / 864e5) + ' يوم';
+const ago = t => { const ms = Date.now() - t; return ms < 60e3 ? 'دلوقتي' : 'من ' + fmtWait(ms); };
+const hm = t => new Date(t).toLocaleTimeString('ar-EG', { hour: 'numeric', minute: '2-digit', timeZone: 'Africa/Cairo' });
+const actsOf = (role, day) => plog.filter(x => BY_ROLE[x.by] === role && cairoDay(Date.parse(x.at)) === day);
+const TABN = { mine: 'مطلوب مني', reqs: 'كل الطلبات', prods: 'كل المنتجات', approve: 'الاعتماد', notes: 'رجّع شغل', edit: 'قبل الاعتماد', done: 'اللي خلصت', team: 'الفريق', log: 'اللوج', progress: 'الإنجاز', salla: 'سلة', 'd:': 'محرر الوصف/السيو', 'r:': 'مراجعة السيو', 'v:': 'عرض ملف' };
+const tabName = k => TABN[k] || (/^s:/.test(k) ? ((tabIndex.find(t => 's:' + t.key === k) || {}).title || k.slice(2)) : k);
+const nameOfSku = s => { if (!data) return ''; const p = (data.products || []).find(x => x.sku === s); if (p) return p.name; const r = (data.requests || []).find(x => x.code === s); return r ? r.name : ''; };
 function viewTeam() {
-  let h = '<h1>الفريق</h1><p class="sub">كل واحد عليه كام حاجة دلوقتي — اضغط على أي حد تشوف التطبيق بعينه</p>' + statsBlock() + '<div class="cards" style="margin-top:14px">';
+  const today = cairoDay(Date.now()), P = (data && data.products) || [];
+  let h = '<h1>👥 الفريق دلوقتي</h1><p class="sub">مين فاتح التطبيق، قعد قد إيه النهارده، وعليه إيه بالظبط — بيتحدّث لوحده</p>' + (data ? statsBlock() : '') + '<div class="cards" style="margin-top:14px">';
   WORKERS.forEach(w => {
-    const n = tasksFor(w).length;
-    h += `<div class="card member ${n ? '' : 'zero'}" data-r="${w}"><div class="row"><div><div class="t" style="font-weight:700">${NAMES[w]}</div><div class="k">${ROLES[w]}</div><div class="k" style="margin-top:3px;color:${pushSt[w] ? 'var(--ok)' : 'var(--bad)'}">${pushSt[w] ? '🔔 الإشعارات شغالة (' + pushSt[w] + ' جهاز)' : '🔕 لسه ما فعّلش الإشعارات'}</div></div><span class="spacer"></span><div class="cnt">${n || '✓'}</div></div></div>`;
+    const T = tasksFor(w), S = sessFor(w, today), last = lastSeenOf(w), on = last && Date.now() - last < 5 * 60e3, acts = actsOf(w, today);
+    h += `<div class="card tm"><div class="row"><div><div class="t" style="font-weight:700"><span class="dot ${on ? 'on' : ''}"></span>${esc(NAMES[w])}</div><div class="k">${esc(ROLES[w])}</div></div><span class="spacer"></span><div style="font-size:26px;font-weight:700;color:${T.length ? 'var(--gold)' : 'var(--ok)'}">${T.length || '✓'}</div></div>
+      <div class="tg"><span>${on ? '🟢 <b>فاتح دلوقتي</b>' : last ? '⚪ آخر ظهور <b>' + ago(last) + '</b>' : '⚪ <b>ما فتحش</b> من ساعة ما التسجيل اشتغل'}</span><span>⏱ النهارده: <b>${S.length ? fmtDur(dur(S)) : '—'}</b>${S.length ? ' (' + S.length + ' مرة)' : ''}</span><span>✏️ عمل النهارده: <b>${acts.length}</b></span><span style="color:${pushSt[w] ? 'var(--ok)' : 'var(--bad)'}">${pushSt[w] ? '🔔 الإشعارات شغالة' : '🔕 الإشعارات مقفولة'}</span></div>`;
+    if (T.length) h += '<ul>' + T.slice(0, 8).map(t => { const sku = String(t.meta || '').split(' • ')[0], p = t.kind === 'prod' ? P.find(x => x.sku === sku) : null, wt = p && p.since ? Date.now() - p.since : 0; return `<li><span>${esc(t.title)} — <b>${esc(t.name)}</b> <span class="k">${esc(sku)}</span></span>${wt ? `<span class="w ${wt > 2 * 864e5 ? 'late' : ''}">واقف ${fmtWait(wt)}</span>` : ''}</li>`; }).join('') + (T.length > 8 ? `<li class="k">+ ${T.length - 8} كمان</li>` : '') + '</ul>';
+    else h += '<div class="k" style="margin-top:8px">مفيش حاجة مستنياه دلوقتي ✓</div>';
+    h += `<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button class="go soft" data-eye="${w}">👁 شوف بعينه</button><button class="go soft" data-logwho="${w}">🕓 اللوج بتاعه</button></div></div>`;
   });
   return h + '</div>';
+}
+/* ---------- 🕓 اللوج: مين دخل إمتى وقعد قد إيه، وعمل إيه بالساعة ---------- */
+const logUi = { who: '', day: '', admin: false };
+function viewLog() {
+  const today = cairoDay(Date.now()); if (!logUi.day) logUi.day = today;
+  const days = [...Array(7)].map((_, i) => cairoDay(Date.now() - i * 864e5));
+  const dayLab = d => d === today ? 'النهارده' : d === days[1] ? 'امبارح' : new Date(d + 'T12:00:00Z').toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'numeric' });
+  const people = WORKERS.concat(['manager', 'owner']).concat(logUi.admin ? ['admin'] : []);
+  let h = '<h1>🕓 اللوج</h1><p class="sub">مين فتح التطبيق إمتى وقعد قد إيه، وكل تعديل عمله بالساعة. الدخول بيتسجل من ١٤ ديسمبر، والتعديلات بتظهر هنا بعد حوالي ٥ دقايق.</p>';
+  h += '<div class="cps"><span class="k">اليوم</span>' + days.map(d => `<button class="cp ${logUi.day === d ? 'on' : ''}" data-logday="${d}">${dayLab(d)}</button>`).join('') + '</div>';
+  h += '<div class="cps"><span class="k">مين</span>' + [['', 'الكل']].concat(people.map(r => [r, PNAME(r)])).map(([r, n]) => `<button class="cp ${logUi.who === r ? 'on' : ''}" data-logp="${r}">${esc(n)}</button>`).join('') + `<label class="k" style="margin-inline-start:8px"><input type="checkbox" id="logadm" ${logUi.admin ? 'checked' : ''}> إسلام (تجاربي)</label></div>`;
+  const D = logUi.day, rows = people.map(r => { const S = sessFor(r, D), A = actsOf(r, D); return { r, S, A }; });
+  h += '<div class="card" style="margin-top:12px;overflow-x:auto"><table class="lg"><tr><th>مين</th><th>أول دخول</th><th>آخر ظهور</th><th>قعد</th><th>مرات</th><th>تعديلات</th></tr>' + rows.map(x => `<tr${logUi.who && logUi.who !== x.r ? ' style="opacity:.45"' : ''}><td><b>${esc(PNAME(x.r))}</b></td><td>${x.S.length ? hm(x.S[0].a) : '—'}</td><td>${x.S.length ? hm(Math.max(...x.S.map(v => v.b))) : '—'}</td><td>${x.S.length ? fmtDur(dur(x.S)) : '—'}</td><td>${x.S.length || '—'}</td><td>${x.A.length || '—'}${x.A.some(a => !a.ok) ? ` <span style="color:var(--bad)">(${x.A.filter(a => !a.ok).length} اترفض)</span>` : ''}</td></tr>`).join('') + '</table></div>';
+  const ev = [];
+  rows.filter(x => !logUi.who || x.r === logUi.who).forEach(x => {
+    x.S.forEach(v => ev.push({ t: v.a, cls: 'ss', who: x.r, txt: `🟢 فتح التطبيق من ال${v.d || 'جهاز'} — قعد ${fmtDur(Math.max(60e3, v.b - v.a))} (لحد ${hm(v.b)})${v.o.length ? '<div class="k">فتح: ' + v.o.map(k => esc(tabName(k))).join('، ') + '</div>' : ''}` }));
+    x.A.forEach(a => ev.push({ t: Date.parse(a.at), cls: a.ok ? '' : 'bad', who: x.r, txt: `${a.ok ? '✏️' : '⛔'} ${esc(a.tab)} — <b>${esc(nameOfSku(a.sku) || '')}</b> <span class="k">${esc(a.sku)}</span>${a.what ? ' — «' + esc(a.what) + '»' : ''}${a.ok ? '' : ' — الشيت رفضه'}` }));
+  });
+  ev.sort((p, q) => q.t - p.t);
+  h += '<div class="card tl">' + (ev.length ? ev.slice(0, 400).map(e => `<div class="e ${e.cls}"><span class="h">${hm(e.t)}</span><span>${logUi.who ? '' : '<b>' + esc(PNAME(e.who)) + ':</b> '}${e.txt}</span></div>`).join('') : '<div class="k" style="padding:12px">مفيش حاجة متسجلة في اليوم ده</div>') + '</div>';
+  return h;
+}
+function bindLog() {
+  document.querySelectorAll('[data-logday]').forEach(b => b.onclick = () => { logUi.day = b.dataset.logday; render(); });
+  document.querySelectorAll('[data-logp]').forEach(b => b.onclick = () => { logUi.who = b.dataset.logp; render(); });
+  document.querySelectorAll('[data-logwho]').forEach(b => b.onclick = () => { logUi.who = b.dataset.logwho; logUi.day = cairoDay(Date.now()); tab = 'log'; render(); scrollTo(0, 0); });
+  const ad = $('#logadm'); if (ad) ad.onchange = () => { logUi.admin = ad.checked; if (!ad.checked && logUi.who === 'admin') logUi.who = ''; render(); };
 }
 /* ---------- ✨ المنتجات اللي خلصت — معرض بالصور ---------- */
 function viewDone() {
@@ -2470,7 +2551,8 @@ onAuthStateChanged(auth, async u => {
   if (unsubThumbs) { unsubThumbs(); unsubThumbs = null; }
   if (unsubIdx) unsubIdx();
   unsubIdx = onSnapshot(doc(db, 'board', 'tabs'), s => { if (!s.exists()) return; try { tabIndex = JSON.parse(s.data().json); } catch (e) { return; } render(); });
-  onSnapshot(doc(db, 'board', 'log'), s => { try { plog = s.exists() ? JSON.parse(s.data().json).items || [] : []; } catch (e) {} if (tab.startsWith('v:log:')) render(); }, () => {});
+  onSnapshot(doc(db, 'board', 'log'), s => { try { plog = s.exists() ? JSON.parse(s.data().json).items || [] : []; } catch (e) {} if (tab.startsWith('v:log:') || tab === 'log' || tab === 'team') render(); }, () => {});
+  startBeat(); if (BOSS(me.role)) watchSeen();
   onSnapshot(doc(db, 'board', 'push'), s => { try { pushSt = s.exists() ? JSON.parse(s.data().json) : {}; } catch (e) {} if (tab === 'team') render(); }, () => {});
   unsubNotes = onSnapshot(doc(db, 'board', 'notes'), s => {
     try { notes = s.exists() ? (JSON.parse(s.data().json).items || []) : []; } catch (e) { return; }
