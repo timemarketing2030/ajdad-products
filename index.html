@@ -338,7 +338,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '139';
+const APP_V = '140';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 const verCheck = () => fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t) && !document.querySelector('textarea:focus,input:focus')) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -560,7 +560,7 @@ function tasksFor(role) {
         t.acts = [
           { label: '💾 حفظ', w: { who: 'chr', code: r.code, k: 'comp' }, input: '🏁 لينك منافس ' + (comps.length + 1) + ' — أو الزقي كذا لينك مرة واحدة', soft: 1 },
           { label: '💾 حفظ', w: { who: 'chr', code: r.code, k: 'kw' }, input: '🔑 كلمة مفتاحية ' + (kws.length + 1) + ' — أو كذا كلمة بينهم ،', soft: 1 },
-          { label: '✅ خلصت الطلب — تم', w: { who: 'chr', code: r.code, k: 'done' }, value: 'تم', ask: 'تقفلي الطلب «' + r.name + '»؟ المنافسين والكلمات هتنزل لأبو علي في التسعير.' }
+          { label: '✅ خلصت الطلب — تم', w: { who: 'chr', code: r.code, k: 'done' }, value: 'تم', ask: 'تقفلي الطلب «' + r.name + '»؟ المنافسين والكلمات هتنزل لأبو علي في التسعير.', block: !comps.length || !kws.length ? '⛔ مينفعش تقفلي الطلب وهو فاضي — حطي ' + (!comps.length && !kws.length ? 'المنافسين والكلمات المفتاحية' : !comps.length ? 'المنافسين' : 'الكلمات المفتاحية') + ' الأول' : '' }
         ];
         T.push(t); return;
       }
@@ -879,6 +879,7 @@ function render() {
   });
   document.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
     const a = JSON.parse(b.dataset.act);
+    if (a.block) return toast(a.block);   /* ⛔ «تم» على طلب فاضي */
     const lk = [a.w || a.tab, a.row, a.i, a.label].join('|');   /* 👆 ضغطة مكررة في نفس الثواني ← مبتتبعتش تاني */
     if (!a.input && !a.ask) { if (actLock[lk] && Date.now() - actLock[lk] < 10000) return toast('⏳ بيتسجل… استنى ثواني'); actLock[lk] = Date.now(); }
     if (a.pend) { pendActs[a.pend.k] = Object.assign({ at: Date.now() }, a.pend); try { localStorage.setItem('pendActs', JSON.stringify(pendActs)); } catch (e) {} toast('✓ اتسجلت — هتتنفذ أول ما المنتج يوصل ملفك'); flushPend(); render(); return; }
