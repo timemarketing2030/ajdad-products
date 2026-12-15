@@ -342,7 +342,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '146';
+const APP_V = '147';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 const verCheck = () => fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t) && !document.querySelector('textarea:focus,input:focus')) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -1883,7 +1883,7 @@ async function uploadImages(sku, files) {
 /* ---------- 🔔 إشعار لما ييجي عليك شغل جديد (والتطبيق مفتوح حتى لو في تاب تاني) ---------- */
 const BASE_TITLE = document.title;
 function notifyCheck() {
-  if (!me || !data.products) return;
+  if (!me || !data || !data.products) return;
   let T = []; try { T = BOSS(me.role) && me.role !== 'admin' ? [] : tasksFor(me.role === 'admin' ? 'admin' : me.role); } catch (e) { return; }
   document.title = (T.length ? '(' + T.length + ') ' : '') + BASE_TITLE;
   const keys = T.map(t => t.title + '|' + t.name), K = 'seenTasks:' + me.email;
