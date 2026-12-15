@@ -343,7 +343,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '151';
+const APP_V = '152';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 /* ✍️ كلام بيتكتب في كارت (لسه محفظش) — ميتمسحش لما الصفحة تترسم تاني، والتحديث التلقائي للنسخة بيستنى */
@@ -891,7 +891,7 @@ function render() {
   h += `<div class="foot">${updated ? 'آخر تحديث: ' + new Date(updated).toLocaleString('ar-EG', { hour: 'numeric', minute: '2-digit', day: 'numeric', month: 'short' }) + ' — شغلك بيتسجل على طول' : ''}</div>`;
   const fk = typedSnap();   /* ✍️ الكلام اللي لسه بيتكتب في الكروت ميضيعش لما الصفحة تتحدّث لوحدها */
   $('#view').innerHTML = h;
-  typedRestore(fk);
+  typedRestore(fk); bindDel($('#view'));
   try { const on = document.querySelector('#tabs .on'); if (on) on.scrollIntoView({ block: 'nearest', inline: 'center' }); } catch (e) {}
   gulfify($('#view')); gulfify($('#tabs'));
   document.querySelectorAll('[data-rqc]').forEach(b => b.onclick = () => { rqCat = b.dataset.rqc; render(); });
@@ -2328,7 +2328,8 @@ function viewReqs() {   // 📋 الطلبات: قسم قسم (أزرار فوق
       + `<div class="k" style="margin-top:2px">${esc((r.path || '').split('›').pop().trim())}${r.notes ? ' • 📝 ' + esc(r.notes) : ''}</div>`
       + `<div class="steps">${reqSteps(r)}</div><div class="k rqst">${esc(r.stage)}</div>`
       + (PP.length ? `<div class="rqps">${PP.map(p => { const pc = Math.round(pctOf(p) * 100); return `<button class="rqpl" data-gop="${esc(p.sku)}"><span class="nm">📦 ${esc(p.name)}</span><span class="k">${esc(p.sku)}</span><span class="mb"><i style="width:${pc}%"></i></span><b>${pc}%</b></button>`; }).join('')}</div>` : '')
-      + `<div class="links">${link(r.links.abu, 'أبو علي')}${link(r.links.abd, 'عبدالله')}${link(r.links.chr, 'كرستينا')}${link(r.links.price, 'التسعير')}</div></div>`;
+      + `<div class="links">${link(r.links.abu, 'أبو علي')}${link(r.links.abd, 'عبدالله')}${link(r.links.chr, 'كرستينا')}${link(r.links.price, 'التسعير')}</div>`
+      + (canDel() ? `<button class="go soft" data-delreq="${esc(r.code)}" data-nm="${esc(r.name || '')}" style="margin-top:8px">🗑️ امسح الطلب</button>` : '') + `</div>`;
   });
   return h + '</div>';
 }
@@ -2551,6 +2552,7 @@ function renderList() {
     ${workBtns(p, role)}
     ${myBtns(p, role)}
     ${canNote() ? `<button class="go soft" data-npk="${esc(p.sku)}" data-gonotes="1" style="margin-top:8px">📝 رجّع شغل على المنتج ده</button>` : ''}
+    ${canDel() ? `<button class="go soft" data-delsku="${esc(p.sku)}" data-nm="${esc(p.name || '')}" style="margin-top:8px">🗑️ امسح المنتج</button>` : ''}
     ${noteBox(p)}
   </div>`; };
   if (!L.length) { el.innerHTML = '<div class="card empty">مفيش منتجات هنا</div>'; }
@@ -2558,7 +2560,7 @@ function renderList() {
   else { const G = {}; L.forEach(p => (G[p.cat || 'من غير قسم'] = G[p.cat || 'من غير قسم'] || []).push(p)); el.innerHTML = Object.keys(G).sort((a, b) => cats.indexOf(a) - cats.indexOf(b)).map(c => `<div class="catttl">📁 ${esc(c)} <span class="k">— ${G[c].length}</span></div><div class="cards">${G[c].map(card).join('')}</div>`).join(''); }
   document.querySelectorAll('[data-pc]').forEach(b => b.onclick = () => { ui.cat = b.dataset.pc; renderList(); });
   document.querySelectorAll('[data-ps]').forEach(b => b.onclick = () => { ui.st = b.dataset.ps; renderList(); });
-  bindCommon(el); bindNotes(el);
+  bindCommon(el); bindNotes(el); bindDel(el);
   if (ui.jump) { const t = document.getElementById('pc-' + ui.jump); ui.jump = ''; if (t) { t.scrollIntoView({ block: 'center' }); t.classList.add('flash'); } }
 }
 
@@ -2569,6 +2571,29 @@ function bindCommon(root) {
   root.querySelectorAll('[data-apv]').forEach(b => b.onclick = () => openApv(b.dataset.apv));
   root.querySelectorAll('[data-find]').forEach(b => b.onclick = () => { sv.q = b.dataset.find; sv.done = true; tab = 's:' + (b.dataset.ftab || 'abu_price'); render(); scrollTo(0, 0); });
   root.querySelectorAll('input[data-up]').forEach(inp => inp.onchange = () => { const fs = [...inp.files]; if (fs.length) { uploadImages(inp.dataset.up, fs); toast('⬆️ بترفع ' + fs.length + ' صورة على فولدر المنتج'); } });
+}
+/* 🗑️ مسح طلب (أي مرحلة) أو منتج (حتى لو خد SKU) من التطبيق — أبو علي وإسلام بس. الباب بيتأكد من الكود/الاسم قبل المسح */
+const canDel = () => me && (me.role === 'admin' || (me.role === 'abuali' && !viewAs));
+function bindDel(root) {
+  if (!root) return;
+  root.querySelectorAll('[data-delreq]').forEach(b => b.onclick = async () => {
+    const code = b.dataset.delreq, nm = b.dataset.nm || '';
+    if (!confirm('🗑️ تمسح الطلب ' + code + (nm ? ' «' + nm + '»' : '') + ' كله؟\n\nهيتمسح من كل الملفات ومعاه منتجاته وفولدراتهم — المسح مش بيرجع.')) return;
+    watchSheet('abu_reqs'); const t = sheets.abu_reqs, row = t && t.rows.find(r => cellRaw(r, 0) === code);
+    if (!row) return toast('⏳ الطلب لسه موصلش شيت أبو علي — جرّب كمان دقيقة');
+    if (appReqs[code]) setDoc(doc(db, 'requests', code), { app: { deleted: true }, updatedBy: me.email }, { merge: true }).catch(() => {});
+    await saveEdit('abu_reqs', row, 0, code, 'DEL:طلب:' + code);
+    toast('🗑️ بيتمسح ' + code + ' — بيختفي من كل مكان خلال دقيقة أو اتنين'); b.disabled = true;
+  });
+  root.querySelectorAll('[data-delsku]').forEach(b => b.onclick = async () => {
+    const sku = b.dataset.delsku, nm = b.dataset.nm || '';
+    if (!confirm('🗑️ تمسح المنتج ' + sku + (nm ? ' «' + nm + '»' : '') + '؟\n\nهيتمسح من كل الملفات (عليا، كرستينا، رحاب، أحمد) ومعاه فولدره — المسح مش بيرجع.')) return;
+    watchSheet('abu_price'); const t = sheets.abu_price; if (!t) return toast('حدّث الصفحة وجرب تاني');
+    const iS = t.head.findIndex(h => /SKU/.test(h)), iN = t.head.findIndex(h => /^✏️ اسم المنتج/.test(h)), iD = t.head.findIndex(h => /^🗑️ امسح/.test(h));
+    const row = t.rows.find(r => cellRaw(r, iS) === sku); if (!row || iD < 0) return toast('⏳ المنتج مش لاقيه في التسعير — حدّث وجرب تاني');
+    await saveEdit('abu_price', row, iD, '', 'DEL:منتج:' + cellRaw(row, iN));
+    toast('🗑️ بيتمسح ' + sku + ' — بيختفي من كل مكان خلال دقيقة أو اتنين'); b.disabled = true;
+  });
 }
 function openApv(sku) { tab = 'approve'; apvFocus = sku; render(); setTimeout(() => { const el = document.getElementById('apv-' + sku); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60); }
 
