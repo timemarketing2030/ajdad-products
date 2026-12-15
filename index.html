@@ -342,7 +342,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '148';
+const APP_V = '149';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 const verCheck = () => fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t) && !document.querySelector('textarea:focus,input:focus')) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -1947,11 +1947,15 @@ function bindSugg() {
   document.querySelectorAll('[data-sgadd]').forEach(b => b.onclick = () => {
     const box = b.closest('.sgp'), g = k => (box.querySelector(`[data-sgf="${k}"]`).value || '').trim(), x = { o: g('o'), l: g('l'), n: g('n') };
     if (!x.o && !x.n) return toast('اكتب اسم العرض أو الاسم المقترح');
-    (sg[b.dataset.sgadd] = sg[b.dataset.sgadd] || []).push(x); render();
+    (sg[b.dataset.sgadd] = sg[b.dataset.sgadd] || []).push(x);
+    sgSave(b.dataset.sgadd); toast('✓ الاقتراح اتحفظ — ضيف اللي بعده أو دوس «تم»');   /* ⚡ ضغطة واحدة: ضيف = حفظ على طول (كان بيستنى «💾 احفظ» لوحده ومحدش بياخد باله) */
   });
   document.querySelectorAll('[data-sgx]').forEach(b => b.onclick = () => { const [c, i] = b.dataset.sgx.split('|'); (sg[c] || []).splice(Number(i), 1); render(); });
-  document.querySelectorAll('[data-sgsave]').forEach(b => b.onclick = async () => {
-    const code = b.dataset.sgsave, Q = sg[code] || []; if (!Q.length) return;
+  document.querySelectorAll('[data-sgsave]').forEach(b => b.onclick = () => sgSave(b.dataset.sgsave));
+}
+async function sgSave(code) {
+  {
+    const Q = sg[code] || []; if (!Q.length) return;
     const value = JSON.stringify({ code, items: Q.map(x => ({ offer: x.o, link: x.l, name: x.n })) }), k = 'abd_reqs|0|' + code;
     myEdits[k] = { value, status: 'pending' }; sg[code] = []; render();
     if (APPM.abd) {   /* 🔄 الاقتراحات في البرنامج على طول (كارت التسعير عند أبو علي بيشوفها في ثانية) */
@@ -1961,7 +1965,7 @@ function bindSugg() {
     }
     try { await addDoc(collection(db, 'edits'), { tab: 'abd_reqs', row: 0, col: 0, old: '', value, sig: JSON.stringify([code]), by: me.email, at: new Date().toISOString(), status: 'pending' }); }
     catch (e) { myEdits[k] = { value, status: 'error', msg: 'مقدرتش أبعت: ' + (e.code || e.message) }; sg[code] = Q; render(); }
-  });
+  }
 }
 function statsBlock() {
   const R = mergeReqs(data.requests), P = data.products;
