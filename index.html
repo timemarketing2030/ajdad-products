@@ -315,7 +315,7 @@ button.stat{font:inherit;color:inherit;cursor:pointer;text-align:inherit}button.
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.9.0/firebase-app.js';
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, onAuthStateChanged, signOut, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, reload } from 'https://www.gstatic.com/firebasejs/12.9.0/firebase-auth.js';
-import { getFirestore, doc, getDoc, onSnapshot, collection, addDoc, query, where, setDoc, runTransaction } from 'https://www.gstatic.com/firebasejs/12.9.0/firebase-firestore.js';
+import { getFirestore, doc, getDoc, onSnapshot, collection, addDoc, query, where, setDoc, runTransaction, updateDoc, deleteField, FieldPath } from 'https://www.gstatic.com/firebasejs/12.9.0/firebase-firestore.js';
 
 const app = initializeApp({
   apiKey: 'AIzaSyC3GrtUG4kWfGi8IwcCzaE1HJ_FxAmH76Q', authDomain: 'ajdad-products.firebaseapp.com', projectId: 'ajdad-products',
@@ -340,7 +340,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '143';
+const APP_V = '144';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 const verCheck = () => fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t) && !document.querySelector('textarea:focus,input:focus')) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -374,7 +374,7 @@ function tasksFor(role) {
   const S = key => {
     watchSheet(key); const t = sheets[key]; if (!t) return null;
     const col = re => t.head.findIndex(h => re.test(h));
-    const val = (r, i) => i < 0 ? '' : String((Array.isArray(r.c[i]) ? r.c[i][0] : r.c[i]) ?? '').trim();
+    const val = (r, i) => stVal(key, t, r, i, cellRaw(r, i));   /* ⚡ المرحلة 7 */
     const url = (r, i) => { if (i < 0) return ''; const c = r.c[i]; return Array.isArray(c) ? (c[1] || '') : /^https?:\/\/\S+$/.test(String(c).trim()) ? String(c).trim() : ''; };
     return { t, key, col, val, url, act: (r, i, label, value, x) => ({ label, tab: key, row: r.r, i, value, ...(x || {}) }) };
   };
@@ -595,7 +595,8 @@ function tasksFor(role) {
           T.unshift({ kind: 'prod', title: '🔁 عبدالله طالب تعديل في السيو', name: s.val(r, iName), meta: [sku, s.val(r, iCat)].filter(Boolean).join(' • '), warn: '📝 عبدالله: ' + (noteNow || 'مطلوب تعديل'), tone: 'bad', reopen: sku, dkey: 'chr_doc', links: [[s.url(r, iDoc), '📄 ملف الدوكس']] });
           return;
         }
-        if (!sku || idle(todo)) return;
+        const alyDone = () => { const a = srcRow('aly_prod', sku); return a && a.get(/^✏️ الحالة/) === 'تم'; };   /* ⚡ عليا خلّصت (من البرنامج) ← دور كرستينا على طول */
+        if (!sku || (idle(todo) && !(APPM.st && /عليا|الوصف/.test(todo) && st && st !== 'تم' && alyDone()))) return;
         const seo = s.url(r, iDoc), desc = s.url(r, iDesc), rev = revNow;
         const base = { kind: 'prod', name: s.val(r, iName), meta: [sku, s.val(r, iCat)].filter(Boolean).join(' • '), hint: hint(todo), find: sku, ftab: 'chr_seo', flabel: 'افتحي في السيو',
           links: [[seo, '🔎 ملف السيو'], [desc, '✍️ ملف الوصف']], warn: rev === 'مطلوب تعديل' ? '📝 عبدالله: ' + (noteNow || 'مطلوب تعديل') : '' };
@@ -1137,11 +1138,12 @@ async function saveEdit(key, row, i, old, value) {
   const t = sheets[key];
   if (!t || t.colIdx[i] == null) { toast('الخانة دي مش ظاهرة للتطبيق — حدّث الصفحة بعد دقيقتين وجرب تاني'); return; }
   const sig = t.head.map((h, j) => /كود الطلب|SKU/.test(h) && /^🔒/.test(h) ? j : -1).filter(j => j >= 0).map(j => { const x = row.c[j]; return Array.isArray(x) ? x[0] : x; });
-  const ek = key + '|' + row.r + '|' + t.colIdx[i];
+  const ek = key + '|' + row.r + '|' + t.colIdx[i], at = new Date().toISOString();
   myEdits[ek] = { value, status: 'pending' };
+  stPut(key, t, row, i, value, at);   /* ⚡ المرحلة 7: الكارت يمشي عند الكل على طول */
   paintSheet();
   try {
-    await addDoc(collection(db, 'edits'), { tab: key, row: row.r, col: t.colIdx[i], old: String(old), value: String(value), sig: JSON.stringify(sig), by: me.email, at: new Date().toISOString(), status: 'pending' });
+    await addDoc(collection(db, 'edits'), { tab: key, row: row.r, col: t.colIdx[i], old: String(old), value: String(value), sig: JSON.stringify(sig), by: me.email, at, status: 'pending' });
   } catch (e) { myEdits[ek] = { value, status: 'error', msg: 'مقدرتش أبعت التعديل: ' + (e.code || e.message) }; paintSheet(); }
 }
 function watchMyEdits() {
@@ -1155,10 +1157,24 @@ function watchMyEdits() {
       .forEach(d => { let c = d.col; if (d.tab === 'abd_reqs' && Number(d.row) === 0) { try { c = JSON.parse(d.sig || '[]')[0] || 0; } catch (e) {} } if (d.tab === 'abu_final') { try { const x = JSON.parse(d.value); m[finKey(x.sku, x.k, x.i)] = { value: d.value, status: d.status, msg: d.msg || '' }; } catch (e) {} return; } const already = d.status === 'conflict' && String(d.msg || '').includes('(بقت «' + String(d.value).trim() + '»)');   // ضغطة مكررة: الخانة فيها نفس القيمة اللي اتبعتت خلاص ← مش غلطة
         m[d.tab + '|' + d.row + '|' + c] = { value: d.value, status: already ? 'applied' : d.status, msg: already ? '' : (d.msg || ''), sig: d.sig || '' }; });   // اقتراحات عبدالله: مفتاح لكل طلب
     Object.keys(m).forEach(k => { if (/^(aly|chr)_doc\|/.test(k) && m[k].status === 'applied' && myEdits[k] && myEdits[k].status !== 'applied') docWait = Date.now(); });
+    stDrop(s.docs.map(d => d.data()));
     myEdits = m;
     setTimeout(flushDocQ, 50);
     if (tab.startsWith('s:')) paintSheet(); else if (tab === 'mine') render(); else if (tab.startsWith('d:')) refreshDoc(); else if (tab.startsWith('r:')) refreshReview(); else if (tab === 'approve' && !apvEdit && !document.querySelector('[data-apn]:focus')) { const y = scrollY; render(); scrollTo(0, y); }
   }, () => {});
+}
+/* ⚡ المرحلة 7: الشيت رفض حالة أنا دستها ← نشيلها من products/s_<SKU> فالكارت يرجع عند الكل */
+function stDrop(list) {
+  if (!APPM.st) return;
+  list.filter(d => ST_TABS.test(d.tab) && /conflict|error/.test(d.status) && !String(d.msg || '').includes('(بقت «' + String(d.value).trim() + '»)') && Date.now() - Date.parse(d.at) < 20 * 60e3).forEach(d => {
+    let sku = ''; try { sku = JSON.parse(d.sig || '[]')[0] || ''; } catch (e) {}
+    const t = sheets[d.tab]; if (!sku || !t) return;
+    const j = Object.keys(t.colIdx || {}).find(x => Number(t.colIdx[x]) === Number(d.col)), h = j != null ? t.head[j] : ''; if (!h) return;
+    const k = d.tab + '|' + h, e = (stOv[sku] || {})[k];
+    if (!e || e.by !== me.email || String(e.v) !== String(d.value) || Date.parse(e.at) > Date.parse(d.at) + 5000) return;
+    delete stOv[sku][k];
+    updateDoc(doc(db, 'products', 's_' + sku), new FieldPath('v', k), deleteField(), 'updatedBy', me.email).catch(err => console.warn('st drop', err));
+  });
 }
 let toastT;
 /* ---------- 🇸🇦 بالخليجي لأبو فهد وأبو علي (كلام التطبيق بس — مش اللي جوه الشيتات) ---------- */
@@ -1670,12 +1686,14 @@ function bindNewReq() {
  * الطلبات: requests/{code}.app • منتجات التسعير: products/i_….app (f = الخانات اللي أبو علي بيكتبها)
  * كل حفظ: قاعدة البيانات الأول (بيظهر في ثانية) ← وبعدين تعديل في طابور الشيت بعلامة ⟪app⟫ (الشيت بياخد قيمة البرنامج) */
 const APPW = '⟪app⟫';
-let APPM = { abu: false, chr: false, abd: false, doc: false, sku: false }, appReqs = {}, appItems = {}, appSyncErr = [], unsubApp = [], appWork = {}, appWorkSt = {};
+let APPM = { abu: false, chr: false, abd: false, doc: false, sku: false, st: false }, stOv = {}, appReqs = {}, appItems = {}, appSyncErr = [], unsubApp = [], appWork = {}, appWorkSt = {};
 const AF = { name: /^✏️ اسم المنتج/, weight: /^✏️ الوزن/, cost: /^✏️ التكلفة/, before: /^✏️ السعر قبل/, after: /^✏️ السعر بعد/, ship: /شحن مجاني/, top: /الافتتاح/, heart: /🌸 القلب/, base: /🌸 القاعدة/, gender: /الجنس/, stage: /جاهز للمرحلة الأولى/ };
 function watchApp() {
   unsubApp.forEach(u => { try { u(); } catch (e) {} }); unsubApp = [];
   const rr = () => { if (tab === 'mine' || tab === 'team' || tab === 'progress') render(); };
-  unsubApp.push(onSnapshot(doc(db, 'board', 'mode'), s => { const was = JSON.stringify(APPM); const m = s.exists() ? s.data() : {}; ['abu', 'chr', 'abd', 'doc', 'sku'].forEach(k => { APPM[k] = m[k] === 'app' || (m[k] === 'test' && (m.testers || []).includes(me.email)); }); /* test = إسلام بس (تجربة قبل القلب) */ if (was !== JSON.stringify(APPM)) rr(); }, () => {}));
+  unsubApp.push(onSnapshot(doc(db, 'board', 'mode'), s => { const was = JSON.stringify(APPM); const m = s.exists() ? s.data() : {}; ['abu', 'chr', 'abd', 'doc', 'sku', 'st'].forEach(k => { APPM[k] = m[k] === 'app' || (m[k] === 'test' && (m.testers || []).includes(me.email)); }); /* test = إسلام بس (تجربة قبل القلب) */ if (was !== JSON.stringify(APPM)) rr(); }, () => {}));
+  /* ⚡ المرحلة 7 (board/mode.st): «تم» والحالات بتاعة المنتج بتتحفظ في products/s_<SKU> على طول ← الكارت يمشي عند الكل في ثانية، والشيت وراها */
+  unsubApp.push(onSnapshot(query(collection(db, 'products'), where('kind', '==', 'st')), s => { const m = {}; s.docs.forEach(d => { const x = d.data(); if (x.sku) m[x.sku] = x.v || {}; }); stOv = m; rr(); if (tab === 'approve' && !apvEdit && !document.querySelector('[data-apn]:focus')) { const y = scrollY; render(); scrollTo(0, y); } }, e => console.warn('st', e)));
   unsubApp.push(onSnapshot(query(collection(db, 'products'), where('app.kind', '==', 'item')), s => { const m = {}; s.docs.forEach(d => { m[d.id] = { id: d.id, ...(d.data().app || {}) }; }); appItems = m; rr(); }, e => console.warn('items', e)));
   unsubApp.push(onSnapshot(query(collection(db, 'requests'), where('work', '==', true)), s => { const m = {}; s.docs.forEach(d => { const x = d.data(); m[d.id] = { chr: x.chr || null, abd: x.abd || null }; }); appWork = m; rr(); }, e => console.warn('work', e)));   /* 🔄 المرحلة 2: شغل كرستينا وعبدالله على الطلبات */
   unsubApp.push(onSnapshot(query(collection(db, 'requests'), where('app.kind', '==', 'req')), s => { const m = {}; s.docs.forEach(d => { m[d.id] = { code: d.id, ...(d.data().app || {}) }; }); appReqs = m; rr(); }, e => console.warn('reqs', e)));
@@ -2496,9 +2514,30 @@ function watchGal(sku) { if (!sku || galSubs[sku]) return; galSubs[sku] = onSnap
 const FIN_F = [['subtitle', 'العنوان الفرعي (35 حرف بالكتير)'], ['tags', 'الوسوم'], ['title', 'عنوان صفحة المنتج (Page Title)'], ['url', 'رابط صفحة المنتج (SEO Page URL)', 1], ['mdesc', 'وصف صفحة المنتج (Page Description)'], ['alt', 'Alt الصور'], ['schema', 'السكيما (Schema)', 1]];
 /* ⚡ الدور يوصل أسرع: بدل ما نستنى الشيت اللي بيجمّع (IMPORTRANGE ورا IMPORTRANGE)، بنبص على شيت صاحب الخطوة نفسه —
    مرايته بتتحدّث أول ما تعديله يتأكد. لو الشيت المجمّع لسه متحدّثش، الكارت بيظهر بالبيانات دي (والشيت بيلحق بعدها) */
+/* ⚡ المرحلة 7: الحالة اللي الشخص داسها بتظهر على طول (من products/s_<SKU>) لحد ما الشيت يلحق —
+   بتتلغي لو: الشيت بقى نفس القيمة • عدّى 20 دقيقة • المراية اتحدّثت بعدها بـ 5 دقايق ولسه مختلفة (الشيت رفض أو حد غيّرها) */
+const ST_TABS = /^(aly_prod|chr_seo|ahm_prod|din_prod|abd_seo)$/;
+const cellRaw = (r, i) => i < 0 || !r ? '' : String((Array.isArray(r.c[i]) ? r.c[i][0] : r.c[i]) ?? '').trim();
+function stVal(key, t, r, i, raw) {
+  if (!APPM.st || i < 0 || !t || !ST_TABS.test(key)) return raw;
+  const h = t.head[i]; if (!/^✏️/.test(h || '')) return raw;
+  if (t.__iS == null) t.__iS = t.head.findIndex(x => /SKU/.test(x));
+  const sku = cellRaw(r, t.__iS), e = sku && (stOv[sku] || {})[key + '|' + h];
+  if (!e || String(e.v) === raw) return raw;
+  const at = Date.parse(e.at || 0), mu = Date.parse(t.updated || 0);
+  if (!at || Date.now() - at > 20 * 60e3 || (mu && mu - at > 300e3)) return raw;
+  return String(e.v);
+}
+function stPut(key, t, row, i, value, at) {
+  if (!APPM.st || !ST_TABS.test(key) || !/^✏️/.test(t.head[i] || '')) return;
+  const iS = t.head.findIndex(x => /SKU/.test(x)), sku = cellRaw(row, iS); if (!sku) return;
+  const k = key + '|' + t.head[i], e = { v: String(value), at, by: me.email };
+  stOv[sku] = { ...(stOv[sku] || {}), [k]: e };
+  setDoc(doc(db, 'products', 's_' + sku), { kind: 'st', sku, v: { [k]: e }, updatedBy: me.email }, { merge: true }).catch(err => console.warn('st put', err));
+}
 function srcRow(key, sku) {
   watchSheet(key); const t = sheets[key]; if (!t || !sku) return null;
-  const v = (r, i) => i < 0 ? '' : String((Array.isArray(r.c[i]) ? r.c[i][0] : r.c[i]) ?? '').trim();
+  const v = (r, i) => stVal(key, t, r, i, cellRaw(r, i));
   const iS = t.head.findIndex(h => /SKU/.test(h)), r = iS < 0 ? null : t.rows.find(x => v(x, iS) === sku);
   return r ? { get: re => v(r, t.head.findIndex(h => re.test(h))) } : null;
 }
@@ -2577,7 +2616,7 @@ function viewApprove() {
     h += `<div class="apvbar"><div style="flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px;align-items:center"><b style="font-size:13.5px">🔁 لو محتاج تعديل — مين يعدّل؟</b>${Object.values(FIXWHO).map(n => `<button type="button" class="cp${apvWho[sku].has(n) ? ' on' : ''}" data-who="${esc(sku)}|${n}" ${can ? '' : 'disabled'}>${n}</button>`).join('')}</div>${iNote >= 0 ? `<textarea data-apn="${r.r}" data-sku="${esc(sku)}" placeholder="📝 اكتب المطلوب بالظبط (لازم مع «مطلوب تعديل»)" ${can ? '' : 'disabled'}>${esc(fp.text)}</textarea>` : ''}
       ${pe ? `<span class="est ${/conflict|error/.test(pe.status) ? 'bad' : pe.status === 'applied' ? 'ok' : 'w'}">${/conflict|error/.test(pe.status) ? '⚠️ ' + esc(pe.msg || '') : pe.status === 'applied' ? '✓ اتسجل: ' + esc(pe.value) : '⏳ بيتسجل: ' + esc(pe.value)}</span>` : ap ? `<span class="pill p-wait">${esc(ap)}</span>` : ''}
       <span class="spacer" style="flex:1"></span>
-      <button class="go" data-apa="${r.r}|معتمد" ${can ? '' : 'disabled'}>✅ معتمد</button><button class="go soft" data-apa="${r.r}|مطلوب تعديل" ${can ? '' : 'disabled'}>🔁 مطلوب تعديل</button><button class="go soft" data-apa="${r.r}|مرفوض" ${can ? '' : 'disabled'}>⛔ مرفوض</button></div>`;
+      <button class="go" data-apa="${r.r}|معتمد" ${can && F ? '' : 'disabled'}${F ? '' : ' title="استنى الملف النهائي يتجهّز"'}>✅ معتمد</button><button class="go soft" data-apa="${r.r}|مطلوب تعديل" ${can ? '' : 'disabled'}>🔁 مطلوب تعديل</button><button class="go soft" data-apa="${r.r}|مرفوض" ${can ? '' : 'disabled'}>⛔ مرفوض</button></div>`;
     h += '</div></div></div>';
   });
   return h;
