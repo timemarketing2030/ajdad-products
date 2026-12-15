@@ -342,7 +342,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '149';
+const APP_V = '150';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 const verCheck = () => fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t) && !document.querySelector('textarea:focus,input:focus')) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -1136,7 +1136,7 @@ function peOf(t, r, i) {
   const now = rowSig(t, r);
   return s.every((v, j) => j >= now.length || String(v ?? '').trim() === now[j]) ? pe : undefined;
 }
-async function saveEdit(key, row, i, old, value) {
+async function saveEdit(key, row, i, old, value, extra) {
   if (APPM.abu && key === 'abu_price' && await appSave(key, row, i, value)) return;   // 🔄 Firestore الأول — والشيت وراه
   const t = sheets[key];
   if (!t || t.colIdx[i] == null) { toast('الخانة دي مش ظاهرة للتطبيق — حدّث الصفحة بعد دقيقتين وجرب تاني'); return; }
@@ -1144,6 +1144,7 @@ async function saveEdit(key, row, i, old, value) {
   const ek = key + '|' + row.r + '|' + t.colIdx[i], at = new Date().toISOString();
   myEdits[ek] = { value, status: 'pending' };
   stPut(key, t, row, i, value, at);   /* ⚡ المرحلة 7: الكارت يمشي عند الكل على طول */
+  if (extra) try { const M = JSON.parse(localStorage.getItem('editPos') || '{}'), now = Date.now(); Object.keys(M).forEach(k => { if (now - M[k].t > 6 * 3600e3) delete M[k]; }); M[key + '|' + at] = { ...extra, t: now }; localStorage.setItem('editPos', JSON.stringify(M)); } catch (e) {}   /* 🩹 مكان الخانة (على الجهاز) */
   paintSheet();
   try {
     await addDoc(collection(db, 'edits'), { tab: key, row: row.r, col: t.colIdx[i], old: String(old), value: String(value), sig: JSON.stringify(sig), by: me.email, at, status: 'pending' });
@@ -1161,11 +1162,30 @@ function watchMyEdits() {
         { const k = d.tab + '|' + d.row + '|' + c; if (m[k] && m[k].at > d.at) return;   /* أحدث تعديل على نفس الخانة بس (القديم المرفوض ميغطيش على الجديد) */
         m[k] = { value: d.value, status: already ? 'applied' : d.status, msg: already ? '' : (d.msg || ''), sig: d.sig || '', at: d.at }; } });   // اقتراحات عبدالله: مفتاح لكل طلب
     Object.keys(m).forEach(k => { if (/^(aly|chr)_doc\|/.test(k) && m[k].status === 'applied' && myEdits[k] && myEdits[k].status !== 'applied') docWait = Date.now(); });
-    stDrop(s.docs.map(d => d.data()));
+    stDrop(s.docs.map(d => d.data())); docHeal(s.docs.map(d => ({ id: d.id, ...d.data() })));
     myEdits = m;
     setTimeout(flushDocQ, 50);
     if (tab.startsWith('s:')) paintSheet(); else if (tab === 'mine') render(); else if (tab.startsWith('d:')) refreshDoc(); else if (tab.startsWith('r:')) refreshReview(); else if (tab === 'approve' && !apvEdit && !document.querySelector('[data-apn]:focus')) { const y = scrollY; render(); scrollTo(0, y); }
   }, () => {});
+}
+/* 🩹 خانة وصف/سيو اترفضت لأن الصف اتحرك/الملف مشغول ← بنلاقي الخانة بالاسم والترتيب (pos) ونبعتها تاني لوحدها
+   (قبل كده نسخة البرنامج كانت بتقول «✓ اتحفظ» والدوكس عمره ما بياخدها) — 4 محاولات بالكتير لكل تعديل */
+function docHeal(list) {
+  let H = {}; try { H = JSON.parse(localStorage.getItem('docHeal') || '{}'); } catch (e) {}
+  const now = Date.now(); Object.keys(H).forEach(k => { if (now - H[k].t > 6 * 3600e3) delete H[k]; });
+  let add = 0, M = {}; try { M = JSON.parse(localStorage.getItem('editPos') || '{}'); } catch (e) {}
+  list = list.map(d => { const m = /^(aly|chr)_doc$/.test(d.tab) && M[d.tab + '|' + d.at]; return m ? { ...d, pos: m.pos, psku: m.psku } : d; });
+  list.filter(d => /^(aly|chr)_doc$/.test(d.tab) && d.pos && d.psku && /conflict|error/.test(d.status) && /اتحرك|ترتيب|مشغول|اتغير/.test(d.msg || '') && now - Date.parse(d.at) < 60 * 60e3).forEach(d => {
+    if (list.some(x => x.tab === d.tab && x.psku === d.psku && x.pos === d.pos && x.at > d.at)) return;   // فيه تعديل أحدث لنفس الخانة
+    const k = d.tab + '|' + d.psku + '|' + d.pos, h = H[k] || { n: 0, t: now, ids: [] }; if (h.ids.includes(d.id) || h.n >= 4) return;
+    const ov = (appDocs[appDocKey(d.tab, d.psku)] || {})[d.pos]; if (ov && ov.v !== d.value) return;   // اتكتب بعدها كلام تاني في البرنامج
+    const [lab, n] = [d.pos.slice(0, d.pos.lastIndexOf('|')), Number(d.pos.slice(d.pos.lastIndexOf('|') + 1))];
+    if (docQ.some(q => q.key === d.tab && q.sku === d.psku && q.lab === lab && q.n === n)) return;
+    h.n++; h.ids.push(d.id); h.t = now; H[k] = h; watchSheet(d.tab);
+    docQ.push({ key: d.tab, sku: d.psku, lab, n, value: d.value }); add++;
+  });
+  try { localStorage.setItem('docHeal', JSON.stringify(H)); } catch (e) {}
+  if (add) setTimeout(flushDocQ, 1500);
 }
 /* ⚡ المرحلة 7: الشيت رفض حالة أنا دستها ← نشيلها من products/s_<SKU> فالكارت يرجع عند الكل */
 function stDrop(list) {
@@ -1514,11 +1534,11 @@ function flushDocQ() {   // ⚡ كل الخانات اللي مستنية بتت
   let sent = 0;
   while (docQ.length && !docBusy(docQ[0].key) || (docQ.length && sent)) {
     const q = docQ.shift();
-    const d = docRows(q.sku, q.key); if (!d) continue;
+    const d = docRows(q.sku, q.key); if (!d) { if (!sheets[q.key]) { docQ.unshift(q); break; } continue; }   /* الفورم لسه بيحمّل ← نستنى (بيتبعت لما المراية توصل) */
     const r = d.rows.filter(x => d.v(x, d.I.key) === q.lab)[q.n]; if (!r) { toast('⚠️ مقدرتش ألاقي خانة «' + q.lab + '» — اكتبيها تاني'); continue; }
     const s = docState(d.t, r, d.I.val); if (q.value === s.value.replace(/\s+$/, '')) continue;
     appDocPut(q.key, q.sku, q.lab, q.n, q.value);
-    saveEdit(q.key, r, d.I.val, s.value, q.value).then(refreshDoc); sent++;
+    saveEdit(q.key, r, d.I.val, s.value, q.value, { pos: q.lab + '|' + q.n, psku: q.sku }).then(refreshDoc); sent++;
   }
   refreshDoc();
 }
@@ -1537,7 +1557,7 @@ function docSave(ta) {
   if (ta.dataset.dk) delete docRetry[ta.dataset.dk];
   const raw = String((Array.isArray(r.c[d.I.val]) ? r.c[d.I.val][0] : r.c[d.I.val]) ?? '');
   if (!clr) { const pos = docPos(d, r); appDocPut(docKey(), docSku(), pos.lab, pos.n, value); }   // القديم = اللي في الشيت فعلاً (مش آخر حاجة كتبتها — الكود ممكن يكون زوّد عليها)
-  saveEdit(docKey(), r, d.I.val, s.st === 'wait' ? s.value : raw, value).then(refreshDoc); refreshDoc();
+  { const pos = docPos(d, r); saveEdit(docKey(), r, d.I.val, s.st === 'wait' ? s.value : raw, value, { pos: pos.lab + '|' + pos.n, psku: docSku() }).then(refreshDoc); } refreshDoc();
 }
 /* ---------- ➕ طلب جديد (أبو علي) — بيتكتب في تاب «الطلبات والاستلام» زي ما بيكتبه بإيده ---------- */
 const nr = { open: false, name: '', path: '', notes: '' };
