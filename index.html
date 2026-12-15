@@ -342,7 +342,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '147';
+const APP_V = '148';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 const verCheck = () => fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t) && !document.querySelector('textarea:focus,input:focus')) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -1158,7 +1158,8 @@ function watchMyEdits() {
     { const W = {}; s.docs.map(d => d.data()).filter(d => d.old === APPW && /^(chr|abd)_reqs$/.test(d.tab) && Number(d.row) === 0).forEach(d => { let c = ''; try { c = JSON.parse(d.sig || '[]')[0] || ''; } catch (e) {} const k = d.tab + '|' + c; if (!W[k] || W[k].at < d.at) W[k] = { status: d.status, msg: d.msg || '', at: d.at }; }); appWorkSt = W; }
     s.docs.map(d => d.data()).filter(d => d.old !== APPW && Date.parse(d.at) > since && !(d.status === 'applied' && Date.now() - Date.parse(d.at) > 12 * 60e3) && !(/conflict|error/.test(d.status) && Date.now() - Date.parse(d.at) > 20 * 60e3))   // ⚠️ تحذير قديم (أكتر من 20 دقيقة) ميفضلش ظاهر — ممكن يكون على منتج اتمسح واتعمل مكانه منتج جديد بنفس الـ SKU.sort((a, b) => a.at < b.at ? -1 : 1)
       .forEach(d => { let c = d.col; if (d.tab === 'abd_reqs' && Number(d.row) === 0) { try { c = JSON.parse(d.sig || '[]')[0] || 0; } catch (e) {} } if (d.tab === 'abu_final') { try { const x = JSON.parse(d.value); m[finKey(x.sku, x.k, x.i)] = { value: d.value, status: d.status, msg: d.msg || '' }; } catch (e) {} return; } const already = d.status === 'conflict' && String(d.msg || '').includes('(بقت «' + String(d.value).trim() + '»)');   // ضغطة مكررة: الخانة فيها نفس القيمة اللي اتبعتت خلاص ← مش غلطة
-        m[d.tab + '|' + d.row + '|' + c] = { value: d.value, status: already ? 'applied' : d.status, msg: already ? '' : (d.msg || ''), sig: d.sig || '' }; });   // اقتراحات عبدالله: مفتاح لكل طلب
+        { const k = d.tab + '|' + d.row + '|' + c; if (m[k] && m[k].at > d.at) return;   /* أحدث تعديل على نفس الخانة بس (القديم المرفوض ميغطيش على الجديد) */
+        m[k] = { value: d.value, status: already ? 'applied' : d.status, msg: already ? '' : (d.msg || ''), sig: d.sig || '', at: d.at }; } });   // اقتراحات عبدالله: مفتاح لكل طلب
     Object.keys(m).forEach(k => { if (/^(aly|chr)_doc\|/.test(k) && m[k].status === 'applied' && myEdits[k] && myEdits[k].status !== 'applied') docWait = Date.now(); });
     stDrop(s.docs.map(d => d.data()));
     myEdits = m;
