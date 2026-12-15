@@ -343,7 +343,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '154';
+const APP_V = '155';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 /* ✍️ كلام بيتكتب في كارت (لسه محفظش) — ميتمسحش لما الصفحة تترسم تاني، والتحديث التلقائي للنسخة بيستنى */
@@ -631,7 +631,7 @@ function tasksFor(role) {
         const base = { kind: 'prod', name: s.val(r, iName), meta: [sku, s.val(r, iCat)].filter(Boolean).join(' • '), hint: hint(todo), find: sku, ftab: 'chr_seo', flabel: 'افتحي في السيو',
           links: [[seo, '🔎 ملف السيو'], [desc, '✍️ ملف الوصف']], warn: rev === 'مطلوب تعديل' ? '📝 عبدالله: ' + (noteNow || 'مطلوب تعديل') : '' };
         if (!seo) T.push({ ...base, title: '📄 اعملي ملف السيو', acts: [s.act(r, iCk, '📄 اعملي ملف السيو', 'TRUE')] });
-        else if (!st || st === 'جاري') T.push({ ...base, doc: sku, dkey: 'chr_doc', title: st ? '🔎 كمّلي سيو المنتج' : '🔎 سيو المنتج', acts: [!st && s.act(r, iSt, '✍️ بدأت (جاري)', 'جاري', { soft: 1 }), s.act(r, iSt, '👀 جاهز لمراجعة عبدالله', 'جاهز لمراجعة عبدالله')].filter(Boolean) });
+        else if (!st || st === 'جاري') T.push({ ...base, doc: sku, dkey: 'chr_doc', title: st ? '🔎 كمّلي سيو المنتج' : '🔎 سيو المنتج', acts: [!st && s.act(r, iSt, '✍️ بدأت (جاري)', 'جاري', { soft: 1 }), s.act(r, iSt, '👀 جاهز لمراجعة عبدالله', 'جاهز لمراجعة عبدالله', { block: issuesBlock(docIssues('chr_doc', sku, 1), '«جاهز لمراجعة عبدالله»') })].filter(Boolean), note: ((docIssues('chr_doc', sku, 1) || {}).bad || []).join(' • ') });   /* 15/12: كان بيعدّي والشيت يرفضه بعد دقايق — وعبدالله يكون شاف الكارت ووافق */
         else T.push({ ...base, doc: sku, dkey: 'chr_doc', docBtn: '🔗 هيبري الوصف هنا', title: /اتعدّل/.test(st) ? '🔁 عليا عدّلت الوصف — راجعيه وعلّمي ✔ تاني' : '✅ هيبري الوصف وعلّمي «تم النهائي»', tone: /اتعدّل/.test(st) ? 'bad' : '', acts: [s.act(r, iDone, '✅ تم النهائي', 'TRUE', { block: issuesBlock(docIssues('chr_doc', sku), '«تم النهائي»') })], note: ((docIssues('chr_doc', sku) || {}).bad || []).join(' • ') });
       });
     }
@@ -1366,7 +1366,7 @@ function viewDoc() {
   });
   if (can && pr) {   // ✅ خلصت ← «تم» (نفس اللي بيحصل في الشيت: لو التشيك ناقص بيرجع السبب)
     const iS = pr.head.findIndex(x => /^🔒 SKU/.test(x)), iSt = pr.head.findIndex(x => /^✏️ الحالة/.test(x)), rr = pr.rows.find(x => cv(x, iS) === sku), pe = rr && myEdits[D.prod + '|' + rr.r + '|' + pr.colIdx[iSt]];
-    h += `<div class="row2" style="margin-top:14px;gap:8px;flex-wrap:wrap">${pe ? `<span class="${/conflict|error/.test(pe.status) ? 'emsg' : 'dst'}" style="flex-basis:100%">${/conflict|error/.test(pe.status) ? '⚠️ ' + esc(pe.msg || 'متسجلش') : pe.status === 'applied' ? '✓ اتسجل «' + esc(pe.value) + '»' : '⏳ بيتسجل «' + esc(pe.value) + '»…'}</span>` : ''}${(() => { const I = docIssues(key, sku), busy = docQ.some(x => x.key === key && x.sku === sku); return !I ? '' : busy ? '<span class="dst" style="flex-basis:100%">⏳ بيتحفظ — التشيك هيتحدّث بعد الحفظ بدقيقة</span>' : I.bad.length ? `<div class="ntbox" style="flex-basis:100%">📏 قبل «تم» لسه ناقص:<br>• ${I.bad.map(esc).join('<br>• ')}</div>` : '<span class="dst ok" style="flex-basis:100%">✅ التشيك كله تمام — تقدري تعلّمي «تم»</span>'; })()}<button class="go" data-docdone="${esc(sku)}" data-dkey="${key}">✅ خلصت — علّم «تم»</button></div>`;
+    h += `<div class="row2" style="margin-top:14px;gap:8px;flex-wrap:wrap">${pe ? `<span class="${/conflict|error/.test(pe.status) ? 'emsg' : 'dst'}" style="flex-basis:100%">${/conflict|error/.test(pe.status) ? '⚠️ ' + esc(pe.msg || 'متسجلش') : pe.status === 'applied' ? '✓ اتسجل «' + esc(pe.value) + '»' : '⏳ بيتسجل «' + esc(pe.value) + '»…'}</span>` : ''}${(() => { const I = docIssues(key, sku), busy = docQ.some(x => x.key === key && x.sku === sku); return !I ? '' : I.loading ? '<span class="dst" style="flex-basis:100%">⏳ التشيك بيحمل…</span>' : busy ? '<span class="dst" style="flex-basis:100%">⏳ بيتحفظ — التشيك هيتحدّث بعد الحفظ بدقيقة</span>' : I.bad.length ? `<div class="ntbox" style="flex-basis:100%">📏 قبل «تم» لسه ناقص:<br>• ${I.bad.map(esc).join('<br>• ')}</div>` : '<span class="dst ok" style="flex-basis:100%">✅ التشيك كله تمام — تقدري تعلّمي «تم»</span>'; })()}<button class="go" data-docdone="${esc(sku)}" data-dkey="${key}">✅ خلصت — علّم «تم»</button></div>`;
   }
   return h + '</div>';
 }
@@ -2353,16 +2353,16 @@ async function docStatusRow(dkey, sku) {
   return r && iSt >= 0 ? { D, t, r, iSt, cur: cv(r, iSt) } : null;
 }
 /* 📏 التشيك قبل «تم»: نفس خانة «📏 التشيك» اللي في ملف الوصف/السيو (⛔ = ناقص) + هيبرة الوصف لكرستينا — بنوقف «تم» في التطبيق بدل ما الشيت يرفضه */
-function docIssues(dkey, sku) {
-  watchSheet(dkey); const t = sheets[dkey]; if (!t || !sku) return null;
+function docIssues(dkey, sku, noLinks) {
+  watchSheet(dkey); const t = sheets[dkey]; if (!sku) return null; if (!t) return { bad: [], loading: true };   /* 15/12: التشيك لسه بيحمل ← الزرار يستنى بدل ما يعدّي */
   const v = (r, i) => String((Array.isArray(r.c[i]) ? r.c[i][0] : r.c[i]) ?? '').trim();
   const rows = t.rows.filter(r => v(r, 0) === sku); if (!rows.length) return null;
   const bad = [];
   rows.filter(r => /📏/.test(v(r, 2))).forEach(r => v(r, 3).split('\n').forEach(l => { l = l.trim(); if (/^(⛔|❌|⚠️|✖)/.test(l)) bad.push(l.replace(/^(⛔|❌|⚠️|✖)\s*/, '')); }));
-  if (dkey === 'chr_doc') { const L = rows.find(r => /اللينكات اللي اتحطت/.test(v(r, 2))), n = L ? +((v(L, 2).match(/\((\d+)\)/) || [])[1] || 0) : 0; if (!n) bad.push('لسه مهيبرتيش الوصف — حطي لينك على كلمة واحدة على الأقل'); }
+  if (dkey === 'chr_doc' && !noLinks) { const L = rows.find(r => /اللينكات اللي اتحطت/.test(v(r, 2))), n = L ? +((v(L, 2).match(/\((\d+)\)/) || [])[1] || 0) : 0; if (!n) bad.push('لسه مهيبرتيش الوصف — حطي لينك على كلمة واحدة على الأقل'); }
   return { bad };
 }
-const issuesBlock = (I, what) => I && I.bad.length ? '⛔ لسه مينفعش ' + what + ':\n• ' + I.bad.join('\n• ') + '\n\n(لو لسه مصلّحاها استني دقيقة — التشيك بيتحدّث بعد الحفظ)' : '';
+const issuesBlock = (I, what) => I && I.loading ? '⏳ التشيك لسه بيحمل — استني ثانيتين وجربي تاني' : I && I.bad.length ? '⛔ لسه مينفعش ' + what + ':\n• ' + I.bad.join('\n• ') + '\n\n(لو لسه مصلّحاها استني دقيقة — التشيك بيتحدّث بعد الحفظ)' : '';
 const reopenAt = {};
 async function reopenDoc(sku, dkey) {
   if ((dkey || 'aly_doc') === 'aly_doc' && !confirm('فتح الوصف للتعديل هيرجّع المنتج لكرستينا: لازم تراجع الوصف وتهيبره وتعلّم ✔ «تم النهائي» تاني بعد ما تخلّصي. نكمّل؟')) return;
@@ -2373,7 +2373,7 @@ async function reopenDoc(sku, dkey) {
   tab = 'd:' + dkey + ':' + sku; render(); scrollTo(0, 0);
 }
 async function docDone(sku, dkey) {
-  { const I = docIssues(dkey, sku); if (I && I.bad.length) return toast(issuesBlock(I, '«تم»')); }
+  { const I = docIssues(dkey, sku); if (I && (I.loading || I.bad.length)) return toast(issuesBlock(I, '«تم»')); }
   const x = await docStatusRow(dkey, sku);
   if (!x) return toast('مش لاقي المنتج في الشيت — حدّث الصفحة وجرب تاني');
   if (x.cur === 'تم') return toast('✓ متعلّم «تم» خلاص');
