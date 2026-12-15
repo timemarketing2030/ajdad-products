@@ -315,13 +315,15 @@ button.stat{font:inherit;color:inherit;cursor:pointer;text-align:inherit}button.
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.9.0/firebase-app.js';
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, onAuthStateChanged, signOut, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, reload } from 'https://www.gstatic.com/firebasejs/12.9.0/firebase-auth.js';
-import { getFirestore, doc, getDoc, onSnapshot, collection, addDoc, query, where, setDoc, runTransaction, updateDoc, deleteField, FieldPath } from 'https://www.gstatic.com/firebasejs/12.9.0/firebase-firestore.js';
+import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, getDoc, onSnapshot, collection, addDoc, query, where, setDoc, runTransaction, updateDoc, deleteField, FieldPath } from 'https://www.gstatic.com/firebasejs/12.9.0/firebase-firestore.js';
 
 const app = initializeApp({
   apiKey: 'AIzaSyC3GrtUG4kWfGi8IwcCzaE1HJ_FxAmH76Q', authDomain: 'ajdad-products.firebaseapp.com', projectId: 'ajdad-products',
   storageBucket: 'ajdad-products.firebasestorage.app', messagingSenderId: '476262795068', appId: '1:476262795068:web:ddd257ff05ce16db3cc039'
 });
-const auth = getAuth(app), db = getFirestore(app);
+const auth = getAuth(app);
+/* ⚡ نسخة محلية على الجهاز: الفتح بيبان على طول من اللي متخزن، وبعدين بينزل الجديد بس (بدل ما كل فتحة تنزّل كل البيانات من الأول) */
+let db; try { db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) }); } catch (e) { console.warn('cache', e); db = getFirestore(app); }
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -340,7 +342,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '145';
+const APP_V = '146';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 const verCheck = () => fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t) && !document.querySelector('textarea:focus,input:focus')) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -764,6 +766,7 @@ function viewFile() {
   let h = `<div class="shbar"><button class="go soft" id="docback">→ رجوع</button><h1>${f[0]} — ${esc(p.name || sku)}</h1>${url ? `<a class="go soft" href="${esc(url)}" target="_blank" rel="noopener">افتح في جوجل ↗</a>` : ''}</div>`;
   h += `<div class="steps" style="margin:-4px 0 8px">${p.sku ? steps(p) : ''}</div>${p.sku ? workBtns(p) : ''}<div style="height:12px"></div>`;
   if (k === 'log') {   // 🕓 مين عمل إيه وإمتى (من التطبيق)
+    watchLog();
     const L = plog.filter(x => x.sku === sku || (p.req && x.sku === p.req)).sort((a, b) => a.at < b.at ? 1 : -1);
     const N = notes.filter(n => n.sku === sku);
     if (!L.length && !N.length) return h + '<div class="card empty">لسه مفيش حاجة متسجلة من التطبيق على المنتج ده<br><small class="k">السجل بيبدأ من النهارده — اللي اتعمل في الشيتات بإيد مش بيظهر هنا</small></div>';
@@ -1175,6 +1178,12 @@ function stDrop(list) {
     delete stOv[sku][k];
     updateDoc(doc(db, 'products', 's_' + sku), new FieldPath('app', 'v', k), deleteField(), 'updatedBy', me.email).catch(err => console.warn('st drop', err));
   });
+}
+/* ⚡ board/log بيتحمّل عند الحاجة بس */
+let logSub = null;
+function watchLog() {
+  if (logSub) return;
+  logSub = onSnapshot(doc(db, 'board', 'log'), s => { try { plog = s.exists() ? JSON.parse(s.data().json).items || [] : []; } catch (e) {} if (tab.startsWith('v:log:') || tab === 'log' || tab === 'team') render(); }, () => {});
 }
 let toastT;
 /* ---------- 🇸🇦 بالخليجي لأبو فهد وأبو علي (كلام التطبيق بس — مش اللي جوه الشيتات) ---------- */
@@ -2122,6 +2131,7 @@ const TABN = { mine: 'مطلوب مني', reqs: 'كل الطلبات', prods: '�
 const tabName = k => TABN[k] || (/^s:/.test(k) ? ((tabIndex.find(t => 's:' + t.key === k) || {}).title || k.slice(2)) : k);
 const nameOfSku = s => { if (!data) return ''; const p = (data.products || []).find(x => x.sku === s); if (p) return p.name; const r = (data.requests || []).find(x => x.code === s); return r ? r.name : ''; };
 function viewTeam() {
+  watchLog();
   const today = cairoDay(Date.now()), P = (data && data.products) || [];
   const spy = (viewAs || me.role) !== 'manager';   /* أحمد سلام: الشغل بس — من غير مين دخل وقعد قد إيه */
   let h = `<h1>👥 الفريق دلوقتي</h1><p class="sub">${spy ? 'مين فاتح التطبيق، قعد قد إيه النهارده، و' : 'كل واحد '}عليه إيه بالظبط وواقف من إمتى — بيتحدّث لوحده</p>` + (data ? statsBlock() : '') + '<div class="cards" style="margin-top:14px">';
@@ -2138,6 +2148,7 @@ function viewTeam() {
 /* ---------- 🕓 اللوج: مين دخل إمتى وقعد قد إيه، وعمل إيه بالساعة ---------- */
 const logUi = { who: '', day: '', admin: false };
 function viewLog() {
+  watchLog();
   const today = cairoDay(Date.now()); if (!logUi.day) logUi.day = today;
   const days = [...Array(7)].map((_, i) => cairoDay(Date.now() - i * 864e5));
   const dayLab = d => d === today ? 'النهارده' : d === days[1] ? 'امبارح' : new Date(d + 'T12:00:00Z').toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'numeric' });
@@ -2719,7 +2730,7 @@ onAuthStateChanged(auth, async u => {
   if (unsubThumbs) { unsubThumbs(); unsubThumbs = null; }
   if (unsubIdx) unsubIdx();
   unsubIdx = onSnapshot(doc(db, 'board', 'tabs'), s => { if (!s.exists()) return; try { tabIndex = JSON.parse(s.data().json); } catch (e) { return; } render(); });
-  onSnapshot(doc(db, 'board', 'log'), s => { try { plog = s.exists() ? JSON.parse(s.data().json).items || [] : []; } catch (e) {} if (tab.startsWith('v:log:') || tab === 'log' || tab === 'team') render(); }, () => {});
+  if (['admin', 'owner', 'manager'].includes(me.role)) watchLog();   /* ⚡ اللوج (~100KB) للإدارة بس — الباقي بيتحمّل لما يفتحوا سجل منتج */
   startBeat(); if (['admin', 'owner'].includes(me.role)) watchSeen();
   onSnapshot(doc(db, 'board', 'push'), s => { try { pushSt = s.exists() ? JSON.parse(s.data().json) : {}; } catch (e) {} if (tab === 'team') render(); }, () => {});
   unsubNotes = onSnapshot(doc(db, 'board', 'notes'), s => {
