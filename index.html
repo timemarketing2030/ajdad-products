@@ -340,7 +340,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '144';
+const APP_V = '145';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 const verCheck = () => fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t) && !document.querySelector('textarea:focus,input:focus')) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
@@ -1173,7 +1173,7 @@ function stDrop(list) {
     const k = d.tab + '|' + h, e = (stOv[sku] || {})[k];
     if (!e || e.by !== me.email || String(e.v) !== String(d.value) || Date.parse(e.at) > Date.parse(d.at) + 5000) return;
     delete stOv[sku][k];
-    updateDoc(doc(db, 'products', 's_' + sku), new FieldPath('v', k), deleteField(), 'updatedBy', me.email).catch(err => console.warn('st drop', err));
+    updateDoc(doc(db, 'products', 's_' + sku), new FieldPath('app', 'v', k), deleteField(), 'updatedBy', me.email).catch(err => console.warn('st drop', err));
   });
 }
 let toastT;
@@ -1693,7 +1693,7 @@ function watchApp() {
   const rr = () => { if (tab === 'mine' || tab === 'team' || tab === 'progress') render(); };
   unsubApp.push(onSnapshot(doc(db, 'board', 'mode'), s => { const was = JSON.stringify(APPM); const m = s.exists() ? s.data() : {}; ['abu', 'chr', 'abd', 'doc', 'sku', 'st'].forEach(k => { APPM[k] = m[k] === 'app' || (m[k] === 'test' && (m.testers || []).includes(me.email)); }); /* test = إسلام بس (تجربة قبل القلب) */ if (was !== JSON.stringify(APPM)) rr(); }, () => {}));
   /* ⚡ المرحلة 7 (board/mode.st): «تم» والحالات بتاعة المنتج بتتحفظ في products/s_<SKU> على طول ← الكارت يمشي عند الكل في ثانية، والشيت وراها */
-  unsubApp.push(onSnapshot(query(collection(db, 'products'), where('kind', '==', 'st')), s => { const m = {}; s.docs.forEach(d => { const x = d.data(); if (x.sku) m[x.sku] = x.v || {}; }); stOv = m; rr(); if (tab === 'approve' && !apvEdit && !document.querySelector('[data-apn]:focus')) { const y = scrollY; render(); scrollTo(0, y); } }, e => console.warn('st', e)));
+  unsubApp.push(onSnapshot(query(collection(db, 'products'), where('app.kind', '==', 'st')), s => { const m = {}; s.docs.forEach(d => { const x = d.data().app || {}; if (x.sku) m[x.sku] = x.v || {}; }); stOv = m; rr(); if (tab === 'approve' && !apvEdit && !document.querySelector('[data-apn]:focus')) { const y = scrollY; render(); scrollTo(0, y); } }, e => console.warn('st', e)));
   unsubApp.push(onSnapshot(query(collection(db, 'products'), where('app.kind', '==', 'item')), s => { const m = {}; s.docs.forEach(d => { m[d.id] = { id: d.id, ...(d.data().app || {}) }; }); appItems = m; rr(); }, e => console.warn('items', e)));
   unsubApp.push(onSnapshot(query(collection(db, 'requests'), where('work', '==', true)), s => { const m = {}; s.docs.forEach(d => { const x = d.data(); m[d.id] = { chr: x.chr || null, abd: x.abd || null }; }); appWork = m; rr(); }, e => console.warn('work', e)));   /* 🔄 المرحلة 2: شغل كرستينا وعبدالله على الطلبات */
   unsubApp.push(onSnapshot(query(collection(db, 'requests'), where('app.kind', '==', 'req')), s => { const m = {}; s.docs.forEach(d => { m[d.id] = { code: d.id, ...(d.data().app || {}) }; }); appReqs = m; rr(); }, e => console.warn('reqs', e)));
@@ -2533,7 +2533,7 @@ function stPut(key, t, row, i, value, at) {
   const iS = t.head.findIndex(x => /SKU/.test(x)), sku = cellRaw(row, iS); if (!sku) return;
   const k = key + '|' + t.head[i], e = { v: String(value), at, by: me.email };
   stOv[sku] = { ...(stOv[sku] || {}), [k]: e };
-  setDoc(doc(db, 'products', 's_' + sku), { kind: 'st', sku, v: { [k]: e }, updatedBy: me.email }, { merge: true }).catch(err => console.warn('st put', err));
+  setDoc(doc(db, 'products', 's_' + sku), { app: { kind: 'st', sku, v: { [k]: e } }, updatedBy: me.email }, { merge: true }).catch(err => console.warn('st put', err));
 }
 function srcRow(key, sku) {
   watchSheet(key); const t = sheets[key]; if (!t || !sku) return null;
