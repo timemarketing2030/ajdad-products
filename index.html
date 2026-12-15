@@ -343,7 +343,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '152';
+const APP_V = '153';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 /* ✍️ كلام بيتكتب في كارت (لسه محفظش) — ميتمسحش لما الصفحة تترسم تاني، والتحديث التلقائي للنسخة بيستنى */
@@ -626,6 +626,7 @@ function tasksFor(role) {
           return;
         }
         if (!sku || idle(todo)) return;   /* دور كرستينا بيحدده شيتها (الباب بيرفض لو لسه) */
+        if (APPM.st && iDone >= 0 && s.val(r, iDone) === 'TRUE' && st !== 'تم') return;   /* ⚡ داست «تم النهائي» ← الكارت يمشي على طول (لو الشيت رفض بيرجع) */
         const seo = s.url(r, iDoc), desc = s.url(r, iDesc), rev = revNow;
         const base = { kind: 'prod', name: s.val(r, iName), meta: [sku, s.val(r, iCat)].filter(Boolean).join(' • '), hint: hint(todo), find: sku, ftab: 'chr_seo', flabel: 'افتحي في السيو',
           links: [[seo, '🔎 ملف السيو'], [desc, '✍️ ملف الوصف']], warn: rev === 'مطلوب تعديل' ? '📝 عبدالله: ' + (noteNow || 'مطلوب تعديل') : '' };
@@ -2631,7 +2632,7 @@ function srcRow(key, sku) {
   const iS = t.head.findIndex(h => /SKU/.test(h)), r = iS < 0 ? null : t.rows.find(x => v(x, iS) === sku);
   return r ? { get: re => v(r, t.head.findIndex(h => re.test(h))) } : null;
 }
-const teamDone = sku => ['aly_prod', 'chr_seo', 'ahm_prod', 'din_prod'].every(k => { const x = srcRow(k, sku); return x && x.get(/^✏️ الحالة/) === 'تم'; });   // نفس شرط «✅ جاهز» في ملف المتابعة (عليا + كرستينا + رحاب + أحمد = تم)
+const teamDone = sku => ['aly_prod', 'chr_seo', 'ahm_prod', 'din_prod'].every(k => { const x = srcRow(k, sku); return x && (x.get(/^✏️ الحالة/) === 'تم' || (k === 'chr_seo' && APPM.st && x.get(/تم النهائي/) === 'TRUE')); });   // نفس شرط «✅ جاهز» في ملف المتابعة (عليا + كرستينا + رحاب + أحمد = تم)
 const fastApv = (todo, sku) => /^⏳ مع الفريق/.test(todo) && teamDone(sku);
 function apvRows() {   // صفوف التسعير اللي «② الفريق خلّص — راجع واعتمد»
   const t = sheets.abu_price; if (!t) return [];
