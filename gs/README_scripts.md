@@ -221,3 +221,18 @@ CHR وALY نفس الكود (CONFIGS بالـ spreadsheet id): createFiles_ / bu
 - البوابة autoMake_: مبيعلّمش «إنشاء ملف الوصف/السيو» لو «دورك» لسه ⏳/مستني (كان بيترفض ومحدش يعيد) ← بيستنى الدقيقة الجاية.
 - تجربة REQ-079 (اتمسحت + _sku Prf=13): الشيت 167ث (الباب بيأجّل لأن عبدالله قفل قبلها بثواني) • رحاب 236ث مع أحمد (كانت 5–10د بعد الشيت) • دور عليا في الشيت ~5.5د وفي التطبيق 389ث • ملف الوصف والسيو اتعملوا لوحدهم من غير ضغطة (~7.5د).
 - لسه: التشيك ~2د (التريجرات كل دقيقة)، مسح طلب/منتج من التطبيق، عدّاد Firebase، والمرحلة 5 (قفل تريجرات الشيتات) — محتاجة الكود كامل + التريجرات في الريبو الأول وموافقة وقت القلب.
+
+## 15 ديسمبر 7م — ليلة القلب
+- باك أب قبل القفل (7:12م): فولدر «🧷 قبل القفل 2026-12-15 1912» (1U-yoN2xkR0mm5iOHguwlAezI4sfpKBDd) جوه الفولدر الخاص — الشيتات الست + الدرافت/المتابعة + الفيديوهات + الأقسام (نسخة + xlsx) + كود البوابة والمحرك + eBackup.
+- **الصلاحيات قبل القفل (للرجوع)** — الكل PRIVATE، المالك time.marketing2030:
+  - ABU: محررين time.marketing.design, rehabelsaidrehabe2021, sami1ali2023
+  - ABD: محررين time.marketing.design, rehabelsaidrehabe2021, APOLO.ABDULLAH
+  - CHR: محررين time.marketing.design, kookyameen, rehabelsaidrehabe2021
+  - ALY: محررين time.marketing.design, rehabelsaidrehabe2021, aliaawaleed830
+  - AHM: محررين time.marketing.design, dragondragon20001, rehabelsaidrehabe2021
+  - DIN: محررين time.marketing.design, rehabElsaid2021, rehabelsaidrehabe2021
+  - (باقي الفريق «عارض» على كل ملف: kookyameen, aibrehim04, dragondragon20001, rehabElsaid2021, APOLO.ABDULLAH, sami1ali2023, mona.creative24, aliaawaleed830 حسب الملف)
+- آخر تعديل يدوي في الشيتات (onEditInstallable): ABU 13/12 • ALY 10/12 • AHM 14/12 1:47م • CHR 15/12 4:20م • ABD 15/12 4:37م (ده تصليحي لـ A127/A218).
+- باب ABU v18: «DEL:طلب:REQ-xxx» على «الطلبات والاستلام» ← deleteRequest_ (طلب في أي مرحلة). v19: مسح منتج من التطبيق بيقارن الاسم بـ CUSTOM/NAME/PNAME/SKU (كان بيقارن بـ NAME الفاضي ← كان بيترفض).
+- التطبيق v152: 🗑️ امسح الطلب (كل الطلبات) و🗑️ امسح المنتج (كل المنتجات) — أبو علي وإسلام.
+- التريجرات **متقفلتش** (قرار): هي اللي بتعمل الملفات والتشيك والملف النهائي؛ القفل = الفريق «عرض بس» على الشيتات والشغل كله من البرنامج.
