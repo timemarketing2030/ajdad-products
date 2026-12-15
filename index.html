@@ -268,6 +268,7 @@ button.stat{font:inherit;color:inherit;cursor:pointer;text-align:inherit}button.
   .viewas{font-size:13px}.viewas select{max-width:58%}
   h1{font-size:22px}
 }
+body.stale #view .acts button,body.stale #view button[data-act],body.stale #view button[data-sgadd],body.stale #view button[data-apa]{pointer-events:none;opacity:.55}
 </style>
 </head>
 <body>
@@ -342,10 +343,37 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '150';
+const APP_V = '151';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
-const verCheck = () => fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t) && !document.querySelector('textarea:focus,input:focus')) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
+/* ✍️ كلام بيتكتب في كارت (لسه محفظش) — ميتمسحش لما الصفحة تترسم تاني، والتحديث التلقائي للنسخة بيستنى */
+const typed = new Map();
+const cardOf = el => el.closest('.card, .sgp') || null;
+const cardKey = el => { const c = el.closest('.card'); if (!c) return ''; const m = c.innerText.match(/REQ-\d+|[A-Z][a-z]{2}_\d{3}/); return m ? m[0] : c.innerText.slice(0, 40); };
+function fieldKey(el) {
+  const base = cardKey(el) + '|' + (el.id || '') + '|' + Object.entries(el.dataset).filter(([k]) => !/dirty/.test(k)).map(([k, v]) => k + '=' + v).join(',') + '|' + (el.placeholder || '') + '|' + el.tagName;
+  const c = cardOf(el) || document.querySelector('#view'), same = c ? [...c.querySelectorAll('input,textarea')].filter(x => x.placeholder === el.placeholder && x.tagName === el.tagName && (x.id || '') === (el.id || '')) : [el];
+  return base + '|' + Math.max(0, same.indexOf(el));
+}
+const typedOk = el => el && /^(INPUT|TEXTAREA)$/.test(el.tagName) && !/^(checkbox|radio|file|hidden)$/.test(el.type) && el.closest('#view') && !el.closest('#docform') && el.id !== 'va';
+document.addEventListener('input', e => { const el = e.target; if (!typedOk(el)) return; const k = fieldKey(el); if (el.value.trim()) typed.set(k, { v: el.value, t: Date.now() }); else typed.delete(k); }, true);
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button'); if (!b || !b.closest('#view')) return; const ck = cardKey(b); if (!ck) return; [...typed.keys()].forEach(k => { if (k.startsWith(ck + '|')) typed.delete(k); }); }, true);   /* دوس زرار في الكارت = الكلام اتبعت */
+function typedSnap() {
+  const now = Date.now(); [...typed.entries()].forEach(([k, x]) => { if (now - x.t > 30 * 60e3) typed.delete(k); });
+  const a = document.activeElement; if (!typedOk(a)) return null;
+  return { k: fieldKey(a), s: a.selectionStart, e: a.selectionEnd };
+}
+function typedRestore(f) {
+  if (!typed.size && !f) return;
+  document.querySelectorAll('#view input, #view textarea').forEach(el => {
+    if (!typedOk(el)) return; const k = fieldKey(el), x = typed.get(k);
+    if (x && !el.value) { el.value = x.v; if (el.tagName === 'TEXTAREA' && typeof autoH === 'function') try { autoH(el); } catch (e) {} }
+    if (f && k === f.k) { el.focus(); try { el.setSelectionRange(f.s, f.e); } catch (e) {} }
+  });
+}
+const busyTyping = () => { try { return busyTyping0(); } catch (e) { return false; } };
+const busyTyping0 = () => [...typed.values()].some(x => Date.now() - x.t < 15 * 60e3) || Object.values(sg).some(q => q && q.length) || (typeof docQ !== 'undefined' && docQ.length);
+const verCheck = () => fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { t = t.trim(); if (t && t !== APP_V && !location.search.includes('v=' + t) && !document.querySelector('textarea:focus,input:focus') && !busyTyping()) location.replace(location.pathname + '?v=' + t); }).catch(() => {});
 verCheck();
 /* 📱 الموبايل بيسيب التطبيق مفتوح في الخلفية ← أول ما يرجع له يشيك على نسخة جديدة (وكل 5 دقايق وهو مفتوح) */
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') verCheck(); });
@@ -597,8 +625,7 @@ function tasksFor(role) {
           T.unshift({ kind: 'prod', title: '🔁 عبدالله طالب تعديل في السيو', name: s.val(r, iName), meta: [sku, s.val(r, iCat)].filter(Boolean).join(' • '), warn: '📝 عبدالله: ' + (noteNow || 'مطلوب تعديل'), tone: 'bad', reopen: sku, dkey: 'chr_doc', links: [[s.url(r, iDoc), '📄 ملف الدوكس']] });
           return;
         }
-        const alyDone = () => { const a = srcRow('aly_prod', sku); return a && a.get(/^✏️ الحالة/) === 'تم'; };   /* ⚡ عليا خلّصت (من البرنامج) ← دور كرستينا على طول */
-        if (!sku || (idle(todo) && !(APPM.st && /عليا|الوصف/.test(todo) && st && st !== 'تم' && alyDone()))) return;
+        if (!sku || idle(todo)) return;   /* دور كرستينا بيحدده شيتها (الباب بيرفض لو لسه) */
         const seo = s.url(r, iDoc), desc = s.url(r, iDesc), rev = revNow;
         const base = { kind: 'prod', name: s.val(r, iName), meta: [sku, s.val(r, iCat)].filter(Boolean).join(' • '), hint: hint(todo), find: sku, ftab: 'chr_seo', flabel: 'افتحي في السيو',
           links: [[seo, '🔎 ملف السيو'], [desc, '✍️ ملف الوصف']], warn: rev === 'مطلوب تعديل' ? '📝 عبدالله: ' + (noteNow || 'مطلوب تعديل') : '' };
@@ -862,7 +889,9 @@ function render() {
   else if (tab.startsWith('r:')) h += viewReview();
   else if (tab.startsWith('v:')) h += viewFile();
   h += `<div class="foot">${updated ? 'آخر تحديث: ' + new Date(updated).toLocaleString('ar-EG', { hour: 'numeric', minute: '2-digit', day: 'numeric', month: 'short' }) + ' — شغلك بيتسجل على طول' : ''}</div>`;
+  const fk = typedSnap();   /* ✍️ الكلام اللي لسه بيتكتب في الكروت ميضيعش لما الصفحة تتحدّث لوحدها */
   $('#view').innerHTML = h;
+  typedRestore(fk);
   try { const on = document.querySelector('#tabs .on'); if (on) on.scrollIntoView({ block: 'nearest', inline: 'center' }); } catch (e) {}
   gulfify($('#view')); gulfify($('#tabs'));
   document.querySelectorAll('[data-rqc]').forEach(b => b.onclick = () => { rqCat = b.dataset.rqc; render(); });
@@ -1175,7 +1204,7 @@ function docHeal(list) {
   const now = Date.now(); Object.keys(H).forEach(k => { if (now - H[k].t > 6 * 3600e3) delete H[k]; });
   let add = 0, M = {}; try { M = JSON.parse(localStorage.getItem('editPos') || '{}'); } catch (e) {}
   list = list.map(d => { const m = /^(aly|chr)_doc$/.test(d.tab) && M[d.tab + '|' + d.at]; return m ? { ...d, pos: m.pos, psku: m.psku } : d; });
-  list.filter(d => /^(aly|chr)_doc$/.test(d.tab) && d.pos && d.psku && /conflict|error/.test(d.status) && /اتحرك|ترتيب|مشغول|اتغير/.test(d.msg || '') && now - Date.parse(d.at) < 60 * 60e3).forEach(d => {
+  list.filter(d => /^(aly|chr)_doc$/.test(d.tab) && d.pos && d.psku && /conflict|error/.test(d.status) && /اتحرك|ترتيب الملف|مشغول/.test(d.msg || '') && !/الخانة اتغيرت/.test(d.msg || '') && now - Date.parse(d.at) < 60 * 60e3).forEach(d => {
     if (list.some(x => x.tab === d.tab && x.psku === d.psku && x.pos === d.pos && x.at > d.at)) return;   // فيه تعديل أحدث لنفس الخانة
     const k = d.tab + '|' + d.psku + '|' + d.pos, h = H[k] || { n: 0, t: now, ids: [] }; if (h.ids.includes(d.id) || h.n >= 4) return;
     const ov = (appDocs[appDocKey(d.tab, d.psku)] || {})[d.pos]; if (ov && ov.v !== d.value) return;   // اتكتب بعدها كلام تاني في البرنامج
@@ -2763,7 +2792,9 @@ onAuthStateChanged(auth, async u => {
     const a = document.activeElement; if (a && a.matches && a.matches('textarea,input')) return;   // ما نمسحش اللي بيتكتب
     render(); if (tab === 'prods') renderList();
   }, () => {});
-  unsub = onSnapshot(doc(db, 'board', 'products'), s => {
+  document.body.classList.add('stale'); setTimeout(() => document.body.classList.remove('stale'), 10000);   /* ⚡ النسخة اللي على الجهاز بتظهر على طول، والزراير بتشتغل أول ما الجديد يوصل (ثانية عادة) */
+  unsub = onSnapshot(doc(db, 'board', 'products'), { includeMetadataChanges: true }, s => {
+    if (!s.metadata.fromCache) document.body.classList.remove('stale');
     if (!s.exists()) return;
     const d = s.data();
     try { data = JSON.parse(d.json); updated = d.updated; } catch (e) { return; }
