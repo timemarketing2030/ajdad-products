@@ -279,3 +279,9 @@ CHR وALY نفس الكود (CONFIGS بالـ spreadsheet id): createFiles_ / bu
 - board/inv: نسخة معادلات الشيتات (الجرد) — ممكن تتمسح.
 - 16/12 المرحلة 3: نسخ Legacy في المحرك اتحدّثت من كود النهارده (ALY→LegacyDocs، ABU، CHR، ABD، AHM) — eV2Smoke بيتأكد إنها بتتحمّل.
   eV2MakeFiles(sku) بيعمل الفولدر + الوصف + السيو + pic من v2 بس (اتجرب: Prf_901 🧪 في 23 ث، التمبليت اتملى صح). طول المحرك 563734.
+
+### 16/12 — المرحلة 3: الوصف من v2 (engine_v2_desc.js)
+- `eV2DescForm(sku)`: بيقرا جدول «اكتبي هنا» من ملف الوصف ← `v2_products.aly.form` (n/key/hint/type) و`aly.fields` و`aly.check`.
+- `eV2DescWrite(sku, fields)`: بيكتب كلام عليا في الملف (من غير شيت) ← `buildOutput_` بنفس كود عليا وبيانات v2 ← `aly.ok/missing/check`.
+- تجربة 🧪 Prf_901: 6 خانات اتكتبت في 9 ث، التشيك اشتغل صح (فاضل «🌸 النوتات» لأن أبو علي مكتبش نوتات للمنتج التجريبي).
+- طول المحرك: 567591.
