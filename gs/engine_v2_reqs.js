@@ -17,7 +17,7 @@ function eV2Styles_(t, iCode, iSku) {
   return o;
 }
 function eV2GrpRow_(t, path, n, done, cols) {
-  var c = t.head.map(function () { return ''; }); c[0] = '📁 ' + path + '  —  ' + n + ' طلب  (✅ ' + done + ' خلص)';
+  var c = t.head.map(function () { return ''; }); c[0] = '📁 ' + path + '  —  ' + n + ' طلب' + (done ? '  (✅ ' + done + ' خلص)' : '');
   (cols || []).forEach(function (i) { if (i >= 0) c[i] = '⇅ افتح/اقفل'; });
   return c;
 }
@@ -43,7 +43,7 @@ function eV2AbuReqs_(Q, P) {
       var c = t.head.map(function () { return ''; }), it = a.items || [], cp = ch.comps || [], kw = ch.kws || [];
       c[iC] = q.code; c[I.name] = q.name || ''; c[I.main] = q.main || ''; c[I.sub] = q.sub || ''; if (I.sub2 >= 0) c[I.sub2] = q.sub2 || ''; c[I.notes] = q.notes || '';
       c[I.sugg] = it.map(function (x) { return '🔹 ' + (x.n || '(من غير اسم مقترح)') + ' ← ' + (x.o || '') + (x.l ? ' | ' + x.l : ''); }).join('\n');
-      c[I.abd] = ab ? '✅ خلص' : (a.status || '⏳ لسه'); c[I.comps] = cp.join('\n'); c[I.kws] = kw.map(function (k) { return [k.w, k.type, k.intent].filter(String).join(' — '); }).join('\n');
+      c[I.abd] = ab ? '✅ خلص' : (a.status || '⏳ لسه'); c[I.comps] = cp.join('\n'); c[I.kws] = kw.map(function (k) { return [k.w, k.type || '', k.intent || ''].join(' — '); }).join('\n');
       c[I.chr] = cd ? '✅ خلص' : (ch.status || '⏳ لسه'); c[I.n] = String(n);
       c[I.todo] = w.length ? '⏳ مستني ' + w.join(' ') : n ? '✅ اتعمل منه ' + n + ' منتج' : '📥 دورك: سعّر الاقتراحات في التسعير';
       var hid = n ? 1 : 0;
@@ -52,7 +52,7 @@ function eV2AbuReqs_(Q, P) {
         var s = t.head.map(function () { return ''; }); s[I.name] = '↳';
         if (it[i]) { s[I.sugg] = '🔹 ' + (it[i].n || '(من غير اسم مقترح)') + '  ←  ' + (it[i].o || ''); if (it[i].l) s[I.abd] = ['🔗 افتح العرض', it[i].l]; }
         if (cp[i]) s[I.comps] = ['🏁 ' + eV2Host_(cp[i]), cp[i]];
-        if (kw[i]) s[I.kws] = [kw[i].w, kw[i].type, kw[i].intent].filter(String).join(' — ');
+        if (kw[i]) s[I.kws] = [kw[i].w, kw[i].type || '', kw[i].intent || ''].join(' — ');
         rows.push({ r: r++, c: s, s: st.sub || '', h: 1, x: { k: 'sub', req: q.code, i: i } });
       }
     });
@@ -95,7 +95,8 @@ function eV2ChrReqs2_(Q) {
       var ch = q.chr || {}, cp = ch.comps || [], kw = ch.kws || [], dn = ch.status === 'تم', c = t.head.map(function () { return ''; });
       c[iC] = q.code; c[I.name] = q.name || ''; c[I.path] = q.path || ''; c[I.l] = '⇅ افتح/اقفل'; c[I.k] = '🏁 ' + cp.length + ' منافس • 🔑 ' + kw.length + ' كلمة';
       c[I.add] = 'FALSE'; c[I.st] = ch.status || '';
-      L.forEach(function (j, n) { if (cp[n]) c[j] = ['🔗 ' + eV2Host_(cp[n]), cp[n]]; });
+      var AL = ((q.abd || {}).items || []).map(function (z) { return z.l; }).filter(String);   // 🔗 = لينكات عروض عبدالله (تشوفها كرستينا)
+      L.forEach(function (j, n) { if (AL[n]) c[j] = ['🔗 ' + eV2Host_(AL[n]), AL[n]]; });
       rows.push({ r: r++, c: c, s: st.req || '', h: dn ? 1 : 0, x: { k: 'req', req: q.code } });
       for (var i = 0; i <= Math.max(cp.length, kw.length); i++) {   // + صف فاضي في الآخر
         var s = t.head.map(function () { return ''; }); s[iC] = q.code; s[I.path] = '↳';
@@ -109,13 +110,26 @@ function eV2ChrReqs2_(Q) {
 
 /* ---- 💰 التسعير ---- */
 var V2_PF = { name: /^✏️ اسم المنتج/, weight: /^✏️ الوزن/, cost: /^✏️ التكلفة/, before: /^✏️ السعر قبل/, after: /^✏️ السعر بعد/, ship: /شحن مجاني/, top: /الافتتاحية/, heart: /🌸 القلب/, base: /🌸 القاعدة/, gender: /الجنس/, abuNoteDesc: /ملاحظات أبو علي على الوصف/, abuNoteSeo: /ملاحظات أبو علي على السيو/ };
+/** «✅ جاهز» في التسعير = الفريق الأربعة خلّصوا (عليا + كرستينا النهائي + رحاب + أحمد) — نفس الشيت */
+function eV2TeamDone_(p) { var a = p.aly || {}, c = p.chr || {}, d = p.din || {}, h = p.ahm || {}; return a.status === 'تم' && (!!c.final || c.status === 'تم') && d.status === 'تم' && h.status === 'تم'; }
+/** خانة «🔍 راجع المنتج كامل»: الحالة + الملفات اللي موجودة، واللينك على الملف النهائي */
+function eV2RevCell_(p) {
+  if (!p.stage) return '';
+  var c = p.chr || {}, ap = String(p.approve || ''), L = [];
+  if (c.finalDoc) L.push('📋 الصفحة الجاهزة'); if ((p.aly || {}).doc) L.push('✍️ الوصف'); if (c.doc) L.push('🔎 السيو'); if ((p.ahm || {}).folder || p.folder) L.push('📸 الصور');
+  var lines = ['🔍 ' + (/معتمد/.test(ap) ? '✅ معتمد' : /مرفوض/.test(ap) ? '⛔ مرفوض' : eV2Where_(p))];
+  for (var i = 0; i < L.length; i += 2) lines.push(L.slice(i, i + 2).join('  •  '));
+  if ((p.din || {}).link) lines.push('🏪 على المتجر');
+  var lk = c.finalDoc ? 'https://docs.google.com/open?id=' + c.finalDoc : c.doc ? 'https://docs.google.com/document/d/' + c.doc + '/edit' : '';
+  return lk ? [lines.join('\n'), lk] : lines.join('\n');
+}
 function eV2PriceTodo_(p) {
   var ap = String(p.approve || ''), neg = Number(p.profit) < 0 ? '  ⚠️ الربح بالسالب' : '', miss = eV2Missing_(p, String(p.sku).split('_')[0]);
   if (/معتمد/.test(ap)) return '✅ اتسلّم للتبييض' + neg;
   if (/مرفوض/.test(ap)) return '⛔ مرفوض';
   if (miss.length) return (p.stage ? '⛔ نزل وناقص: ' : '⚠️ ناقص: ') + miss.join('، ');
   if (!p.stage) return '① دورك: علّم ✔ «🚀 جاهز للمرحلة الأولى»' + neg;
-  if (eV2Ready_(p)) return '② الفريق خلّص — راجع واعتمد' + neg;
+  if (eV2TeamDone_(p)) return '② الفريق خلّص — راجع واعتمد' + neg;
   return '⏳ مع الفريق' + neg;
 }
 function eV2AbuPrice_(Q, P) {
@@ -133,23 +147,23 @@ function eV2AbuPrice_(Q, P) {
       var ps = P.filter(function (p) { return p.req === q.code; }), it = (q.items || []), a = q.abd || {}, cp = (q.chr || {}).comps || [];
       var sugg = (a.items || []).map(function (x) { return '🔹 ' + (x.n ? x.n + ' ← ' + x.o : x.o); }).join('\n'), firstL = ((a.items || []).filter(function (x) { return x.l; })[0] || {}).l || '';
       var sc = sugg ? (firstL ? [sugg, firstL] : sugg) : '', cc = cp.length ? [cp.map(function (u) { return '🏁 ' + eV2Host_(u); }).join('\n'), cp[0]] : '';
-      var priced = ps.filter(function (p) { return !eV2Missing_(p, String(p.sku).split('_')[0]).length; }).length, staged = ps.filter(function (p) { return p.stage; }).length, closed = ps.filter(function (p) { return /معتمد|مرفوض/.test(String(p.approve || '')); }).length;
+      var priced = ps.filter(function (p) { return p.cost != null && p.before != null && p.after != null; }).length, staged = ps.filter(function (p) { return p.stage; }).length, closed = ps.filter(function (p) { return /معتمد|مرفوض/.test(String(p.approve || '')); }).length;
       var allDone = ps.length && closed === ps.length && !it.length;
-      var htodo = !ps.length && !it.length ? '🆕 اختار "✅ ضيف منتج دلوقتي" وضيف المنتجات' : it.length ? '🆕 فيه منتجات ناقصها سعر'
-        : ps.some(function (p) { return !p.stage && !eV2Missing_(p, String(p.sku).split('_')[0]).length; }) ? '① فيه منتجات مستنية ✔ «🚀 جاهز للمرحلة الأولى»' : allDone ? '✅ الطلب خلص' : '⏳ مع الفريق';
+      var htodo = !ps.length && !it.length ? '🆕 اختار "✅ ضيف منتج دلوقتي" وضيف المنتجات'
+        : ps.some(function (p) { return !p.stage && !eV2Missing_(p, String(p.sku).split('_')[0]).length; }) ? '① فيه منتجات مستنية ✔ «🚀 جاهز للمرحلة الأولى»' : it.length ? '🆕 فيه منتجات ناقصها سعر' : allDone ? '✅ الطلب خلص' : '⏳ مع الفريق';
       var c = t.head.map(function () { return ''; });
       c[I.del] = 'FALSE'; c[iC] = q.code; c[I.rn] = q.name || ''; c[I.sugg] = sc; c[I.comps] = cc; c[I.name] = '➕ اضغط هنا — ضيف منتج للطلب'; c[I.weight] = '⇅ افتح/اقفل';
       c[I.cost] = ps.length || it.length ? '📦 ' + (ps.length + it.length) + ' منتج • ' + priced + ' اتسعّر • ' + staged + ' نزل للفريق • ' + closed + ' اتقفل' : '📦 لسه مفيش منتجات';
       c[I.todo] = htodo;
+      if (ps.length) c[I.rev] = eV2RevCell_(ps[0]);
       rows.push({ r: r++, c: c, s: st.req || '', h: allDone ? 1 : 0, x: { k: 'req', req: q.code } });
       ps.forEach(function (p) {
         var s = t.head.map(function () { return ''; }), n = p.notes || {}, ch = p.chr || {};
         s[I.del] = 'FALSE'; s[iC] = q.code; s[I.sugg] = sc; s[I.comps] = cc;
         s[I.name] = p.name || ''; s[I.weight] = eV2Txt_(p.weight); s[I.cost] = eV2Num_(p.cost); s[I.before] = eV2Num_(p.before); s[I.after] = eV2Num_(p.after); s[I.ship] = eV2Txt_(p.ship);
-        s[I.top] = n.top || ''; s[I.heart] = n.heart || ''; s[I.base] = n.base || ''; s[iS] = p.sku; s[I.full] = p.pname || ''; s[I.profit] = p.profit == null ? '' : Number(p.profit).toFixed(2);
-        s[I.ready] = eV2Ready_(p) ? '✅ جاهز' : p.stage ? '⏳ لسه' : ''; s[I.abuNoteDesc] = p.abuNoteDesc || ''; s[I.abuNoteSeo] = p.abuNoteSeo || ''; s[I.stage] = p.stage ? 'TRUE' : 'FALSE';
-        var lk = ch.finalDoc ? 'https://docs.google.com/open?id=' + ch.finalDoc : ch.doc ? 'https://docs.google.com/document/d/' + ch.doc + '/edit' : '';
-        if (p.stage) s[I.rev] = lk ? ['🔍 ' + (/معتمد/.test(String(p.approve || '')) ? '✅ معتمد' : eV2Where_(p)), lk] : '🔍 ' + eV2Where_(p);
+        s[I.top] = n.top || ''; s[I.heart] = n.heart || ''; s[I.base] = n.base || ''; s[iS] = p.sku; s[I.full] = p.pname || ''; s[I.profit] = eV2Num_(p.profit);
+        s[I.ready] = eV2TeamDone_(p) ? '✅ جاهز' : p.stage ? '⏳ لسه' : ''; s[I.abuNoteDesc] = p.abuNoteDesc || ''; s[I.abuNoteSeo] = p.abuNoteSeo || ''; s[I.stage] = p.stage ? 'TRUE' : 'FALSE';
+        s[I.rev] = eV2RevCell_(p);
         s[I.apv] = eV2Txt_(p.approve); if (I.anote >= 0) s[I.anote] = p.approveNote || ''; s[I.more] = 'FALSE'; s[I.ws] = p.weights || ''; s[I.todo] = eV2PriceTodo_(p); if (I.gender >= 0) s[I.gender] = p.gender || '';
         rows.push({ r: r++, c: s, s: st.prod || '', h: /معتمد/.test(String(p.approve || '')) ? 1 : 0, x: { k: 'prod', req: q.code, sku: p.sku } });
       });
@@ -207,7 +221,7 @@ function eV2FinParse_(html) {
   return { f: F, desc: desc };
 }
 function eV2FinalTab_(P, force) {
-  var wait = P.filter(function (p) { return eV2Ready_(p) && !/معتمد|مرفوض/.test(String(p.approve || '')) && (p.chr || {}).finalDoc; });
+  var wait = P.filter(function (p) { return eV2TeamDone_(p) && !/معتمد|مرفوض/.test(String(p.approve || '')) && (p.chr || {}).finalDoc; });
   var old = eGet_('tabs_v2/abu_final'), prev = {}; try { prev = old && old.json ? (JSON.parse(old.json).items || {}) : {}; } catch (e) {}
   var items = {}, changed = false, t0 = Date.now();
   wait.forEach(function (p) {
