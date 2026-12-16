@@ -66,6 +66,7 @@ function eV2BuildFinal(sku, force, dry) {
   if (!descBody) return '⚠️ لسه الوصف موصلش من عليا.';
   if (!(chr.links || []).length && !force) return '⛔ لازم لينك واحد على الأقل في الوصف قبل «تم النهائي».';
   if (!chr.ok && !force) return '⛔ تشيك السيو لسه مش ✅ كله.';
+  if ((p.abd || {}).review !== 'موافق' && !force) return '⛔ لسه عبدالله ماوافقش على السيو.';
   var doc, finalId = dry ? '' : chr.finalDoc;
   if (dry) doc = DocumentApp.create('🧪 parity — ' + sku + ' — هتتمسح');
   else if (finalId) { doc = DocumentApp.openById(finalId); doc.getBody().clear(); try { C.fixFinalPlace_(finalId, sku, name, cat); } catch (err) {} }
@@ -125,7 +126,7 @@ function eV2BuildFinal(sku, force, dry) {
   doc.saveAndClose();
   if (dry) return doc.getId();
   chr.finalDoc = doc.getId(); chr.finalAt = new Date().toISOString();
-  eMergeP_(path, { 'chr.finalDoc': chr.finalDoc, 'chr.finalAt': chr.finalAt, engineAt: chr.finalAt });
+  eMergeP_(path, { 'chr.finalDoc': chr.finalDoc, 'chr.finalAt': chr.finalAt, 'chr.final': true, 'chr.status': 'تم', engineAt: chr.finalAt });
   return 'ok';
 }
 /** 🧪 الدورة كاملة على Prf_901 بعد البوابات: نوتات + وصف ✅ + سيو ✅ + لينك + نهائي */
