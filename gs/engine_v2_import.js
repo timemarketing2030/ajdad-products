@@ -56,9 +56,9 @@ function v2Request_(code, q, chrRows) {
   chr.forEach(function (x) {
     var st = v2Get_(x, /الحالة/); if (st) r.chr.status = st;
     var comp = v2Link_(x, /لينك المنافس/) || v2Get_(x, /لينك المنافس/);
-    if (comp) r.chr.comps.push(comp);
+    if (comp && /^https?:\/\//.test(comp)) r.chr.comps.push(comp);   // صف الطلب نفسه فيه «⇅ افتح/اقفل» مش لينك
     var kw = v2Get_(x, /الكلمات المفتاحية/);
-    if (kw) kw.split(/[\n،,]/).map(function (w) { return w.trim(); }).filter(String).forEach(function (w) {
+    if (kw && !/^🏁|•/.test(kw)) kw.split(/[\n،,]/).map(function (w) { return w.trim(); }).filter(String).forEach(function (w) {   // صف الطلب فيه ملخص «🏁 5 منافس • 🔑 5 كلمة» مش كلمات
       r.chr.kws.push({ w: w, type: v2Get_(x, /نوع الكلمة/), intent: v2Get_(x, /نية البحث/) });
     });
   });

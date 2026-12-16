@@ -80,7 +80,7 @@ function eV2BuildFinal(sku, force, dry) {
   var note = function (txt) { return body.appendParagraph(txt).setLeftToRight(false).editAsText().setForegroundColor('#999999').setFontSize(9); };
   var box = function (text) { var t = body.appendTable([[text || ' ']]); t.setBorderColor('#d9cfc1'); t.getCell(0, 0).getChild(0).asParagraph().setLeftToRight(false); return t; };
   // الأوزان: المنتج نفسه + أي منتج weightOf = SKU ده
-  var f2 = function (v) { return typeof v === 'number' ? v.toFixed(2) : v; };   // زي عرض الشيت (530.00)
+  var f2 = function (v) { return typeof v === 'number' ? v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : v; };   // زي عرض الشيت (1,150.00)
   var me = { sku: sku, name: name, weight: p.weight, cost: f2(p.cost), before: f2(p.before), after: f2(p.after), ship: p.ship };
   var subs = v2List_('v2_products').filter(function (x) { return x.weightOf === sku && x.sku !== sku; })
     .map(function (x) { return { sku: x.sku, name: x.pname || x.name, weight: x.weight, cost: f2(x.cost), before: f2(x.before), after: f2(x.after), ship: x.ship }; });

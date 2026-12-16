@@ -1,6 +1,6 @@
 
 /* ---- 📥 v2: نقل الكلام من ملفات المنتجات الحقيقية (قراية بس — مبيكتبش في أي ملف) ---- */
-var V2_KEEP = { aly: ['form', 'fields', 'check', 'ok', 'missing'], chr: ['seo', 'check', 'ok', 'links', 'descChanged', 'finalAt'] };
+var V2_KEEP = { aly: ['form', 'fields', 'check', 'ok', 'missing'], chr: ['seo', 'check', 'ok', 'links', 'descChanged', 'finalAt', 'descText'] };
 /** الاستيراد من الشيتات مبيمسحش الكلام اللي اتنقل من الملفات أو اللي التطبيق كتبه */
 function eV2Keep_(p, old) {
   if (!old) return p;
