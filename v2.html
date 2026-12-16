@@ -88,7 +88,7 @@ async function poke(s) {
       const r = await fetch(DOOR, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ t, sku: s }) }).then(r => r.json());
       if (r.busy) { log('⏳ المحرك مشغول — هحاول تاني'); await new Promise(x => setTimeout(x, 3000 * (i + 1))); continue; }
       if (!r.ok) { log('⚠️ الباب: ' + r.err); return r; }
-      (r.done || []).forEach(d => log((d.err ? '⛔ ' : '✓ ') + d.kind + ' ← ' + (d.err || (typeof d.out === 'string' ? (d.out || 'تمام') : 'تمام')) + ' (' + ((Date.now() - st) / 1000).toFixed(1) + ' ث)'));
+      (r.done || []).forEach(d => log((d.err || (typeof d.out === 'string' && d.out && !['ok', 'same', 'updated', 'dup'].includes(d.out)) ? '⛔ ' : '✓ ') + d.kind + ' ← ' + (d.err || (typeof d.out === 'string' ? (d.out || 'تمام') : 'تمام')) + ' (' + ((Date.now() - st) / 1000).toFixed(1) + ' ث)'));
       return r;
     } catch (e) { log('⚠️ النت: ' + e.message); await new Promise(x => setTimeout(x, 2000)); }
   }

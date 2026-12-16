@@ -49,7 +49,11 @@ function eV2Run_(job) {
   var p = v2Doc_(path); eV2Guard_(p, sku);
   switch (job.kind) {
     case 'files': { var r = eV2MakeFiles(sku, job.val ? String(job.val).split(',') : null); try { eV2DescForm(sku); } catch (e) {} return r; }
-    case 'desc': return eV2DescWrite(sku, (p.aly || {}).fields || {});
+    case 'desc': {   // لو عليا عدّلت بعد «تم»: التشيك ✅ ← الوصف الجديد يروح لكرستينا (🔁) • مش ✅ ← الحالة ترجع «جاري»
+      var wd = eV2DescWrite(sku, (p.aly || {}).fields || {});
+      if ((p.aly || {}).status === 'تم') { if (!wd.ok) eMergeP_(path, { 'aly.status': 'جاري' }); else wd.push = eV2DescToSeo(sku); }
+      return wd;
+    }
     case 'aly_done': {   // ✅ «تم» بتاعة عليا: المحرك بيتأكد إن التشيك كله ✅ وبعدين الوصف بيروح لكرستينا
       var w = eV2DescWrite(sku, (p.aly || {}).fields || {});
       if (!w.ok) return '⛔ تشيك الوصف لسه مش ✅ كله — مينفعش «تم» (فاضل: ' + (w.missing || []).join('، ') + ')';
