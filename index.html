@@ -353,7 +353,8 @@ function v2Poke() {
     v2Busy = false;
   }, 250);
 }
-function v2Add(d) { const pr = addDoc(collection(db, EDC()), d); if (V2ON) pr.then(() => v2Poke(), () => {}); return pr; }
+const V2_SIDE = ['view', 'note', 'note_ack', 'push'];   /* 🔔 الإشعارات والملاحظات وفتح الملفات (مش بيانات منتجات) ← لسه على البوابة القديمة حتى في وضع v2 */
+function v2Add(d) { const side = V2_SIDE.includes(d.tab), pr = addDoc(collection(db, side ? 'edits' : EDC()), d); if (V2ON && !side) pr.then(() => v2Poke(), () => {}); return pr; }
 let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
