@@ -168,7 +168,8 @@ function eV2Mirrors() {
   out.din_prod = eV2ProdTab_('din_prod', 'din', PL, Q, eV2CellDin_);
   out.ahm_prod = eV2ProdTab_('ahm_prod', 'ahm', PL, Q, eV2CellAhm_);
   out.docs = eV2DocTabs_(PL, Q);
-  V2_COPY_TABS.concat(['abu_reqs', 'abu_price', 'abd_reqs', 'chr_reqs', 'abu_final']).forEach(function (k) {   // لسه بتتنسخ (الطلبات والتسعير الجاية)
+  out.reqs = eV2ReqTabs_(PL, Q); out.abu_final = eV2FinalTab_(PL, true);
+  V2_COPY_TABS.forEach(function (k) {   // لسه بتتنسخ زي ما هي (الفيديو والمسودات)
     var t = eGet_('tabs/' + k); if (t) { t.updated = new Date().toISOString(); ePut_('tabs_v2/' + k, t); out[k] = 'copy'; }
   });
   var bt = eGet_('board/tabs'); if (bt) ePut_('board_v2/tabs', bt);

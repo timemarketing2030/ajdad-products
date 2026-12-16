@@ -13,6 +13,7 @@ function eV2Ok_(out) { return !(typeof out === 'string' && out && ['ok', 'same',
 /** تعديل واحد ← عملية v2. بيرجّع {ok, msg, touched:[tabs]} */
 function eV2ApplyEdit_(e) {
   var role = eV2RoleOf_(e.by), need = V2_TAB_ROLE[e.tab];
+  var rq = eV2ApplyReqEdit_(e, role); if (rq) return rq;   // الطلبات والتسعير والاعتماد (engine_v2_reqs.js)
   if (!need) return { ok: false, msg: 'التاب ده لسه مش على النظام الجديد: ' + e.tab };
   if (role !== need && role !== 'admin') return { ok: false, msg: 'مش من صلاحيتك' };
   var M = eV2MirrorRow_(e.tab, e.row); if (!M) return { ok: false, msg: 'الصف مش موجود — حدّث الصفحة' };
@@ -52,28 +53,35 @@ function eV2ApplyEdit_(e) {
     else if (/الحالة/.test(h)) out = job('ahm', JSON.stringify({ status: v }));
     else return { ok: false, msg: 'الخانة دي مقفولة' };
   }
-  return { ok: eV2Ok_(out), msg: eV2Ok_(out) ? '' : String(out), sku: sku };
+  return { ok: eV2Ok_(out), msg: eV2Ok_(out) ? '' : String(out), sku: sku, touched: 'prod' };
 }
 /** 🧹 كل تعديلات v2_edits المستنية ← تتطبق ← المرايات تتحدث مرة واحدة */
 function eV2DrainEdits_() {
   var list = v2ListIds_('v2_edits').filter(function (x) { return x.status === 'pending'; }).sort(function (a, b) { return String(a.at || '').localeCompare(String(b.at || '')); });
   if (!list.length) return [];
-  var res = [];
+  var res = [], T = {};
   list.forEach(function (e) {
     var r; try { r = eV2ApplyEdit_(e); } catch (err) { r = { ok: false, msg: String(err && err.message || err).slice(0, 200) }; }
     eMergeP_('v2_edits/' + e._id, { status: r.ok ? 'applied' : 'error', msg: r.msg || '', doneAt: new Date().toISOString() });
     res.push({ id: e._id, tab: e.tab, ok: r.ok, msg: r.msg });
+    if (r.ok && r.touched) T[r.touched] = 1;
   });
-  eV2MirrorsQuick();
+  if (Object.keys(T).length) eV2MirrorsQuick(T);
   return res;
 }
-/** المرايات بسرعة (من غير قراية ملفات) */
-function eV2MirrorsQuick() {
+/** المرايات بسرعة (من غير قراية ملفات). T = اللي اتأثر: req (طلب) / prod (منتج) / final / all — من غير T = كله */
+function eV2MirrorsQuick(T) {
+  T = T || { all: 1 }; var all = T.all || T.final;
   var PL = v2List_('v2_products').sort(function (a, b) { return String(a.sku).localeCompare(String(b.sku)); }), Q = {};
   v2List_('v2_requests').forEach(function (q) { Q[q.code] = q; });
   var old = eGet_('board/products'); old = old ? JSON.parse(old.json) : null;
   eV2Board_(PL, Q, old);
-  eV2ProdTab_('aly_prod', 'aly', PL, Q, eV2CellAly_); eV2ProdTab_('chr_seo', 'chr', PL, Q, eV2CellChr_); eV2ProdTab_('abd_seo', 'abd', PL, Q, eV2CellAbd_);
-  eV2ProdTab_('din_prod', 'din', PL, Q, eV2CellDin_); eV2ProdTab_('ahm_prod', 'ahm', PL, Q, eV2CellAhm_);
-  eV2DocTabs_(PL, Q);
+  if (all || T.prod) {
+    eV2ProdTab_('aly_prod', 'aly', PL, Q, eV2CellAly_); eV2ProdTab_('chr_seo', 'chr', PL, Q, eV2CellChr_); eV2ProdTab_('abd_seo', 'abd', PL, Q, eV2CellAbd_);
+    eV2ProdTab_('din_prod', 'din', PL, Q, eV2CellDin_); eV2ProdTab_('ahm_prod', 'ahm', PL, Q, eV2CellAhm_);
+    eV2DocTabs_(PL, Q);
+  } else if (T.req) { eV2ProdTab_('aly_prod', 'aly', PL, Q, eV2CellAly_); eV2DocTabs_(PL, Q); }   // كلمات/اقتراحات الطلب بتظهر عند عليا وفي فورم كرستينا
+  if (all || T.req) { eV2AbuReqs_(Q, PL); eV2AbdReqs_(Q); eV2ChrReqs2_(Q); }
+  eV2AbuPrice_(Q, PL);   // «المطلوب منك» و«جاهز» بتتغيّر مع أي خطوة
+  eV2FinalTab_(PL);      // بيقرا بس الملفات النهائية اللي اتغيّرت
 }
