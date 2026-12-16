@@ -51,6 +51,8 @@ function v2Request_(code, q, chrRows) {
     var nd = v2Get_(x, /مقترحات على الوصف/), ns = v2Get_(x, /مقترحات على السيو/);
     if (nd) r.abd.noteDesc = nd; if (ns) r.abd.noteSeo = ns;
     var offer = v2Get_(x, /اسم العرض/), link = v2Link_(x, /لينك العرض/) || v2Get_(x, /لينك العرض/), nm = v2Get_(x, /الاسم المقترح/);
+    if (!/^https?:\/\//.test(link)) link = '';   // صف الطلب فيه «📦 لسه مفيش اقتراحات…» مش لينك
+    if (/^(📦|⇅)/.test(offer)) offer = '';
     if ((offer || link || nm) && type !== 'طلب') r.abd.items.push({ o: offer, l: link, n: nm });
   });
   chr.forEach(function (x) {

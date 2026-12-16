@@ -75,7 +75,7 @@ function eV2AbdReqs_(Q) {
       rows.push({ r: r++, c: c, s: st.req || '', h: dn ? 1 : 0, x: { k: 'req', req: q.code } });
       for (var i = 0; i <= it.length; i++) {   // + صف فاضي في الآخر: الكتابة فيه = اقتراح جديد
         var s = t.head.map(function () { return ''; }), x = it[i] || {}; s[iC] = q.code; s[I.path] = '↳';
-        s[I.o] = x.o || ''; s[I.l] = x.l ? [x.l, x.l] : ''; s[I.n] = x.n || '';
+        s[I.o] = x.o || ''; s[I.l] = /^https?:\/\//.test(x.l || '') ? [x.l, x.l] : ''; s[I.n] = x.n || '';
         rows.push({ r: r++, c: s, s: st.sub || '', h: dn ? 1 : 0, x: { k: 'sub', req: q.code, i: i } });
       }
     });
