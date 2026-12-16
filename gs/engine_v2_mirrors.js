@@ -24,14 +24,14 @@ function eV2Style_(t, re) { var r = (t.rows || []).filter(function (x) { return 
 function eV2Put_(key, t, rows) {
   var o = {}; Object.keys(t).forEach(function (k) { if (k !== 'rows') o[k] = t[k]; });
   o.rows = rows; o.v2 = true;
-  var j = JSON.stringify(o); if (eV2Same_('tabs_v2/' + key, j)) return rows.length;   // ⚡ مااتغيرش ← مفيش كتابة
-  ePut_('tabs_v2/' + key, { json: j, roles: t.roles || [], updated: new Date().toISOString() });
+  var j = JSON.stringify(o), h = eV2Same_('tabs_v2/' + key, j); if (h === true) return rows.length;   // ⚡ مااتغيرش ← مفيش كتابة
+  ePut_('tabs_v2/' + key, { json: j, roles: t.roles || [], updated: new Date().toISOString() }); h();   // البصمة بتتسجل بعد ما الكتابة تنجح
   return rows.length;
 }
 /** ⚡ نفس المحتوى اللي اتكتب آخر مرة؟ (بصمة في الكاش 6 ساعات) — لو لأ بيسجّل البصمة الجديدة */
-function eV2Same_(path, json) {
+function eV2Same_(path, json) {   // true = نفس اللي اتكتب • غير كده دالة تسجّل البصمة (بعد الكتابة)
   var c = CacheService.getScriptCache(), k = 'V2H:' + path, h = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, json, Utilities.Charset.UTF_8));
-  if (c.get(k) === h) return true; c.put(k, h, 21600); return false;
+  if (c.get(k) === h) return true; return function () { c.put(k, h, 21600); };
 }
 function eV2Notes_(p) { var n = p.notes || {}; return [['المقدمة', n.top], ['القلب', n.heart], ['القاعدة', n.base]].filter(function (x) { return x[1]; }).map(function (x) { return x[0] + ': ' + x[1]; }).join('\n'); }
 function eV2Kw_(q) { return (((q || {}).chr || {}).kws || []).map(function (k) { return [k.w, k.type, k.intent].filter(String).join(' — '); }).join('\n'); }
@@ -164,7 +164,7 @@ function eV2Board_(P, Q, old) {
   });
   var cfg = eV2Cfg_().cats.filter(function (c) { return c.active; });
   var j = { requests: reqs, products: prods, files: (old && old.files) || {}, cats: cfg.map(function (c) { return c.path; }), pfx: cfg.map(function (c) { return [c.path, c.prefix]; }) };
-  var js = JSON.stringify(j); if (!eV2Same_('board_v2/products', js)) ePut_('board_v2/products', { json: js, nReq: reqs.length, nProd: prods.length, updated: new Date().toISOString() });
+  var js = JSON.stringify(j), hb = eV2Same_('board_v2/products', js); if (hb !== true) { ePut_('board_v2/products', { json: js, nReq: reqs.length, nProd: prods.length, updated: new Date().toISOString() }); hb(); }
   return { req: reqs.length, prod: prods.length };
 }
 

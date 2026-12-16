@@ -287,7 +287,6 @@ function eV2ApplyReqEdit_(e, role) {
   var t = M.t, row = M.r, x = row.x || {}, i = (t.colIdx || []).indexOf(Number(e.col)), h = i >= 0 ? t.head[i] : '';
   var sig = []; try { sig = JSON.parse(e.sig || '[]') || []; } catch (err) {}
   var now = eV2Sig_(t, row); if (sig.length && !sig.every(function (s, j) { return j >= now.length || String(s == null ? '' : s).trim() === now[j]; })) return { ok: false, msg: 'الصف اتحرك (حد عدّل قبلك) — حدّث الصفحة وجرب تاني' };
-  if (x.k === 'sub' && e.old != null && String(e.old) !== eV2CellV_(row.c[i]) && !/^⟪/.test(String(e.old))) return { ok: false, msg: 'الخانة اتغيّرت قبلك — حدّث الصفحة وشوفها تاني' };
   if (!x.k || x.k === 'grp') return { ok: false, msg: 'ده صف عنوان القسم' };
   var q2 = eV2Req_(x.req);
 
@@ -314,6 +313,7 @@ function eV2ApplyReqEdit_(e, role) {
     }
     var k = /اسم العرض/.test(h) ? 'o' : /لينك العرض/.test(h) ? 'l' : /الاسم المقترح/.test(h) ? 'n' : '';
     if (!k) return { ok: false, msg: 'الخانة دي مقفولة' };
+    if (String(e.old == null ? '' : e.old) !== String(((it[x.i] || {})[k]) || '')) return { ok: false, msg: 'الخانة اتغيّرت قبلك — حدّث الصفحة وشوفها تاني' };   // بنقارن بالبيانات نفسها (مش المراية) عشان الترتيب ممكن يكون اتزحلق
     var y = Object.assign({ o: '', l: '', n: '' }, it[x.i] || {}); y[k] = v;
     if (k === 'l' && v && !eV2Url_(v)) return { ok: false, msg: 'اللينك لازم يبدأ بـ https://' };
     if (x.i < it.length) it[x.i] = y; else it.push(y);
@@ -326,6 +326,8 @@ function eV2ApplyReqEdit_(e, role) {
       if (/ضيف صف/.test(h)) return { ok: true, msg: '', touched: '' };
       return { ok: false, msg: 'الخانة دي مقفولة' };
     }
+    var curV = /لينك المنافس/.test(h) ? cp[x.i] : /الكلمات المفتاحية/.test(h) ? (kw[x.i] || {}).w : /نوع الكلمة/.test(h) ? (kw[x.i] || {}).type : /نية البحث/.test(h) ? (kw[x.i] || {}).intent : '';
+    if (String(e.old == null ? '' : e.old) !== String(curV || '')) return { ok: false, msg: 'الخانة اتغيّرت قبلك — حدّث الصفحة وشوفها تاني' };
     if (/لينك المنافس/.test(h)) {
       if (v && !eV2Url_(v)) return { ok: false, msg: 'لينك المنافس لازم يبدأ بـ https://' };
       if (x.i < cp.length) { if (v) cp[x.i] = v; else cp.splice(x.i, 1); } else if (v) cp.push(v);
@@ -352,6 +354,7 @@ function eV2ApplyReqEdit_(e, role) {
       if (V2_PF.name.test(h) && /ضيف منتج دلوقتي/.test(v)) return eV2Res_(job('prod_new', { req: q2.code }), 'req');
       return { ok: false, msg: 'ده صف الطلب — ضيف المنتج من «💰 منتج جديد لطلب»' };
     }
+    if (x.k === 'item' && !x.item) return { ok: false, msg: 'البند ده لسه من غير رقم — حدّث الصفحة بعد دقيقة' };
     var fk = Object.keys(V2_PF).filter(function (z) { return V2_PF[z].test(h); })[0];
     if (fk) { var pv = {}; pv[fk] = v; if (x.k === 'item') { pv.req = q2.code; pv.item = x.item; return eV2Res_(job('price', pv), 'req'); } return eV2Res_(job('price', pv, x.sku), 'prod'); }
     if (x.k !== 'prod') return { ok: false, msg: 'كمّل بيانات المنتج الأول (الاسم والوزن والأسعار)' };
@@ -361,7 +364,7 @@ function eV2ApplyReqEdit_(e, role) {
     if (/^✏️ ملاحظات$/.test(h)) { eMergeP_('v2_products/' + encodeURIComponent(x.sku), { approveNote: v.slice(0, 2000) }); return { ok: true, msg: '', touched: 'prod' }; }
     if (/وزن تاني/.test(h)) {
       if (v !== 'TRUE') return { ok: true, msg: '', touched: '' };
-      return eV2Res_(job('prod_new', { req: q2.code, name: p.name, ship: p.ship, gender: p.gender, top: (p.notes || {}).top, heart: (p.notes || {}).heart, base: (p.notes || {}).base }), 'req');
+      return eV2Res_(job('prod_new', { req: q2.code, name: p.name, ship: p.ship, gender: p.gender, top: (p.notes || {}).top, heart: (p.notes || {}).heart, base: (p.notes || {}).base, weightOf: x.sku }), 'req');
     }
     if (/الأوزان دي/.test(h)) { eMergeP_('v2_products/' + encodeURIComponent(x.sku), { weights: v }); return { ok: true, msg: '', touched: 'prod' }; }
     return { ok: false, msg: 'الخانة دي مقفولة' };

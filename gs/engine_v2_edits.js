@@ -56,10 +56,12 @@ function eV2ApplyEdit_(e) {
   return { ok: eV2Ok_(out), msg: eV2Ok_(out) ? '' : String(out), sku: sku, touched: 'prod' };
 }
 /** 🧹 كل تعديلات v2_edits المستنية ← تتطبق ← المرايات تتحدث مرة واحدة */
-function eV2DrainEdits_() {
-  var list = v2ListIds_('v2_edits').filter(function (x) { return x.status === 'pending'; }).sort(function (a, b) { return String(a.at || '').localeCompare(String(b.at || '')); });
+function eV2DrainEdits_(T0) {
+  var all = v2ListIds_('v2_edits'), cut = Date.now() - 2 * 864e5;
+  all.filter(function (x) { return x.status !== 'pending' && Date.parse(x.doneAt || x.at || 0) < cut; }).slice(0, 25).forEach(function (x) { try { eDel_('v2_edits/' + x._id); } catch (e) {} });   // 🧹 تعديلات خلصت من أكتر من يومين
+  var list = all.filter(function (x) { return x.status === 'pending'; }).sort(function (a, b) { return String(a.at || '').localeCompare(String(b.at || '')); });
   eV2Tm_('editsList'); if (!list.length) return [];
-  var res = [], T = {};
+  var res = [], T = Object.assign({}, T0 || {});
   list.forEach(function (e) {
     var r; try { r = eV2ApplyEdit_(e); } catch (err) { r = { ok: false, msg: String(err && err.message || err).slice(0, 200) }; }
     eMergeP_('v2_edits/' + e._id, { status: r.ok ? 'applied' : 'error', msg: r.msg || '', doneAt: new Date().toISOString() });

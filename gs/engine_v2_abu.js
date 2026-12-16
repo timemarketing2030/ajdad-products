@@ -89,7 +89,7 @@ function eV2ProdNew_(job) {
 }
 function eV2ItemFrom_(v, old) {
   var x = JSON.parse(JSON.stringify(old || {}));
-  ['name', 'weight', 'ship', 'gender', 'abuNoteDesc', 'abuNoteSeo', 'approveNote'].forEach(function (k) { if (k in v) x[k] = String(v[k] == null ? '' : v[k]).trim(); });
+  ['name', 'weight', 'ship', 'gender', 'abuNoteDesc', 'abuNoteSeo', 'approveNote', 'weightOf'].forEach(function (k) { if (k in v) x[k] = String(v[k] == null ? '' : v[k]).trim(); });
   ['cost', 'before', 'after'].forEach(function (k) { if (k in v) x[k] = eV2Num2_(v[k]); });
   x.notes = x.notes || {}; ['top', 'heart', 'base'].forEach(function (k) { if (k in v) x.notes[k] = String(v[k] == null ? '' : v[k]).trim(); });
   return x;
@@ -103,7 +103,7 @@ function eV2Promote_(code, id) {
     .filter(function (n) { return test ? n >= 900 : n < 900; });
   var sku = prefix + '_' + ('00' + (Math.max.apply(null, [test ? 900 : 0].concat(nums)) + 1)).slice(-3);
   var p = { sku: sku, req: code, name: x.name, pname: eV2Pname_(x.name, x.weight), cat: q.path, weight: x.weight, cost: x.cost, before: x.before, after: x.after, ship: x.ship || '', gender: x.gender || '',
-    notes: x.notes || {}, abuNoteDesc: x.abuNoteDesc || '', abuNoteSeo: x.abuNoteSeo || '', stage: false, approve: '', approveNote: '',
+    notes: x.notes || {}, abuNoteDesc: x.abuNoteDesc || '', abuNoteSeo: x.abuNoteSeo || '', weightOf: x.weightOf || '', stage: false, approve: '', approveNote: '',
     aly: {}, chr: {}, abd: {}, ahm: {}, din: {}, test: test, at: new Date().toISOString() };
   p.profit = eV2ProfitOf_(p);
   ePut_('v2_products/' + sku, p);
