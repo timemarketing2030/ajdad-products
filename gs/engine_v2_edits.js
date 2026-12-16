@@ -74,7 +74,8 @@ function eV2MirrorsQuick(T) {
   T = T || { all: 1 }; var all = T.all || T.final;
   var PL = v2List_('v2_products').sort(function (a, b) { return String(a.sku).localeCompare(String(b.sku)); }), Q = {};
   v2List_('v2_requests').forEach(function (q) { Q[q.code] = q; });
-  var old = eGet_('board/products'); old = old ? JSON.parse(old.json) : null;
+  var c = CacheService.getScriptCache(), fl = c.get('V2FILES'), old;   // من الملخص القديم بنحتاج لينكات الملفات بس ← متخزنة في الكاش
+  if (fl) old = { files: JSON.parse(fl) }; else { old = eGet_('board/products'); old = old ? JSON.parse(old.json) : null; try { c.put('V2FILES', JSON.stringify((old && old.files) || {}), 21600); } catch (e) {} }
   eV2Board_(PL, Q, old);
   if (all || T.prod) {
     eV2ProdTab_('aly_prod', 'aly', PL, Q, eV2CellAly_); eV2ProdTab_('chr_seo', 'chr', PL, Q, eV2CellChr_); eV2ProdTab_('abd_seo', 'abd', PL, Q, eV2CellAbd_);

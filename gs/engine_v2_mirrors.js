@@ -7,7 +7,15 @@
  * ===================================================================== */
 var V2_COPY_TABS = ['abu_rule', 'abu_vid', 'aly_vid', 'ahm_vid', 'mona_vid', 'draft'];   // لسه بتتنسخ زي ما هي (الفيديو بعدين)
 
-function eV2Tpl_(key) { var t = eGet_('tabs/' + key); return t ? JSON.parse(t.json) : null; }
+/** شكل التاب (العناوين/الألوان/القوايم + أول 40 صف عشان الستايلات) — من المراية القديمة، ومتخزن في الكاش 6 ساعات (قراية المراية كلها كانت بتاخد ثواني) */
+function eV2Tpl_(key) {
+  var memo = eV2Tpl_.m = eV2Tpl_.m || {}; if (memo[key]) return JSON.parse(memo[key]);
+  var c = CacheService.getScriptCache(), hit = c.get('V2TPL:' + key); if (hit) { memo[key] = hit; return JSON.parse(hit); }
+  var t = eGet_('tabs/' + key); if (!t) return null;
+  var j = JSON.parse(t.json); if (j.rows) j.rows = j.rows.slice(0, 40);
+  var js = JSON.stringify(j); memo[key] = js; if (js.length < 95000) { try { c.put('V2TPL:' + key, js, 21600); } catch (e) {} }
+  return j;
+}
 function eV2Lnk_(id, kind) { if (!id) return ''; var u = kind === 'folder' ? 'https://drive.google.com/drive/folders/' + id : 'https://docs.google.com/document/d/' + id + '/edit'; return [u, u]; }
 function eV2Txt_(v) { return v == null ? '' : String(v); }
 function eV2Fix2_(v) { return typeof v === 'number' ? v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : eV2Txt_(v); }   // زي عرض الشيت (1,150.00)
