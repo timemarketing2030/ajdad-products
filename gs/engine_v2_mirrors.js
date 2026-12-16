@@ -92,7 +92,7 @@ function eV2CellAhm_(h, p, q, todo) {
 
 /* ---- فورم عليا وكرستينا (aly_doc / chr_doc): نفس صفوف appDocRows_ / appSeoRows_ ---- */
 function eV2DocTabs_(P, Q) {
-  var ta = eV2Tpl_('aly_doc'), tc = eV2Tpl_('chr_doc'), ra = [], rc = [], r1 = 3, r2 = 3, F = LegacyChr().appSeoFields_();
+  var ta = eV2Tpl_('aly_doc'), tc = eV2Tpl_('chr_doc'), ra = [], rc = [], r1 = 3, r2 = 3, F = eV2SeoFields_();
   P.forEach(function (p) {
     if (/معتمد|مرفوض/.test(String(p.approve || ''))) return;
     var a = p.aly || {}, c = p.chr || {}, nm = p.pname || p.name, q = Q[p.req] || {};
@@ -136,7 +136,7 @@ function eV2Board_(P, Q, old) {
   var reqs = Object.keys(Q).sort().map(function (code) {
     var q = Q[code], n = P.filter(function (p) { return p.req === code; }).length, ab = (q.abd || {}).status === 'تم', ch = (q.chr || {}).status === 'تم';
     return { code: code, name: q.name, path: q.path, notes: q.notes || '', abd: ab ? '✅ خلص' : ((q.abd || {}).status || '⏳ لسه'), chr: ch ? '✅ خلص' : ((q.chr || {}).status || '⏳ لسه'), count: String(n),
-      stage: !ab ? '⏳ مستني عبدالله' : !ch ? '⏳ مستني كرستينا' : (q.items || []).length ? '📥 دورك: سعّر الاقتراحات في التسعير' : n ? '✅ اتعمل منه ' + n + ' منتج' : '📥 دورك: سعّر الاقتراحات في التسعير', links: {} };
+      stage: !ab ? '⏳ مستني عبدالله' : !ch ? '⏳ مستني كرستينا' : n ? '✅ اتعمل منه ' + n + ' منتج' : '📥 دورك: سعّر الاقتراحات في التسعير', links: {} };
   });
   var prods = P.map(function (p) {
     var a = p.aly || {}, c = p.chr || {}, b = p.abd || {}, d = p.din || {}, h = p.ahm || {};
@@ -176,3 +176,10 @@ function eV2Mirrors() {
   Logger.log(JSON.stringify(out)); return out;
 }
 function eV2ImportMirrors() { eV2Import(); return eV2Mirrors(); }
+
+/** خانات السيو الست (نفس appSeoFields_ في كود كرستينا — من غير ما نحمّل الكود كله) */
+function eV2SeoFields_() {
+  var c = eV2SeoFields_.c; if (c) return c;
+  try { var p = PropertiesService.getScriptProperties(), j = p.getProperty('V2_SEO_FIELDS'); if (j) return (eV2SeoFields_.c = JSON.parse(j)); c = LegacyChr().appSeoFields_(); p.setProperty('V2_SEO_FIELDS', JSON.stringify(c)); return (eV2SeoFields_.c = c); } catch (e) { return LegacyChr().appSeoFields_(); }
+}
+function eV2TimeQuick() { var t = Date.now(); eV2MirrorsQuick(); Logger.log('quick ' + (Date.now() - t) + 'ms'); }

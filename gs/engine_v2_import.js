@@ -63,7 +63,7 @@ function v2Request_(code, q, chrRows) {
     });
   });
   (q.src.abu_items || []).forEach(function (x) {
-    var nm = v2Get_(x, /^✏️ اسم المنتج/); if (!nm) return;
+    var nm = v2Get_(x, /^✏️ اسم المنتج/); if (!nm || v2Get_(x, /SKU/)) return;   // اللي خد SKU بقى منتج
     r.items.push({ row: x.row, name: nm, weight: v2Get_(x, /^✏️ الوزن/), cost: v2Get_(x, /^✏️ التكلفة/), before: v2Get_(x, /^✏️ السعر قبل/), after: v2Get_(x, /^✏️ السعر بعد/), ship: v2Get_(x, /شحن مجاني/) });
   });
   return r;
