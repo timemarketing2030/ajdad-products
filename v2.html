@@ -35,6 +35,22 @@
 <main>
   <div id="login" class="card hide"><h2>ادخل بحساب الأدمن</h2><button id="gin">الدخول بجوجل</button><div id="lerr" class="msg hide"></div></div>
   <div id="app" class="hide">
+    <div class="card" id="cAbu">
+      <h2>💰 أبو علي — الطلبات والتسعير</h2>
+      <div class="row"><label style="margin:0">الطلب:</label><select id="rq" style="width:auto"></select><button class="alt" id="bNewReq">📥 طلب جديد</button></div>
+      <div id="nrBox" class="hide">
+        <label>اسم الطلب</label><input type="text" id="nrName">
+        <label>القسم</label><select id="nrPath"></select>
+        <label>ملاحظات</label><textarea id="nrNotes"></textarea>
+        <button id="bNrSave">سجّل الطلب</button>
+      </div>
+      <div id="rqItems"></div>
+      <h2 style="margin-top:14px">➕ منتج جديد في الطلب</h2>
+      <div id="npBox"></div>
+      <button id="bNpSave">ضيف المنتج</button>
+      <div id="abuMsg" class="msg hide"></div>
+      <div id="rqProds"></div>
+    </div>
     <div class="card">
       <div class="row"><label style="margin:0">المنتج:</label><select id="pick" style="width:auto"></select>
         <button class="alt" id="bFiles">📁 اعمل الملفات</button><span id="files" class="pill"></span></div>
@@ -95,9 +111,10 @@ async function poke(s) {
   log('⚠️ المحرك فضل مشغول — الشغلانة متسجلة وهتتعمل في الاحتياطي');
 }
 async function job(kind, val = '', extra = {}) {
-  await addDoc(collection(db, 'v2_jobs'), Object.assign({ kind, sku, req: '', val: String(val), by: me.email, at: new Date().toISOString() }, extra));
-  t0[kind] = Date.now(); log('📤 ' + kind);
-  return poke(extra.req || sku);
+  const j = Object.assign({ kind, sku, req: '', val: String(val), by: me.email, at: new Date().toISOString() }, extra);
+  await addDoc(collection(db, 'v2_jobs'), j);
+  t0[kind] = Date.now(); log('📤 ' + kind + (j.sku ? ' ' + j.sku : ''));
+  return poke(j.req || j.sku);
 }
 
 /* ---- العرض ---- */
@@ -144,6 +161,49 @@ function open(s) {
   }, e => { $('#err').textContent = 'مش قادر أقرا: ' + (e.code || e.message); $('#err').classList.remove('hide'); });
 }
 
+
+/* ---- 💰 أبو علي ---- */
+let CATS = [], PRODS = {}, REQS = {}, WANT_RQ = '';
+const NP = [['name', 'اسم المنتج'], ['weight', 'الوزن'], ['cost', 'التكلفة'], ['before', 'السعر قبل الخصم'], ['after', 'السعر بعد الخصم'], ['ship', 'شحن مجاني؟ (نعم/لا)'], ['gender', 'الجنس'], ['top', '🌸 الافتتاحية'], ['heart', '🌸 القلب'], ['base', '🌸 القاعدة']];
+$('#npBox').innerHTML = NP.map(([k, l]) => `<label>${l}</label><input type="text" data-np="${k}">`).join('');
+const fmt = v => v == null || v === '' ? '—' : esc(v);
+function renderAbu() {
+  const code = $('#rq').value, q = REQS[code];
+  if (!q) { $('#rqItems').innerHTML = ''; $('#rqProds').innerHTML = ''; return; }
+  $('#rqItems').innerHTML = `<div class="hint">📂 ${esc(q.path)} ${q.notes ? '• ' + esc(q.notes) : ''}</div>` + (q.items || []).map(x => `<div class="lock">⏳ ${esc(x.name || '(من غير اسم)')} ${esc(x.weight || '')} — ناقص: ${esc((x.missing || []).join('، '))}
+<div class="row">${['before', 'after', 'ship', 'top', 'heart', 'base', 'cost', 'weight'].map(k => `<input type="text" style="width:110px" placeholder="${NP.find(n => n[0] === k)[1]}" data-it="${esc(x.id)}" data-k="${k}" value="${esc(k in (x.notes || {}) ? x.notes[k] : (x[k] ?? ''))}">`).join('')}<button data-itsave="${esc(x.id)}">كمّل</button></div></div>`).join('');
+  $('#rqItems').querySelectorAll('[data-itsave]').forEach(b => b.onclick = async () => {
+    const v = { req: code, item: b.dataset.itsave }; $('#rqItems').querySelectorAll(`[data-it="${CSS.escape(b.dataset.itsave)}"]`).forEach(i => { if (i.value.trim()) v[i.dataset.k] = i.value.trim(); });
+    await job('price', JSON.stringify(v), { sku: '' }); });
+  const ps = Object.values(PRODS).filter(p => p.req === code).sort((a, b) => a.sku.localeCompare(b.sku));
+  $('#rqProds').innerHTML = ps.map(p => `<div class="card" style="margin-top:10px">
+<div class="row"><b>${esc(p.sku)}</b> <span>${esc(p.pname || p.name)}</span><span class="pill">الربح: ${fmt(p.profit)}</span><span class="pill">${p.stage ? '🚀 اتبعت للفريق' : 'لسه'}</span><span class="pill">${p.approve ? '✅ ' + esc(p.approve) : 'مش معتمد'}</span></div>
+${(p.missing || []).length ? `<div class="msg">⚠️ ناقص: ${esc(p.missing.join('، '))}</div>` : ''}
+<div class="row">${['cost', 'before', 'after', 'ship'].map(k => `<label style="margin:0">${NP.find(n => n[0] === k)[1]}</label><input type="text" style="width:90px" data-pp="${esc(p.sku)}" data-k="${k}" value="${esc(p[k] ?? '')}">`).join('')}<button data-psave="${esc(p.sku)}">💾 سعّر</button></div>
+<div class="row">${p.stage ? '' : `<button data-stage="${esc(p.sku)}">🚀 جاهز للمرحلة الأولى</button>`}
+<select data-apv="${esc(p.sku)}" style="width:auto"><option value="">—</option><option ${p.approve === 'معتمد' ? 'selected' : ''}>معتمد</option><option ${p.approve === 'مرفوض' ? 'selected' : ''}>مرفوض</option></select><input type="text" style="width:200px" placeholder="ملاحظة الاعتماد" data-apn="${esc(p.sku)}" value="${esc(p.approveNote || '')}"><button data-apsave="${esc(p.sku)}">اعتمد</button></div>
+${Object.entries(p.engineMsg || {}).filter(([k, v]) => v && ['price', 'stage', 'approve'].includes(k)).map(([k, v]) => `<div class="msg">${esc(k)}: ${esc(v)}</div>`).join('')}</div>`).join('');
+  $('#rqProds').querySelectorAll('[data-psave]').forEach(b => b.onclick = async () => {
+    const v = {}; $('#rqProds').querySelectorAll(`[data-pp="${CSS.escape(b.dataset.psave)}"]`).forEach(i => v[i.dataset.k] = i.value.trim());
+    await job('price', JSON.stringify(v), { sku: b.dataset.psave }); });
+  $('#rqProds').querySelectorAll('[data-stage]').forEach(b => b.onclick = () => job('stage', '', { sku: b.dataset.stage }));
+  $('#rqProds').querySelectorAll('[data-apsave]').forEach(b => b.onclick = () => { const s = b.dataset.apsave;
+    job('approve', JSON.stringify({ approve: $(`[data-apv="${CSS.escape(s)}"]`).value, note: $(`[data-apn="${CSS.escape(s)}"]`).value }), { sku: s }); });
+}
+$('#rq').onchange = renderAbu;
+$('#bNewReq').onclick = () => $('#nrBox').classList.toggle('hide');
+$('#bNrSave').onclick = async () => {
+  const c = CATS.find(x => x.path === $('#nrPath').value); if (!c || !$('#nrName').value.trim()) return log('⚠️ اكتب الاسم واختار القسم');
+  const r = await job('req_new', JSON.stringify({ name: $('#nrName').value.trim(), main: c.main, sub: c.sub, sub2: c.sub2, notes: $('#nrNotes').value.trim() }), { sku: '' });
+  const d = ((r || {}).done || []).find(x => x.kind === 'req_new'); if (d && d.out && d.out.code) { WANT_RQ = d.out.code; $('#rq').value = d.out.code; renderAbu(); }
+  $('#nrBox').classList.add('hide'); $('#nrName').value = $('#nrNotes').value = '';
+};
+$('#bNpSave').onclick = async () => {
+  const code = $('#rq').value; if (!code) return log('⚠️ اختار الطلب');
+  const v = { req: code }; $('#npBox').querySelectorAll('[data-np]').forEach(i => { if (i.value.trim()) v[i.dataset.np] = i.value.trim(); });
+  if (!v.name) return log('⚠️ اكتب اسم المنتج');
+  await job('prod_new', JSON.stringify(v), { sku: '' }); $('#npBox').querySelectorAll('input').forEach(i => i.value = '');
+};
 /* ---- الأزرار ---- */
 $('#bFiles').onclick = () => job('files');
 $('#bAlySave').onclick = async () => {
@@ -169,12 +229,22 @@ onAuthStateChanged(auth, async u => {
   const email = (u.email || '').toLowerCase(), m = await getDoc(doc(db, 'members', email)).catch(() => null);
   if (!m || !m.exists() || m.data().role !== 'admin') { $('#login').classList.remove('hide'); $('#lerr').textContent = 'الصفحة دي للأدمن بس'; $('#lerr').classList.remove('hide'); return; }
   me = { email, ...m.data() }; $('#who').textContent = email; $('#app').classList.remove('hide');
-  try {
-    const qs = await getDocs(query(collection(db, 'v2_products'), where('test', '==', true)));
-    const list = qs.docs.map(d => d.id).sort();
+  const fail = e => { $('#err').textContent = 'مش قادر أقرا v2 (' + (e.code || e.message) + ')'; $('#err').classList.remove('hide'); };
+  getDoc(doc(db, 'v2_config', 'cats')).then(d => { CATS = ((d.data() || {}).rows || []).filter(c => c.active); $('#nrPath').innerHTML = CATS.map(c => `<option>${esc(c.path)}</option>`).join(''); }).catch(fail);
+  onSnapshot(query(collection(db, 'v2_products'), where('test', '==', true)), qs => {
+    PRODS = {}; qs.docs.forEach(d => PRODS[d.id] = d.data());
+    const list = Object.keys(PRODS).sort(), cur = $('#pick').value;
     $('#pick').innerHTML = list.map(s => `<option>${esc(s)}</option>`).join('');
-    if (list.length) open(list[0]); else log('مفيش منتجات تجربة 🧪 في v2');
-  } catch (e) { $('#err').textContent = 'مش قادر أقرا v2 — القواعد لسه مااتحدّثتش؟ (' + (e.code || e.message) + ')'; $('#err').classList.remove('hide'); }
+    if (list.includes(cur)) $('#pick').value = cur; else if (list.length) { $('#pick').value = list[0]; open(list[0]); }
+    renderAbu();
+  }, fail);
+  onSnapshot(query(collection(db, 'v2_requests'), where('test', '==', true)), qs => {
+    REQS = {}; qs.docs.forEach(d => REQS[d.id] = d.data());
+    const list = Object.keys(REQS).sort(), cur = $('#rq').value || WANT_RQ;
+    $('#rq').innerHTML = list.map(c => `<option value="${esc(c)}">${esc(c + ' — ' + REQS[c].name)}</option>`).join('');
+    if (list.includes(cur)) $('#rq').value = cur;
+    renderAbu();
+  }, fail);
 });
 </script>
 </body>
