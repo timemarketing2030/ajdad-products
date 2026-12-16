@@ -46,6 +46,11 @@ function eV2Who_(t) {
 function eV2Run_(job) {
   var sku = job.sku, path = 'v2_products/' + encodeURIComponent(sku);
   if (job.kind === 'delete_req') return eV2DeleteReq(job.req || sku);
+  if (job.kind === 'req_new') return eV2ReqNew_(job);
+  if (job.kind === 'prod_new') return eV2ProdNew_(job);
+  if (job.kind === 'price') return eV2Price_(job);
+  if (job.kind === 'stage') return eV2Stage_(job);
+  if (job.kind === 'approve') return eV2Approve_(job);
   var p = v2Doc_(path); eV2Guard_(p, sku);
   switch (job.kind) {
     case 'files': { var r = eV2MakeFiles(sku, job.val ? String(job.val).split(',') : null); try { eV2DescForm(sku); } catch (e) {} return r; }
@@ -76,10 +81,10 @@ function eV2Drain_(sku, who) {
   var done = {}, res = [];
   jobs.forEach(function (j) {
     var key = j.kind + '|' + (j.sku || j.req);
-    if (/^delete/.test(j.kind) && !eV2CanDel_(j.by)) { res.push({ id: j._id, kind: j.kind, err: 'role' }); eDel_('v2_jobs/' + j._id); return; }   // الصلاحية بتاعة اللي كتب الشغلانة (by) مش اللي صحّى الباب
+    if (!eV2Allowed_(j)) { res.push({ id: j._id, kind: j.kind, err: 'role' }); eDel_('v2_jobs/' + j._id); return; }   // الصلاحية بتاعة اللي كتب الشغلانة (by) حسب نوعها   // الصلاحية بتاعة اللي كتب الشغلانة (by) مش اللي صحّى الباب
     try {
       // نفس الشغلانة لنفس المنتج مرتين ورا بعض ← مرة واحدة (بتقرا آخر حالة من v2 أصلاً) — إلا الهيبرة (كل واحدة عملية لوحدها)
-      var out = (j.kind !== 'hyper' && done[key]) ? 'dup' : eV2Run_(j);
+      var out = (['hyper', 'req_new', 'prod_new', 'price', 'approve'].indexOf(j.kind) === -1 && done[key]) ? 'dup' : eV2Run_(j);
       done[key] = 1;
       if (j.sku && out !== 'dup' && !/^delete/.test(j.kind)) {   // ⛔ الرفض بيتسجل على المنتج علشان التطبيق يعرض السبب (حتى لو التريجر هو اللي شغّلها)
         var refused = typeof out === 'string' && out !== '' && ['ok', 'same', 'updated'].indexOf(out) === -1, mm = {};
