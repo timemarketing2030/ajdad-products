@@ -56,9 +56,9 @@ function eV2Hyper(sku, val) {
   return e || '';
 }
 /** 📋 الملف النهائي — نفس buildFinal_ بالظبط بس البيانات من v2 */
-function eV2BuildFinal(sku, force) {
+function eV2BuildFinal(sku, force, dry) {
   var path = 'v2_products/' + encodeURIComponent(sku), p = v2Doc_(path), C = LegacyChr();
-  eV2Guard_(p, sku);
+  if (!dry) eV2Guard_(p, sku); else if (!p) throw new Error('مش لاقي ' + sku);   // dry = نسخة مقارنة 🧪 (بتقرا بس، مبتلمسش ملفات المنتج)
   var chr = p.chr || {}, name = p.pname || p.name, cat = p.cat, BRAND = C.BRAND, boxAfter_ = C.boxAfter_;
   if (!chr.doc) return 'لسه مفيش ملف سيو للمنتج ده.';
   var seo = DocumentApp.openById(chr.doc).getBody();
@@ -66,21 +66,23 @@ function eV2BuildFinal(sku, force) {
   if (!descBody) return '⚠️ لسه الوصف موصلش من عليا.';
   if (!(chr.links || []).length && !force) return '⛔ لازم لينك واحد على الأقل في الوصف قبل «تم النهائي».';
   if (!chr.ok && !force) return '⛔ تشيك السيو لسه مش ✅ كله.';
-  var doc, finalId = chr.finalDoc;
-  if (finalId) { doc = DocumentApp.openById(finalId); doc.getBody().clear(); try { C.fixFinalPlace_(finalId, sku, name, cat); } catch (err) {} }
+  var doc, finalId = dry ? '' : chr.finalDoc;
+  if (dry) doc = DocumentApp.create('🧪 parity — ' + sku + ' — هتتمسح');
+  else if (finalId) { doc = DocumentApp.openById(finalId); doc.getBody().clear(); try { C.fixFinalPlace_(finalId, sku, name, cat); } catch (err) {} }
   else {
     doc = DocumentApp.create(sku + ' — ' + name + ' — 📋 جاهز للرفع');
     DriveApp.getFileById(doc.getId()).moveTo(C.productFolder_(cat || C.categoryFromSku_(sku), sku + ' — ' + name));
   }
-  if (!p.test) { try { C.shareFinal_(doc.getId()); } catch (err) {} }   // ✏️ أبو علي محرر (مش في التجارب)
+  if (!p.test && !dry) { try { C.shareFinal_(doc.getId()); } catch (err) {} }   // ✏️ أبو علي محرر (مش في التجارب)
   var body = doc.getBody();
   var head = function (txt, level) { var pp = body.appendParagraph(txt).setHeading(level).setLeftToRight(false); pp.editAsText().setForegroundColor(BRAND).setBold(true); return pp; };
   var note = function (txt) { return body.appendParagraph(txt).setLeftToRight(false).editAsText().setForegroundColor('#999999').setFontSize(9); };
   var box = function (text) { var t = body.appendTable([[text || ' ']]); t.setBorderColor('#d9cfc1'); t.getCell(0, 0).getChild(0).asParagraph().setLeftToRight(false); return t; };
   // الأوزان: المنتج نفسه + أي منتج weightOf = SKU ده
-  var me = { sku: sku, name: name, weight: p.weight, cost: p.cost, before: p.before, after: p.after, ship: p.ship };
+  var f2 = function (v) { return typeof v === 'number' ? v.toFixed(2) : v; };   // زي عرض الشيت (530.00)
+  var me = { sku: sku, name: name, weight: p.weight, cost: f2(p.cost), before: f2(p.before), after: f2(p.after), ship: p.ship };
   var subs = v2List_('v2_products').filter(function (x) { return x.weightOf === sku && x.sku !== sku; })
-    .map(function (x) { return { sku: x.sku, name: x.pname || x.name, weight: x.weight, cost: x.cost, before: x.before, after: x.after, ship: x.ship }; });
+    .map(function (x) { return { sku: x.sku, name: x.pname || x.name, weight: x.weight, cost: f2(x.cost), before: f2(x.before), after: f2(x.after), ship: x.ship }; });
   var pr = Object.assign({}, me, { base: name, weights: [me].concat(subs) });
   var sec = function (txt, hint) { head(txt, DocumentApp.ParagraphHeading.HEADING2); if (hint) note(hint); };
   var seoBox = function (label, key) { head(label, DocumentApp.ParagraphHeading.HEADING3); var t = boxAfter_(seo, key); if (t) body.appendTable(t.copy()); else box('—'); };
@@ -121,6 +123,7 @@ function eV2BuildFinal(sku, force) {
   sec('5️⃣ إضافي', 'Alt بيتكتب لكل صورة وإنت بترفعها • السكيما لو بتستخدمها.');
   seoBox('Alt الصور', 'Alt'); seoBox('السكيما (Schema)', 'Schema');
   doc.saveAndClose();
+  if (dry) return doc.getId();
   chr.finalDoc = doc.getId(); chr.finalAt = new Date().toISOString();
   eMergeP_(path, { 'chr.finalDoc': chr.finalDoc, 'chr.finalAt': chr.finalAt, engineAt: chr.finalAt });
   return 'ok';
@@ -167,4 +170,31 @@ function eV2TestFinal3() {
   out.fin = eV2BuildFinal(sku); out.t2 = Date.now() - t0;
   var p = v2Doc_('v2_products/' + sku); out.links = (p.chr.links || []).length; out.finalDoc = p.chr.finalDoc; out.descDoc = p.chr.descDoc; out.alyDoc = p.aly.doc;
   Logger.log(JSON.stringify(out)); return out;
+}
+
+/** 🔍 مقارنة: الملف النهائي اللي المحرك بيعمله (نسخة 🧪) قدام الملف الحالي لمنتجات حقيقية — مبيلمسش ملفاتهم */
+function eV2Parity(skus) {
+  var all = v2List_('v2_products'), kids = {};
+  all.forEach(function (x) { if (x.weightOf) kids[x.weightOf] = 1; });
+  var ok = all.filter(function (x) { return (x.chr || {}).finalDoc && (x.chr || {}).descDoc && (x.chr || {}).doc; });
+  if (!skus) { var multi = ok.filter(function (x) { return kids[x.sku]; })[0], single = ok.filter(function (x) { return !kids[x.sku] && !x.weightOf; })[0]; skus = [multi, single].filter(Boolean).map(function (x) { return x.sku; }); }
+  var norm = function (t) { return String(t).split('\n').map(function (l) { return l.replace(/\s+/g, ' ').trim(); }).filter(String); };
+  var out = { candidates: ok.length, multi: Object.keys(kids).length, res: [] };
+  skus.forEach(function (sku) {
+    var p = all.filter(function (x) { return x.sku === sku; })[0], id = eV2BuildFinal(sku, true, true);
+    if (!/^[\w-]{20,}$/.test(String(id))) { out.res.push({ sku: sku, err: id }); return; }
+    var a = norm(DocumentApp.openById(p.chr.finalDoc).getBody().getText()), b = norm(DocumentApp.openById(id).getBody().getText());
+    var onlyOld = a.filter(function (l) { return b.indexOf(l) === -1; }), onlyNew = b.filter(function (l) { return a.indexOf(l) === -1; });
+    out.res.push({ sku: sku, weights: !!kids[sku], lines: [a.length, b.length], same: a.length - onlyOld.length, onlyOld: onlyOld.slice(0, 12).map(function (l) { return l.slice(0, 120); }), onlyNew: onlyNew.slice(0, 12).map(function (l) { return l.slice(0, 120); }) });
+    DriveApp.getFileById(id).setTrashed(true);
+  });
+  Logger.log(JSON.stringify(out)); return out;
+}
+function eV2ImportAndParity() { eV2Import(); var n = v2List_('v2_products').filter(function (x) { return (x.chr || {}).descDoc; }).length; Logger.log('descDoc: ' + n); return eV2Parity(); }
+
+function eV2ParityBatch() {
+  var by = {}; v2List_('v2_products').filter(function (x) { return (x.chr || {}).finalDoc && (x.chr || {}).descDoc; }).forEach(function (x) { var k = x.sku.split('_')[0]; (by[k] = by[k] || []).push(x.sku); });
+  var skus = []; Object.keys(by).forEach(function (k) { skus = skus.concat(by[k].slice(0, 4)); });
+  var r = eV2Parity(skus.slice(0, 14)), sum = r.res.map(function (x) { return x.sku + ' ' + (x.err || (x.same + '/' + x.lines[0] + (x.onlyOld.length ? ' OLD:' + x.onlyOld.join(' ¦ ') + ' NEW:' + x.onlyNew.join(' ¦ ') : ' ✅'))); });
+  Logger.log(Object.keys(by).map(function (k) { return k + ':' + by[k].length; }).join(' ') + '\n' + sum.join('\n'));
 }
