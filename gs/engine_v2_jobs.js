@@ -111,15 +111,17 @@ function eV2Drain_(sku, who) {
 }
 
 /** 🚪 باب المحرك للتطبيق */
+var V2_TM = [];   // ⏱️ توقيت كل خطوة (بيرجع مع رد الباب)
+function eV2Tm_(k) { V2_TM.push(k + ':' + (Date.now() - (V2_TM.t0 || (V2_TM.t0 = Date.now())))); }
 function doPost(e) {
-  var t0 = Date.now(), out;
+  var t0 = Date.now(), out; V2_TM.length = 0; V2_TM.t0 = t0;
   try {
-    var b = JSON.parse((e && e.postData && e.postData.contents) || '{}'), who = eV2Who_(b.t);
+    var b = JSON.parse((e && e.postData && e.postData.contents) || '{}'), who = eV2Who_(b.t); eV2Tm_('who');
     var lock = LockService.getScriptLock();
     if (!lock.tryLock(28000)) out = { ok: false, busy: true };
-    else { try { var dj = eV2Drain_(b.sku || '', who), de = eV2DrainEdits_(); if (dj.length && !de.length) eV2MirrorsQuick(); out = { ok: true, done: dj, edits: de }; } finally { lock.releaseLock(); } }
+    else { try { eV2Tm_('lock'); var dj = eV2Drain_(b.sku || '', who); eV2Tm_('jobs'); var de = eV2DrainEdits_(); if (dj.length && !de.length) eV2MirrorsQuick(); eV2Tm_('end'); out = { ok: true, done: dj, edits: de }; } finally { lock.releaseLock(); } }
   } catch (err) { out = { ok: false, err: String(err && err.message || err).slice(0, 200) }; }
-  out.ms = Date.now() - t0;
+  out.ms = Date.now() - t0; out.tm = V2_TM.slice();
   return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
 }
 

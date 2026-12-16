@@ -58,13 +58,14 @@ function eV2ApplyEdit_(e) {
 /** 🧹 كل تعديلات v2_edits المستنية ← تتطبق ← المرايات تتحدث مرة واحدة */
 function eV2DrainEdits_() {
   var list = v2ListIds_('v2_edits').filter(function (x) { return x.status === 'pending'; }).sort(function (a, b) { return String(a.at || '').localeCompare(String(b.at || '')); });
-  if (!list.length) return [];
+  eV2Tm_('editsList'); if (!list.length) return [];
   var res = [], T = {};
   list.forEach(function (e) {
     var r; try { r = eV2ApplyEdit_(e); } catch (err) { r = { ok: false, msg: String(err && err.message || err).slice(0, 200) }; }
     eMergeP_('v2_edits/' + e._id, { status: r.ok ? 'applied' : 'error', msg: r.msg || '', doneAt: new Date().toISOString() });
     res.push({ id: e._id, tab: e.tab, ok: r.ok, msg: r.msg });
     if (r.ok && r.touched) T[r.touched] = 1;
+    eV2Tm_('edit');
   });
   if (Object.keys(T).length) eV2MirrorsQuick(T);
   return res;
@@ -76,13 +77,14 @@ function eV2MirrorsQuick(T) {
   v2List_('v2_requests').forEach(function (q) { Q[q.code] = q; });
   var c = CacheService.getScriptCache(), fl = c.get('V2FILES'), old;   // من الملخص القديم بنحتاج لينكات الملفات بس ← متخزنة في الكاش
   if (fl) old = { files: JSON.parse(fl) }; else { old = eGet_('board/products'); old = old ? JSON.parse(old.json) : null; try { c.put('V2FILES', JSON.stringify((old && old.files) || {}), 21600); } catch (e) {} }
-  eV2Board_(PL, Q, old);
+  eV2Tm_('qLists'); eV2Board_(PL, Q, old); eV2Tm_('qBoard');
   if (all || T.prod) {
     eV2ProdTab_('aly_prod', 'aly', PL, Q, eV2CellAly_); eV2ProdTab_('chr_seo', 'chr', PL, Q, eV2CellChr_); eV2ProdTab_('abd_seo', 'abd', PL, Q, eV2CellAbd_);
     eV2ProdTab_('din_prod', 'din', PL, Q, eV2CellDin_); eV2ProdTab_('ahm_prod', 'ahm', PL, Q, eV2CellAhm_);
     eV2DocTabs_(PL, Q);
   } else if (T.req) { eV2ProdTab_('aly_prod', 'aly', PL, Q, eV2CellAly_); eV2DocTabs_(PL, Q); }   // كلمات/اقتراحات الطلب بتظهر عند عليا وفي فورم كرستينا
+  eV2Tm_('qProd');
   if (all || T.req) { eV2AbuReqs_(Q, PL); eV2AbdReqs_(Q); eV2ChrReqs2_(Q); }
-  eV2AbuPrice_(Q, PL);   // «المطلوب منك» و«جاهز» بتتغيّر مع أي خطوة
-  eV2FinalTab_(PL);      // بيقرا بس الملفات النهائية اللي اتغيّرت
+  eV2Tm_('qReqs'); eV2AbuPrice_(Q, PL);   // «المطلوب منك» و«جاهز» بتتغيّر مع أي خطوة
+  eV2Tm_('qPrice'); eV2FinalTab_(PL); eV2Tm_('qFinal');     // بيقرا بس الملفات النهائية اللي اتغيّرت
 }
