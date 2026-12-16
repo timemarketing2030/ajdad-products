@@ -285,3 +285,12 @@ CHR وALY نفس الكود (CONFIGS بالـ spreadsheet id): createFiles_ / bu
 - `eV2DescWrite(sku, fields)`: بيكتب كلام عليا في الملف (من غير شيت) ← `buildOutput_` بنفس كود عليا وبيانات v2 ← `aly.ok/missing/check`.
 - تجربة 🧪 Prf_901: 6 خانات اتكتبت في 9 ث، التشيك اشتغل صح (فاضل «🌸 النوتات» لأن أبو علي مكتبش نوتات للمنتج التجريبي).
 - طول المحرك: 567591.
+
+### 16/12 — المرحلة 3: السيو والهيبرة والملف النهائي من v2 (engine_v2_seo.js)
+- `eV2SeoWrite(sku, {1..6})`: خانات كرستينا ← ملف السيو (appSeoWrite_) ← seoChecks_ + writeSeoChecks_ في الملف ← `chr.seo/ok/check`.
+- `eV2DescToSeo(sku)`: الوصف الجاهز من ملف عليا ← ملف «📝 الوصف (هيبري الكلمات هنا)» ← `chr.descDoc/links/descChanged`.
+- `eV2Hyper(sku, val)`: hyperApply_ ← `chr.links`.
+- `eV2BuildFinal(sku)`: نفس buildFinal_ بس البيانات من v2 (الأوزان = weightOf) ← `chr.finalDoc`. مفيش شير لأبو علي على 🧪.
+- تجربة 🧪 Prf_901: الأربعة في 11.7 ث (سيو 4.2، وصف 3، هيبرة 1.1، نهائي 3.4). الملف النهائي اتشاف بالعين: البيانات والوصف والوسوم والسيو تمام.
+- 🧪 لازم يتمسح: descDoc 1fhs7M87QrTk-2v_kuEfRxsuGXPbKQgawcgQNMp_fJl4، finalDoc 1YSZkHS51ivrPe2gXaHsp3Dr33ZEnyZvnRyDp64Hxrkc (جوه فولدر 🧪).
+- طول المحرك: 577680.
