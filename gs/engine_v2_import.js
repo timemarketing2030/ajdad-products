@@ -101,9 +101,10 @@ function v2Product_(sku, p) {
 /** ⬆️ الاستيراد: الشيتات ← v2_requests و v2_products (بيتعاد بأمان، بيكتب فوق نفسه بس) */
 function eV2Import() {
   var T0 = Date.now(), B = eBuild_(), chr = v2ReqRows_('chr_reqs'), docs = [], now = new Date().toISOString();
-  var codes = Object.keys(B.reqs), skus = Object.keys(B.prods);
+  var codes = Object.keys(B.reqs), skus = Object.keys(B.prods), OLD = {};
+  v2List_('v2_products').forEach(function (x) { OLD[x.sku] = x; });
   codes.forEach(function (c) { var r = v2Request_(c, B.reqs[c], chr[c]); r.importedAt = now; docs.push({ path: 'v2_requests/' + c, data: r }); });
-  skus.forEach(function (k) { var p = v2Product_(k, B.prods[k]); p.importedAt = now; docs.push({ path: 'v2_products/' + encodeURIComponent(k), data: p }); });
+  skus.forEach(function (k) { var p = eV2Keep_(v2Product_(k, B.prods[k]), OLD[k]); p.importedAt = now; docs.push({ path: 'v2_products/' + encodeURIComponent(k), data: p }); });
   eCommit_(docs);
   var msg = codes.length + ' طلب • ' + skus.length + ' منتج • ' + Math.round((Date.now() - T0) / 1000) + 'ث';
   ePut_('board/v2', { importedAt: now, requests: codes.length, products: skus.length, msg: msg });
