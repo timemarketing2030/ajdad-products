@@ -1,4 +1,18 @@
 
+/** دمج حقول متداخلة بالظبط ({'aly.ok': true}) — مبيلمسش باقي الحقول (التطبيق بيكتب فيها) */
+function eMergeP_(path, flat) {
+  var root = {}, mask = [];
+  Object.keys(flat).forEach(function (k) {
+    var seg = k.split('.'), o = root; for (var i = 0; i < seg.length - 1; i++) { o[seg[i]] = o[seg[i]] || {}; o = o[seg[i]]; } o[seg[seg.length - 1]] = flat[k];
+    mask.push('updateMask.fieldPaths=' + encodeURIComponent(seg.map(function (x) { return '`' + x + '`'; }).join('.')));
+  });
+  var f = {}; Object.keys(root).forEach(function (k) { f[k] = eEnc_(root[k]); });
+  var r = UrlFetchApp.fetch(E_BASE + path + '?' + mask.join('&'), { method: 'patch', contentType: 'application/json', headers: eAuth_(), muteHttpExceptions: true, payload: JSON.stringify({ fields: f }) });
+  if (r.getResponseCode() >= 300) throw new Error('Firestore ' + r.getResponseCode() + ' ' + path + ': ' + r.getContentText().slice(0, 200));
+}
+/** 🧪 لحد ليلة القلب: المحرك الجديد بيلمس منتجات التجربة بس (الحقيقية لسه بتاعة النظام القديم) */
+function eV2Guard_(p, sku) { if (!p) throw new Error('مش لاقي ' + sku + ' في v2'); if (!p.test && !E_V2_LIVE) throw new Error('🧪 المحرك الجديد لسه على منتجات التجربة بس: ' + sku); }
+var E_V2_LIVE = false;
 /* ---- 📄 الوصف من v2: الفورم (بنود جدول «اكتبي هنا») + الكتابة في الملف + الصندوق الجاهز والتشيك ---- */
 function eV2FormOf_(docId, sku, name) {
   var rows = LegacyDocs().appDocRows_(docId, sku, name), form = [], fields = {}, check = '';
@@ -11,15 +25,15 @@ function eV2FormOf_(docId, sku, name) {
 }
 /** الفورم من الملف ← v2 (أول مرة بعد ما الملف يتعمل، أو بعد أي تغيير في التمبليت) */
 function eV2DescForm(sku) {
-  var p = v2Doc_('v2_products/' + encodeURIComponent(sku)); if (!p || !(p.aly || {}).doc) throw new Error('ملف الوصف لسه متعملش: ' + sku);
-  var f = eV2FormOf_(p.aly.doc, sku, p.pname || p.name), aly = p.aly;
-  aly.form = f.form; aly.fields = f.fields; aly.check = f.check;
-  eMerge_('v2_products/' + encodeURIComponent(sku), { aly: aly });
+  var p = v2Doc_('v2_products/' + encodeURIComponent(sku)); eV2Guard_(p, sku); if (!(p.aly || {}).doc) throw new Error('ملف الوصف لسه متعملش: ' + sku);
+  var f = eV2FormOf_(p.aly.doc, sku, p.pname || p.name), m = { 'aly.form': f.form, 'aly.check': f.check };
+  if (!p.aly.fields) m['aly.fields'] = f.fields;   // أول مرة بس (الكلام المكتوب مسبقاً في التمبليت) — بعد كده الكلام بتاع التطبيق
+  eMergeP_('v2_products/' + encodeURIComponent(sku), m);
   return f.form.length;
 }
 /** ✍️ كلام عليا (fields = { رقم الصف: الكلام }) ← الملف + الصندوق الجاهز + التشيك ← v2 */
 function eV2DescWrite(sku, fields) {
-  var p = v2Doc_('v2_products/' + encodeURIComponent(sku)); if (!p || !(p.aly || {}).doc) throw new Error('ملف الوصف لسه متعملش: ' + sku);
+  var p = v2Doc_('v2_products/' + encodeURIComponent(sku)); eV2Guard_(p, sku); if (!(p.aly || {}).doc) throw new Error('ملف الوصف لسه متعملش: ' + sku);
   var q = p.req ? v2Doc_('v2_requests/' + p.req) : null, D = LegacyDocs(), id = p.aly.doc, data = eV2Data_(p, q);
   var doc = DocumentApp.openById(id), inp = D.inputTable_(doc.getBody()), n0 = 0;
   if (!inp) throw new Error('مش لاقي جدول «اكتبي هنا» في الملف');
@@ -35,14 +49,17 @@ function eV2DescWrite(sku, fields) {
     n0++;
   });
   doc.saveAndClose();
+  // 🌸 النوتات من v2 بدل تاب التسعير (fragNotes_ كانت بتقرا الشيت)
+  var nt = p.notes || {}, fr = [['المقدمة', nt.top], ['القلب', nt.heart], ['القاعدة', nt.base]].filter(function (x) { return String(x[1] || '').trim(); })
+    .map(function (x) { return x[0] + ': ' + String(x[1]).trim().replace(/\s*\n\s*/g, '، '); }).join('\n'), fm = {};
+  if (fr) fm[sku] = fr; D.__setFrag(fm);
   var chk = D.buildOutput_(id, D.designTable_(D.CONFIGS[E_ALY], sku), data.KEYWORDS, {
     sku: sku, name: data.NAME, qty: data.WEIGHT, note: ((q || {}).abd || {}).noteDesc || '', noteAbu: p.abuNoteDesc || '',
     ref: { 'القسم': data.CATEGORY, 'الوزن / الكمية': data.WEIGHT, 'السعر قبل الخصم': data.PRICE_BEFORE, 'السعر على المتجر': data.PRICE_AFTER,
            'شحن مجاني': data.SHIPPING, 'اقتراحات عبدالله': data.ABD_NOTES, 'الكلمات المفتاحية': data.KEYWORDS, 'المنافسين': data.COMPETITORS } });
-  var f = eV2FormOf_(id, sku, data.NAME), aly = p.aly;
-  aly.form = f.form; aly.fields = f.fields; aly.check = f.check; aly.ok = !!(chk && chk.ok); aly.missing = (chk && chk.missing) || [];
-  eMerge_('v2_products/' + encodeURIComponent(sku), { aly: aly, engineAt: new Date().toISOString() });
-  return { written: n0, ok: aly.ok, missing: aly.missing, check: f.check };
+  var f = eV2FormOf_(id, sku, data.NAME), ok = !!(chk && chk.ok), miss = (chk && chk.missing) || [];
+  eMergeP_('v2_products/' + encodeURIComponent(sku), { 'aly.form': f.form, 'aly.check': f.check, 'aly.ok': ok, 'aly.missing': miss, engineAt: new Date().toISOString() });
+  return { written: n0, ok: ok, missing: miss, check: f.check };
 }
 function eV2TestDesc() {
   var sku = 'Prf_901'; eV2DescForm(sku);

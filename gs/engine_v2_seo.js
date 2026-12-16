@@ -6,7 +6,7 @@ function eV2SeoRead_(C, body) {
 }
 /** ✍️ خانات كرستينا (fields = { 1..6: الكلام }) ← ملف السيو + 📏 التشيك ← v2 */
 function eV2SeoWrite(sku, fields) {
-  var path = 'v2_products/' + encodeURIComponent(sku), p = v2Doc_(path); if (!p || !(p.chr || {}).doc) throw new Error('ملف السيو لسه متعملش: ' + sku);
+  var path = 'v2_products/' + encodeURIComponent(sku), p = v2Doc_(path); eV2Guard_(p, sku); if (!(p.chr || {}).doc) throw new Error('ملف السيو لسه متعملش: ' + sku);
   var q = p.req ? v2Doc_('v2_requests/' + p.req) : null, C = LegacyChr(), id = p.chr.doc, F = C.appSeoFields_(), errs = [];
   Object.keys(fields || {}).forEach(function (k) {
     var n = Number(k), f = F[n - 1]; if (!f) return;
@@ -14,15 +14,17 @@ function eV2SeoWrite(sku, fields) {
   });
   var doc = DocumentApp.openById(id), body = doc.getBody(), rows = C.seoChecks_(body, eV2Kws_(q));
   C.writeSeoChecks_(body, rows); doc.saveAndClose();
-  var bad = rows.filter(function (r) { return !r[2]; }), chr = p.chr;
-  chr.seo = eV2SeoRead_(C, DocumentApp.openById(id).getBody()); chr.ok = !bad.length; chr.check = rows.map(function (r) { return r[1]; }).join('\n');
-  eMerge_(path, { chr: chr, engineAt: new Date().toISOString() });
-  return { ok: chr.ok, bad: bad.length, errs: errs };
+  var bad = rows.filter(function (r) { return !r[2]; }), ok = !bad.length, check = rows.map(function (r) { return r[1]; }).join('\n');
+  var m = { 'chr.ok': ok, 'chr.check': check, engineAt: new Date().toISOString() };
+  if (!p.chr.seo) m['chr.seo'] = eV2SeoRead_(C, DocumentApp.openById(id).getBody());   // أول مرة بس
+  eMergeP_(path, m);
+  return { ok: ok, bad: bad.length, errs: errs };
 }
 /** 📝 الوصف الجاهز من ملف عليا ← ملف «هيبري الكلمات هنا» عند كرستينا (زي pushDescToSeo_) */
 function eV2DescToSeo(sku, force) {
-  var path = 'v2_products/' + encodeURIComponent(sku), p = v2Doc_(path), C = LegacyChr();
-  if (!p || !(p.aly || {}).doc) return 'aliaa-no-doc';
+  var path = 'v2_products/' + encodeURIComponent(sku), p = v2Doc_(path), C = LegacyChr(); eV2Guard_(p, sku);
+  if (!(p.aly || {}).doc) return 'aliaa-no-doc';
+  if (p.aly.status !== 'تم' && !force) return 'aliaa-not-done';   // زي القديم: الوصف بيروح لكرستينا لما عليا تخلص بس
   var outs = C.outputTables_(DocumentApp.openById(p.aly.doc).getBody()); if (!outs.length) return 'no-box';
   var cell = outs[outs.length - 1].getCell(0, 0), chr = p.chr || {}, id = chr.descDoc, doc, changed = false;
   var norm = function (t) { return String(t || '').replace(/\s+/g, ' ').trim(); };
@@ -41,27 +43,29 @@ function eV2DescToSeo(sku, force) {
   if (chr.doc) { try { var sd = DocumentApp.openById(chr.doc), bx = C.boxAfter_(sd.getBody(), C.DESC_KEY);
     if (bx) { bx.getCell(0, 0).editAsText().setText('✅ الوصف وصل في ملف لوحده — من التطبيق. هيبري الكلمات هناك.'); sd.saveAndClose(); } } catch (e) {} }
   chr.links = C.hyperLinks_(chr.descDoc).links.map(function (l) { return { s: l.s, e: l.e, w: l.w, u: l.u }; });
-  eMerge_(path, { chr: chr, engineAt: new Date().toISOString() });
+  eMergeP_(path, { 'chr.descDoc': chr.descDoc, 'chr.descChanged': chr.descChanged, 'chr.links': chr.links, engineAt: new Date().toISOString() });
   return changed ? 'updated' : 'ok';
 }
 /** 🔗 هيبرة (val زي ما التطبيق بيبعتها: «الكلمة = الرابط» أو JSON) */
 function eV2Hyper(sku, val) {
-  var path = 'v2_products/' + encodeURIComponent(sku), p = v2Doc_(path), C = LegacyChr(), chr = (p || {}).chr || {};
+  var path = 'v2_products/' + encodeURIComponent(sku), p = v2Doc_(path), C = LegacyChr(); eV2Guard_(p, sku); var chr = p.chr || {};
   if (!chr.descDoc) return 'الوصف لسه موصلش من عليا';
   var e = C.hyperApply_(chr.descDoc, val);
   chr.links = C.hyperLinks_(chr.descDoc).links.map(function (l) { return { s: l.s, e: l.e, w: l.w, u: l.u }; });
-  eMerge_(path, { chr: chr, engineAt: new Date().toISOString() });
+  eMergeP_(path, { 'chr.links': chr.links, engineAt: new Date().toISOString() });
   return e || '';
 }
 /** 📋 الملف النهائي — نفس buildFinal_ بالظبط بس البيانات من v2 */
-function eV2BuildFinal(sku) {
+function eV2BuildFinal(sku, force) {
   var path = 'v2_products/' + encodeURIComponent(sku), p = v2Doc_(path), C = LegacyChr();
-  if (!p) throw new Error('مش لاقي ' + sku);
+  eV2Guard_(p, sku);
   var chr = p.chr || {}, name = p.pname || p.name, cat = p.cat, BRAND = C.BRAND, boxAfter_ = C.boxAfter_;
   if (!chr.doc) return 'لسه مفيش ملف سيو للمنتج ده.';
   var seo = DocumentApp.openById(chr.doc).getBody();
   var descBody = chr.descDoc ? DocumentApp.openById(chr.descDoc).getBody() : null;
   if (!descBody) return '⚠️ لسه الوصف موصلش من عليا.';
+  if (!(chr.links || []).length && !force) return '⛔ لازم لينك واحد على الأقل في الوصف قبل «تم النهائي».';
+  if (!chr.ok && !force) return '⛔ تشيك السيو لسه مش ✅ كله.';
   var doc, finalId = chr.finalDoc;
   if (finalId) { doc = DocumentApp.openById(finalId); doc.getBody().clear(); try { C.fixFinalPlace_(finalId, sku, name, cat); } catch (err) {} }
   else {
@@ -118,9 +122,30 @@ function eV2BuildFinal(sku) {
   seoBox('Alt الصور', 'Alt'); seoBox('السكيما (Schema)', 'Schema');
   doc.saveAndClose();
   chr.finalDoc = doc.getId(); chr.finalAt = new Date().toISOString();
-  eMerge_(path, { chr: chr, engineAt: chr.finalAt });
+  eMergeP_(path, { 'chr.finalDoc': chr.finalDoc, 'chr.finalAt': chr.finalAt, engineAt: chr.finalAt });
   return 'ok';
 }
+/** 🧪 الدورة كاملة على Prf_901 بعد البوابات: نوتات + وصف ✅ + سيو ✅ + لينك + نهائي */
+function eV2TestFull2() {
+  var sku = 'Prf_901', path = 'v2_products/' + sku, t0 = Date.now(), out = {};
+  eMergeP_(path, { 'notes.top': 'برغموت، هيل', 'notes.heart': 'ورد طائفي', 'notes.base': 'عود، مسك' });
+  var p = v2Doc_(path), want = { 'الميزة': 'ثبات يدوم طوال اليوم', 'مناسب لـ (الجملة)': 'المجالس والمناسبات والهدايا', 'الضمان (الجملة)': 'ضمان الأصالة',
+    '✍️ الجملة': '🧪 مخلط تجربة المحرك 100 مل عطر شرقي فاخر بلمسة عطر عود فاخر، ثبات يدوم طوال اليوم، يناسب المجالس والمناسبات والهدايا، مع ضمان الأصالة في كل عبوة نقدمها لك',
+    'النوع': 'مخلط عطري', 'الثبات': 'عالي', 'الفوحان': 'قوي', 'المقدمة': 'برغموت، هيل', 'القلب': 'ورد طائفي', 'القاعدة': 'عود، مسك' };
+  var f = {}; (p.aly.form || []).forEach(function (r) { if (r.type === 'كتابة' && want[r.key] != null && f[r.n] == null) f[r.n] = want[r.key]; });
+  out.desc = eV2DescWrite(sku, f); out.t1 = Date.now() - t0;
+  out.pushBlocked = eV2DescToSeo(sku);   // لازم يقول aliaa-not-done لو الحالة مش «تم»
+  eMergeP_(path, { 'aly.status': 'تم' });
+  out.push = eV2DescToSeo(sku, true); out.t2 = Date.now() - t0;
+  out.seo = eV2SeoWrite(sku, { 1: '🧪 مخلط تجربة المحرك 100 مل عطر شرقي فاخر بلمسة عود', 6: '{"@context":"https://schema.org","@type":"Product","name":"🧪 مخلط تجربة المحرك 100 مل","sku":"Prf_901","brand":{"@type":"Brand","name":"أرض الأجداد"}}' });
+  out.t3 = Date.now() - t0;
+  out.fin = eV2BuildFinal(sku); out.t4 = Date.now() - t0;
+  p = v2Doc_(path); out.aly = { ok: p.aly.ok, check: String(p.aly.check).slice(0, 400) }; out.chr = { ok: p.chr.ok, links: (p.chr.links || []).length, check: String(p.chr.check).slice(0, 400), finalAt: p.chr.finalAt };
+  out.fieldsKept = !!p.aly.fields;
+  Logger.log(JSON.stringify(out)); return out;
+}
+/** 🛡️ لازم يرفض منتج حقيقي */
+function eV2TestGuard() { try { eV2SeoWrite('Dhn_001', { 1: 'x' }); Logger.log('❌ عدّى'); } catch (e) { Logger.log('✅ اترفض: ' + e.message); } }
 function eV2TestSeo() {
   var sku = 'Prf_901', t0 = Date.now(), out = {};
   out.seo = eV2SeoWrite(sku, {
@@ -134,5 +159,12 @@ function eV2TestSeo() {
   out.hyper = eV2Hyper(sku, 'عطر شرقي = https://ajdad2030.com'); out.t3 = Date.now() - t0;
   out.fin = eV2BuildFinal(sku); out.t4 = Date.now() - t0;
   var p = v2Doc_('v2_products/' + sku); out.links = (p.chr.links || []).length; out.descDoc = p.chr.descDoc; out.finalDoc = p.chr.finalDoc; out.check = String(p.chr.check).slice(0, 600);
+  Logger.log(JSON.stringify(out)); return out;
+}
+function eV2TestFinal3() {
+  var sku = 'Prf_901', t0 = Date.now(), out = {};
+  out.hyper = eV2Hyper(sku, 'عطر شرقي = https://ajdad2030.com'); out.t1 = Date.now() - t0;
+  out.fin = eV2BuildFinal(sku); out.t2 = Date.now() - t0;
+  var p = v2Doc_('v2_products/' + sku); out.links = (p.chr.links || []).length; out.finalDoc = p.chr.finalDoc; out.descDoc = p.chr.descDoc; out.alyDoc = p.aly.doc;
   Logger.log(JSON.stringify(out)); return out;
 }
