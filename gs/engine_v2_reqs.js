@@ -387,11 +387,13 @@ function eV2FinEdit_(d, by) {
     var s = Object.assign({}, (p.chr || {}).seo || {}); s[V2_FIN_SEO[k]] = v; eMergeP_(path, { 'chr.seo': s });
     var w = eV2SeoWrite(sku, (function () { var o = {}; o[V2_FIN_SEO[k]] = v; return o; })());
     if (w && w.errs && w.errs.length) return { ok: false, msg: w.errs.join(' • ') };
+    var warn = w && !w.ok ? '⚠️ اتعدّل — بس تشيك السيو بقى فيه حاجة مش ✅ (شوفها في ملف السيو)' : '';
   } else {
+    var warn = '';
     var map = { name: 'name', price: 'before', sale: 'after', cost: 'cost', ship: 'ship' }; if (!map[k]) return { ok: false, msg: 'الخانة دي مش معروفة' };
     var pv = {}; pv[map[k]] = v; var r = eV2Run_({ kind: 'price', sku: sku, val: JSON.stringify(pv), by: by });
     if (typeof r === 'string' && /^⛔/.test(r)) return { ok: false, msg: r };
   }
   var f = eV2BuildFinal(sku, true); if (typeof f === 'string' && /^(⛔|⚠️|لسه)/.test(f)) return { ok: false, msg: f };
-  return { ok: true, msg: '', touched: 'final' };
+  return { ok: true, msg: warn, touched: 'final' };
 }
