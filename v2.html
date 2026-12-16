@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>🧪 v2 — تجربة المحرك الجديد</title>
+<style>
+  body { font-family: system-ui, 'Segoe UI', Tahoma, sans-serif; margin: 0; background: #f6f1ea; color: #3b3128; }
+  header { background: #5a4e42; color: #fff; padding: 12px 16px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  header b { font-size: 17px; } header small { opacity: .8; }
+  main { max-width: 900px; margin: 0 auto; padding: 14px; }
+  .card { background: #fff; border: 1px solid #e3d8c8; border-radius: 12px; padding: 14px; margin-bottom: 14px; }
+  h2 { font-size: 16px; margin: 0 0 10px; color: #5a4e42; }
+  label { display: block; font-size: 13px; font-weight: 600; margin: 10px 0 4px; }
+  .hint { font-size: 12px; color: #8a7d6e; font-weight: 400; }
+  input[type=text], textarea, select { width: 100%; box-sizing: border-box; border: 1px solid #cdbfa9; border-radius: 8px; padding: 8px; font: inherit; font-size: 14px; }
+  textarea { min-height: 60px; }
+  .lock { background: #f3eee6; color: #6d6153; border-radius: 8px; padding: 8px; font-size: 13px; white-space: pre-wrap; }
+  button { background: #5a4e42; color: #fff; border: 0; border-radius: 8px; padding: 9px 14px; font: inherit; cursor: pointer; margin: 8px 0 0 6px; }
+  button.alt { background: #fff; color: #5a4e42; border: 1px solid #5a4e42; }
+  button:disabled { opacity: .5; cursor: default; }
+  .check { white-space: pre-wrap; font-size: 13px; border-radius: 8px; padding: 10px; margin-top: 10px; }
+  .ok { background: #e6f4ea; color: #1e6b37; } .bad { background: #fff8e1; color: #8a5a00; }
+  .msg { background: #fdecea; color: #9b2c1f; border-radius: 8px; padding: 8px; margin-top: 8px; font-size: 13px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .pill { font-size: 12px; background: #efe6d8; border-radius: 99px; padding: 3px 10px; }
+  a { color: #8a5a00; }
+  #log { font-size: 12px; color: #6d6153; white-space: pre-wrap; max-height: 180px; overflow: auto; }
+  .hide { display: none; }
+</style>
+</head>
+<body>
+<header><b>🧪 v2 — تجربة المحرك الجديد</b><small>صفحة تجربة للأدمن بس — مش التطبيق بتاع الفريق</small><span id="who" class="pill"></span></header>
+<main>
+  <div id="login" class="card hide"><h2>ادخل بحساب الأدمن</h2><button id="gin">الدخول بجوجل</button><div id="lerr" class="msg hide"></div></div>
+  <div id="app" class="hide">
+    <div class="card">
+      <div class="row"><label style="margin:0">المنتج:</label><select id="pick" style="width:auto"></select>
+        <button class="alt" id="bFiles">📁 اعمل الملفات</button><span id="files" class="pill"></span></div>
+      <div id="err" class="msg hide"></div>
+    </div>
+    <div class="card" id="cAly">
+      <h2>✍️ الوصف (عليا)</h2>
+      <div id="alyForm"></div>
+      <div class="row"><button id="bAlySave">💾 احفظ</button><button class="alt" id="bAlyDone">✅ تم</button><span id="alySt" class="pill"></span></div>
+      <div id="alyMsg" class="msg hide"></div>
+      <div id="alyCheck" class="check"></div>
+    </div>
+    <div class="card" id="cChr">
+      <h2>🔎 السيو (كرستينا)</h2>
+      <div id="chrForm"></div>
+      <div class="row"><button id="bChrSave">💾 احفظ</button></div>
+      <div id="chrMsg" class="msg hide"></div>
+      <div id="chrCheck" class="check"></div>
+      <label>🔗 هيبرة جديدة <span class="hint">اكتبي: الكلمة = الرابط</span></label>
+      <div class="row"><input type="text" id="hyper" style="flex:1" placeholder="عطر شرقي = https://ajdad2030.com"><button id="bHyper">ضيفي اللينك</button></div>
+      <div id="links" class="hint"></div>
+      <div class="row"><button id="bFinal">📋 تم النهائي (اعمل الملف النهائي)</button><span id="fin" class="pill"></span></div>
+    </div>
+    <div class="card"><h2>📜 اللي حصل</h2><div id="log"></div></div>
+  </div>
+</main>
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.9.0/firebase-app.js';
+import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/12.9.0/firebase-auth.js';
+import { getFirestore, doc, getDoc, onSnapshot, collection, addDoc, updateDoc, query, where, getDocs } from 'https://www.gstatic.com/firebasejs/12.9.0/firebase-firestore.js';
+
+const app = initializeApp({
+  apiKey: 'AIzaSyC3GrtUG4kWfGi8IwcCzaE1HJ_FxAmH76Q', authDomain: 'ajdad-products.firebaseapp.com', projectId: 'ajdad-products',
+  storageBucket: 'ajdad-products.firebasestorage.app', messagingSenderId: '476262795068', appId: '1:476262795068:web:ddd257ff05ce16db3cc039'
+});
+const auth = getAuth(app), db = getFirestore(app);
+const DOOR = 'https://script.google.com/macros/s/AKfycbwtkHToqu3V3H6WzpXujqfhuBYFt06aOc8rc569IW9YL49EywrC_0GHtsz_4pKOqTvTzQ/exec';
+const SEO = [['1', 'عنوان الصفحة (Page Title)'], ['2', 'رابط الصفحة (SEO Page URL)'], ['3', 'وصف الصفحة (Page Description)'], ['4', 'الوسوم (Tags) — كل وسم في سطر'], ['5', 'Alt الصور — كل صورة في سطر'], ['6', 'السكيما (Schema)']];
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let me = null, sku = '', P = null, unsub = null, dirty = { aly: false, chr: false };
+const t0 = {};
+const log = m => { const d = new Date().toLocaleTimeString('ar-EG'); $('#log').textContent = d + ' — ' + m + '\n' + $('#log').textContent; };
+
+/* ---- 🚪 صحّي المحرك (ولو مشغول نستنى ونحاول تاني) ---- */
+async function poke(s) {
+  const t = await auth.currentUser.getIdToken();
+  for (let i = 0; i < 5; i++) {
+    const st = Date.now();
+    try {
+      const r = await fetch(DOOR, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ t, sku: s }) }).then(r => r.json());
+      if (r.busy) { log('⏳ المحرك مشغول — هحاول تاني'); await new Promise(x => setTimeout(x, 3000 * (i + 1))); continue; }
+      if (!r.ok) { log('⚠️ الباب: ' + r.err); return r; }
+      (r.done || []).forEach(d => log((d.err ? '⛔ ' : '✓ ') + d.kind + ' ← ' + (d.err || (typeof d.out === 'string' ? (d.out || 'تمام') : 'تمام')) + ' (' + ((Date.now() - st) / 1000).toFixed(1) + ' ث)'));
+      return r;
+    } catch (e) { log('⚠️ النت: ' + e.message); await new Promise(x => setTimeout(x, 2000)); }
+  }
+  log('⚠️ المحرك فضل مشغول — الشغلانة متسجلة وهتتعمل في الاحتياطي');
+}
+async function job(kind, val = '', extra = {}) {
+  await addDoc(collection(db, 'v2_jobs'), Object.assign({ kind, sku, req: '', val: String(val), by: me.email, at: new Date().toISOString() }, extra));
+  t0[kind] = Date.now(); log('📤 ' + kind);
+  return poke(extra.req || sku);
+}
+
+/* ---- العرض ---- */
+function render() {
+  if (!P) return;
+  const a = P.aly || {}, c = P.chr || {}, em = P.engineMsg || {};
+  $('#files').textContent = a.doc ? '📁 الملفات موجودة' : '— لسه مفيش ملفات';
+  if (a.doc) $('#files').innerHTML = `📁 <a target="_blank" href="https://docs.google.com/document/d/${esc(a.doc)}/edit">الوصف</a> · ${c.doc ? `<a target="_blank" href="https://docs.google.com/document/d/${esc(c.doc)}/edit">السيو</a>` : ''}${P.folder ? ` · <a target="_blank" href="https://drive.google.com/drive/folders/${esc(P.folder)}">الفولدر</a>` : ''}`;
+  if (!dirty.aly) {
+    const f = a.fields || {};
+    $('#alyForm').innerHTML = (a.form || []).map(r => {
+      if (r.type === 'عنوان') return `<label style="margin-top:14px">${esc(r.key)}</label>`;
+      if (r.type === 'كتابة') return `<label>${esc(r.key)} <span class="hint">${esc(r.hint)}</span></label><textarea data-n="${esc(r.n)}" rows="${String(f[r.n] || '').length > 80 ? 3 : 1}">${esc(f[r.n] ?? '')}</textarea>`;
+      if (/^📏/.test(r.key)) return '';
+      return `<label>${esc(r.key)}</label><div class="lock">${esc(r.hint || '')}</div>`;
+    }).join('') || '<div class="hint">لسه مفيش ملف وصف — دوس «اعمل الملفات»</div>';
+    $('#alyForm').querySelectorAll('textarea').forEach(x => x.oninput = () => dirty.aly = true);
+  }
+  $('#alySt').textContent = 'الحالة: ' + (a.status || 'جاري');
+  $('#alyCheck').textContent = a.check || '';
+  $('#alyCheck').className = 'check ' + (a.ok ? 'ok' : 'bad');
+  const am = em.desc || em.aly_done || em.push || '';
+  $('#alyMsg').textContent = am; $('#alyMsg').classList.toggle('hide', !am);
+  if (!dirty.chr) {
+    const s = c.seo || {};
+    $('#chrForm').innerHTML = SEO.map(([n, l]) => `<label>${esc(l)}</label><textarea data-s="${n}" rows="${/4|5|6/.test(n) ? 4 : 1}">${esc(s[n] ?? '')}</textarea>`).join('');
+    $('#chrForm').querySelectorAll('textarea').forEach(x => x.oninput = () => dirty.chr = true);
+  }
+  $('#chrCheck').textContent = c.check || '';
+  $('#chrCheck').className = 'check ' + (c.ok ? 'ok' : 'bad');
+  const cm = em.seo || em.hyper || em.final || '';
+  $('#chrMsg').textContent = cm; $('#chrMsg').classList.toggle('hide', !cm);
+  $('#links').textContent = '🔗 اللينكات: ' + ((c.links || []).map(l => l.w + ' ← ' + l.u).join(' · ') || 'مفيش') + (c.descDoc ? '' : ' — (الوصف لسه موصلش لكرستينا)');
+  $('#fin').innerHTML = c.finalDoc ? `<a target="_blank" href="https://docs.google.com/document/d/${esc(c.finalDoc)}/edit">📋 الملف النهائي</a> ${c.finalAt ? new Date(c.finalAt).toLocaleTimeString('ar-EG') : ''}` : '';
+  $('#err').textContent = P.engineErr || ''; $('#err').classList.toggle('hide', !P.engineErr);
+}
+function open(s) {
+  sku = s; dirty = { aly: false, chr: false }; if (unsub) unsub();
+  unsub = onSnapshot(doc(db, 'v2_products', s), d => {
+    P = d.exists() ? d.data() : null;
+    Object.keys(t0).forEach(k => { if (t0[k] && P && P.engineAt && new Date(P.engineAt).getTime() > t0[k]) { log('🔄 ' + k + ' وصل للشاشة بعد ' + ((Date.now() - t0[k]) / 1000).toFixed(1) + ' ث'); t0[k] = 0; } });
+    if (!P) { $('#alyForm').innerHTML = '<div class="hint">المنتج اتمسح</div>'; return; }
+    render();
+  }, e => { $('#err').textContent = 'مش قادر أقرا: ' + (e.code || e.message); $('#err').classList.remove('hide'); });
+}
+
+/* ---- الأزرار ---- */
+$('#bFiles').onclick = () => job('files');
+$('#bAlySave').onclick = async () => {
+  const f = Object.assign({}, (P.aly || {}).fields || {});
+  $('#alyForm').querySelectorAll('textarea').forEach(x => f[x.dataset.n] = x.value);
+  await updateDoc(doc(db, 'v2_products', sku), { 'aly.fields': f }); dirty.aly = false; log('💾 كلام عليا اتحفظ');
+  await job('desc');
+};
+$('#bAlyDone').onclick = async () => { if (dirty.aly) await $('#bAlySave').onclick(); await job('aly_done'); };
+$('#bChrSave').onclick = async () => {
+  const s = Object.assign({}, (P.chr || {}).seo || {});
+  $('#chrForm').querySelectorAll('textarea').forEach(x => s[x.dataset.s] = x.value);
+  await updateDoc(doc(db, 'v2_products', sku), { 'chr.seo': s }); dirty.chr = false; log('💾 خانات السيو اتحفظت');
+  await job('seo');
+};
+$('#bHyper').onclick = async () => { const v = $('#hyper').value.trim(); if (!/=\s*https?:\/\//.test(v)) return log('⚠️ اكتبي: الكلمة = الرابط'); await job('hyper', v); $('#hyper').value = ''; };
+$('#bFinal').onclick = () => job('final');
+$('#pick').onchange = e => open(e.target.value);
+
+$('#gin').onclick = () => signInWithPopup(auth, new GoogleAuthProvider()).catch(e => { $('#lerr').textContent = e.code || e.message; $('#lerr').classList.remove('hide'); });
+onAuthStateChanged(auth, async u => {
+  if (!u) { $('#login').classList.remove('hide'); return; }
+  const email = (u.email || '').toLowerCase(), m = await getDoc(doc(db, 'members', email)).catch(() => null);
+  if (!m || !m.exists() || m.data().role !== 'admin') { $('#login').classList.remove('hide'); $('#lerr').textContent = 'الصفحة دي للأدمن بس'; $('#lerr').classList.remove('hide'); return; }
+  me = { email, ...m.data() }; $('#who').textContent = email; $('#app').classList.remove('hide');
+  try {
+    const qs = await getDocs(query(collection(db, 'v2_products'), where('test', '==', true)));
+    const list = qs.docs.map(d => d.id).sort();
+    $('#pick').innerHTML = list.map(s => `<option>${esc(s)}</option>`).join('');
+    if (list.length) open(list[0]); else log('مفيش منتجات تجربة 🧪 في v2');
+  } catch (e) { $('#err').textContent = 'مش قادر أقرا v2 — القواعد لسه مااتحدّثتش؟ (' + (e.code || e.message) + ')'; $('#err').classList.remove('hide'); }
+});
+</script>
+</body>
+</html>

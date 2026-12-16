@@ -46,7 +46,7 @@ function eV2MakeFiles(sku, kinds) {
 /** 🧪 منتج تجربة في v2 بس (مش في الشيتات ولا التطبيق الحالي) */
 function eV2TestSeed() {
   var sku = 'Prf_901', req = 'REQ-901';
-  ePut_('v2_requests/' + req, { code: req, name: '🧪 تجربة المحرك الجديد — هتتمسح', main: 'العطور', sub: 'عطور شرقية', sub2: '', path: 'العطور › عطور شرقية', notes: '',
+  ePut_('v2_requests/' + req, { test: true, code: req, name: '🧪 تجربة المحرك الجديد — هتتمسح', main: 'العطور', sub: 'عطور شرقية', sub2: '', path: 'العطور › عطور شرقية', notes: '',
     abd: { status: 'تم', items: [{ o: 'عطر تجربة 100 مل', l: 'https://example.com/v2', n: '🧪 مخلط تجربة المحرك 100 مل' }], noteDesc: '', noteSeo: '' },
     chr: { status: 'تم', comps: ['https://example.com/comp-a', 'https://example.com/comp-b'], kws: [{ w: 'عطر شرقي', type: 'رئيسية', intent: 'شرائية' }, { w: 'عطر عود فاخر', type: 'فرعية', intent: 'شرائية' }] }, items: [] });
   ePut_('v2_products/' + sku, { sku: sku, req: req, name: '🧪 مخلط تجربة المحرك 100 مل', pname: '🧪 مخلط تجربة المحرك 100 مل', cat: 'العطور › عطور شرقية',

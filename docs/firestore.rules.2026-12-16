@@ -1,0 +1,83 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // عضو في الفريق = إيميل جوجل متأكد منه وموجود في members (بيتكتب من السكريبت بس)
+    function member() {
+      return request.auth != null && request.auth.token.email_verified == true
+        && exists(/databases/$(database)/documents/members/$(request.auth.token.email.lower()));
+    }
+    function myRole() {
+      return get(/databases/$(database)/documents/members/$(request.auth.token.email.lower())).data.role;
+    }
+    // 🔄 التطبيق هو الأساس: الطلبات والمنتجات وسجلهم — الفريق بيقرا ويكتب على طول، والمسح للإدارة وأبو علي بس
+    match /requests/{code} {
+      allow read: if member();
+      allow create, update: if member() && request.resource.data.updatedBy == request.auth.token.email.lower();
+      allow delete: if member() && myRole() in ['admin', 'abuali'];
+    }
+    match /products/{sku} {
+      allow read: if member();
+      allow create, update: if member() && request.resource.data.updatedBy == request.auth.token.email.lower();
+      allow delete: if member() && myRole() in ['admin', 'abuali'];
+      match /log/{id} {
+        allow read: if member();
+        allow create: if member() && request.resource.data.by == request.auth.token.email.lower();
+        allow update, delete: if false;
+      }
+    }
+    match /members/{email} {
+      allow read: if member();
+      allow write: if false;
+    }
+    match /board/{doc} {
+      allow read: if member();
+      allow write: if false;
+    }
+    match /tabs/{doc} {
+      allow read: if member();
+      allow write: if false;
+    }
+    // 🖼️ صور مصغّرة للمنتجات (بيكتبها السكريبت بس)
+    match /thumbs/{doc} {
+      allow read: if member();
+      allow write: if false;
+    }
+    // ✏️ تعديلات التطبيق: كل واحد يضيف تعديل باسمه على تاباته بس — والسكريبت بس اللي بيغيّر حالته
+    match /edits/{id} {
+      allow read: if member() && resource.data.by == request.auth.token.email.lower();
+      allow create: if member()
+        && request.resource.data.by == request.auth.token.email.lower()
+        && request.resource.data.status == 'pending'
+        && request.resource.data.keys().hasOnly(['tab', 'row', 'col', 'old', 'value', 'sig', 'by', 'at', 'status'])
+        && request.resource.data.value is string && request.resource.data.value.size() < 20000
+        && (myRole() == 'admin'
+            || request.resource.data.tab in ['push', 'note_ack', 'view']   // 📲 توكن الإشعارات / شفت-خلصت الملاحظة / فتح ملف جوه التطبيق — لأي حد في الفريق
+            || (request.resource.data.tab == 'note' && myRole() in ['abuali', 'owner'])   // 📝 رجّع شغل
+            || (exists(/databases/$(database)/documents/tabs/$(request.resource.data.tab))
+                && myRole() in get(/databases/$(database)/documents/tabs/$(request.resource.data.tab)).data.roles));
+      allow update, delete: if false;
+    }
+    // ⬆️ رفع الصور من التطبيق: المصمم (أو الإدارة) بيكتب الصورة حتت — والسكريبت بينقلها للدرايف ويمسحها
+    function uploader() {
+      return member() && get(/databases/$(database)/documents/members/$(request.auth.token.email.lower())).data.role in ['designer', 'admin'];
+    }
+    match /uploads/{id} {
+      allow read: if member() && resource.data.by == request.auth.token.email.lower();
+      allow create: if uploader()
+        && request.resource.data.by == request.auth.token.email.lower()
+        && request.resource.data.status == 'pending'
+        && request.resource.data.keys().hasOnly(['uid', 'sku', 'name', 'type', 'size', 'chunks', 'by', 'at', 'status']);
+      allow update, delete: if false;
+    }
+    match /upchunks/{id} {
+      allow create: if uploader()
+        && request.resource.data.by == request.auth.token.email.lower()
+        && request.resource.data.keys().hasOnly(['up', 'i', 'data', 'by'])
+        && request.resource.data.data is string && request.resource.data.data.size() < 900000;
+      allow read, update, delete: if false;
+    }
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

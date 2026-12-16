@@ -50,6 +50,12 @@ function eV2Run_(job) {
   switch (job.kind) {
     case 'files': { var r = eV2MakeFiles(sku, job.val ? String(job.val).split(',') : null); try { eV2DescForm(sku); } catch (e) {} return r; }
     case 'desc': return eV2DescWrite(sku, (p.aly || {}).fields || {});
+    case 'aly_done': {   // ✅ «تم» بتاعة عليا: المحرك بيتأكد إن التشيك كله ✅ وبعدين الوصف بيروح لكرستينا
+      var w = eV2DescWrite(sku, (p.aly || {}).fields || {});
+      if (!w.ok) return '⛔ تشيك الوصف لسه مش ✅ كله — مينفعش «تم» (فاضل: ' + (w.missing || []).join('، ') + ')';
+      eMergeP_(path, { 'aly.status': 'تم' });
+      return eV2DescToSeo(sku);
+    }
     case 'push': return eV2DescToSeo(sku);
     case 'seo': return eV2SeoWrite(sku, (p.chr || {}).seo || {});
     case 'hyper': return eV2Hyper(sku, job.val);
@@ -66,11 +72,16 @@ function eV2Drain_(sku, who) {
   var done = {}, res = [];
   jobs.forEach(function (j) {
     var key = j.kind + '|' + (j.sku || j.req);
-    if (who && /^delete/.test(j.kind) && V2_DEL_ROLES.indexOf(who.role) === -1) { res.push({ id: j._id, err: 'role' }); eDel_('v2_jobs/' + j._id); return; }
+    if (/^delete/.test(j.kind) && !eV2CanDel_(j.by)) { res.push({ id: j._id, kind: j.kind, err: 'role' }); eDel_('v2_jobs/' + j._id); return; }   // الصلاحية بتاعة اللي كتب الشغلانة (by) مش اللي صحّى الباب
     try {
       // نفس الشغلانة لنفس المنتج مرتين ورا بعض ← مرة واحدة (بتقرا آخر حالة من v2 أصلاً) — إلا الهيبرة (كل واحدة عملية لوحدها)
       var out = (j.kind !== 'hyper' && done[key]) ? 'dup' : eV2Run_(j);
-      done[key] = 1; eDel_('v2_jobs/' + j._id);
+      done[key] = 1;
+      if (j.sku && out !== 'dup' && !/^delete/.test(j.kind)) {   // ⛔ الرفض بيتسجل على المنتج علشان التطبيق يعرض السبب (حتى لو التريجر هو اللي شغّلها)
+        var refused = typeof out === 'string' && out !== '' && ['ok', 'same', 'updated'].indexOf(out) === -1, mm = {};
+        mm['engineMsg.' + j.kind] = refused ? out : ''; try { eMergeP_('v2_products/' + encodeURIComponent(j.sku), mm); } catch (x) {}
+      }
+      eDel_('v2_jobs/' + j._id);
       res.push({ id: j._id, kind: j.kind, sku: j.sku, out: out });
     } catch (e) {
       var tries = (j.tries || 0) + 1, msg = String(e && e.message || e).slice(0, 300);
@@ -96,6 +107,19 @@ function doPost(e) {
 }
 
 /** ⏱️ احتياطي كل 5 دقايق: أي شغل الباب مخلّصهوش */
+/** المسح مسموح بس لأدوار معيّنة — بندوّر على اللي كتب الشغلانة في members */
+function eV2CanDel_(by) {
+  if (!by) return false;
+  var m = eGet_('members/' + encodeURIComponent(String(by).toLowerCase()));
+  return !!m && V2_DEL_ROLES.indexOf(m.role) !== -1;
+}
+/** 🧪 صلاحية المسح: واحد مش أدمن ولا عضو ← لازم يترفض */
+function eV2TestDelAuth() {
+  var mem = v2ListIds_('members'), nonAdmin = mem.filter(function (x) { return x.role && V2_DEL_ROLES.indexOf(x.role) === -1; })[0];
+  var ids = [['nobody@example.com', 'delete'], [nonAdmin ? nonAdmin._id : '', 'delete'], [nonAdmin ? nonAdmin._id : '', 'delete_req']].map(function (x) { var id = Utilities.getUuid(); ePut_('v2_jobs/' + id, { kind: x[1], sku: 'Prf_901', req: 'REQ-901', by: x[0], at: new Date().toISOString() }); return id; });
+  var r = eV2Drain_('Prf_901', null), r2 = eV2Drain_('REQ-901', null);
+  Logger.log(JSON.stringify({ nonAdminRole: nonAdmin && nonAdmin.role, r: r.concat(r2), prodLeft: !!v2Doc_('v2_products/Prf_901') }));
+}
 function eV2Tick() {
   var lock = LockService.getScriptLock(); if (!lock.tryLock(1000)) return;
   try { var r = eV2Drain_('', null); if (r.length) console.log(JSON.stringify(r).slice(0, 2000)); } finally { lock.releaseLock(); }
@@ -129,7 +153,7 @@ function eV2DeleteReq(code) {
 /* ---- 🧪 تجربة الطابور: كل خطوة بوثيقة شغل والطابور بيخلّصها (نفس اللي الباب بيعمله) ---- */
 function eV2TestQueue() {
   var sku = 'Prf_901', at = function () { return new Date().toISOString(); }, t0 = Date.now(), log = [];
-  var q = function (kind, val) { ePut_('v2_jobs/' + Utilities.getUuid(), { kind: kind, sku: sku, val: val || '', at: at(), by: 'test' }); };
+  var q = function (kind, val) { ePut_('v2_jobs/' + Utilities.getUuid(), { kind: kind, sku: sku, val: val || '', at: at(), by: Session.getEffectiveUser().getEmail() }); };
   var step = function (name) { var r = eV2Drain_(sku, { role: 'admin' }); log.push({ step: name, ms: Date.now() - t0, r: JSON.stringify(r).slice(0, 300) }); };
   try { eV2Delete(sku); } catch (e) {}   // 🧪 ملفات التجربة اللي فاتت للسلة
   eV2TestSeed();                       // من الأول: منتج 🧪 جديد (من غير ملفات)
@@ -154,7 +178,7 @@ function eV2TestQueue() {
 }
 /** 🧪 آخر خطوة: المسح بالطابور (يتعمل بعد ما نبص على الملفات) */
 function eV2TestQueueDelete() {
-  ePut_('v2_jobs/' + Utilities.getUuid(), { kind: 'delete_req', req: 'REQ-901', sku: '', at: new Date().toISOString(), by: 'test' });
+  ePut_('v2_jobs/' + Utilities.getUuid(), { kind: 'delete_req', req: 'REQ-901', sku: '', at: new Date().toISOString(), by: Session.getEffectiveUser().getEmail() });
   var t0 = Date.now(), r = eV2Drain_('REQ-901', { role: 'admin' });
   Logger.log(JSON.stringify({ ms: Date.now() - t0, r: r, left: !!v2Doc_('v2_products/Prf_901') || !!v2Doc_('v2_requests/REQ-901') }));
 }
