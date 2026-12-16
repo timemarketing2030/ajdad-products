@@ -269,3 +269,11 @@ CHR وALY نفس الكود (CONFIGS بالـ spreadsheet id): createFiles_ / bu
   السبب: kickMore_ في الباب بيشتغل مرة واحدة وقت الـ SKU — لو أبو علي سعّر بسرعة بعد كرستينا، الكلمات مكانتش وصلت ومحدش بيخبط تاني (فضلت واقفة 12+ د).
 - 📌 لسه: باب أبو علي بياخد ~150 ث لإضافة المنتج، و syncSuggestions بيشتغل 1–2.5 د وماسك القفل (الباب بيرجع busy). محتاج توقيتات جوه الباب.
 - 📌 لسه: مرايا التسعير fmt بتاخد ~20 ث كل ما القيم تتغير.
+
+## 16/12 — القلب، المرحلة 2: v2 في Firestore
+- المحرك (كود دائم، مش dbg): eV2Import() + eV2Check() في آخر الملف. طول المحرك دلوقتي 518584 (508083 + الاستيراد 7436 + التشيك 3065).
+- v2_requests/{code}: name, main/sub/sub2/path, notes, abd{status,items[{o,l,n}],noteDesc,noteSeo}, chr{status,comps[],kws[{w,type,intent}]}, items[] (منتجات من غير SKU), legacy{...}, row
+- v2_products/{sku}: req, name, pname, cat, weight, cost, before, after, ship, gender, notes{top,heart,base}, profit, abuNoteDesc/Seo, stage, weights, weightOf, approve, approveNote, aly{make,doc,status}, chr{make,doc,status,final,finalDoc}, abd{review,note,seo{…},edits{…}}, ahm{make,folder,count,status}, din{exists,link,rating,status}, legacy{turn*,decision,todo,ready}, row
+- النتيجة: 42 طلب / 55 منتج، 1181/1184 خانة = ملخص البوابة. الفرق: seoSt «جاري» + تم النهائي TRUE ← البوابة بتعرضه «تم» (قاعدة عرض).
+- قواعد Firestore لسه مقفولة على v2 (التطبيق مبيقراش منها لحد المرحلة 4).
+- board/inv: نسخة معادلات الشيتات (الجرد) — ممكن تتمسح.
