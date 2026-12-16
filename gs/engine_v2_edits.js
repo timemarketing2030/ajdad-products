@@ -1,0 +1,79 @@
+
+/* =====================================================================
+ * ✏️ v2: تعديلات التطبيق (v2_edits) بنفس شكل edits القديمة {tab, row, col, value} ← عمليات v2
+ *  الصف = صف المراية (tabs_v2)، والعمود = colIdx ← عنوان العمود ← العملية
+ *  بعد التطبيق: حالة التعديل (applied / error + السبب) والمرايات اللي اتأثرت بتتبني تاني
+ * ===================================================================== */
+var V2_TAB_ROLE = { aly_prod: 'aliaa', aly_doc: 'aliaa', chr_seo: 'christina', chr_doc: 'christina', abd_seo: 'abdullah', din_prod: 'rehab', ahm_prod: 'designer' };
+function eV2MirrorRow_(tab, row) {
+  var t = eGet_('tabs_v2/' + tab); if (!t) return null; var j = JSON.parse(t.json);
+  var r = (j.rows || []).filter(function (x) { return x.r === Number(row); })[0]; return r ? { t: j, r: r } : null;
+}
+function eV2Ok_(out) { return !(typeof out === 'string' && out && ['ok', 'same', 'updated'].indexOf(out) === -1); }
+/** تعديل واحد ← عملية v2. بيرجّع {ok, msg, touched:[tabs]} */
+function eV2ApplyEdit_(e) {
+  var role = eV2RoleOf_(e.by), need = V2_TAB_ROLE[e.tab];
+  if (!need) return { ok: false, msg: 'التاب ده لسه مش على النظام الجديد: ' + e.tab };
+  if (role !== need && role !== 'admin') return { ok: false, msg: 'مش من صلاحيتك' };
+  var M = eV2MirrorRow_(e.tab, e.row); if (!M) return { ok: false, msg: 'الصف مش موجود — حدّث الصفحة' };
+  var i = (M.t.colIdx || []).indexOf(Number(e.col)), h = i >= 0 ? M.t.head[i] : '', sku = String(M.r.c[0] || ''), v = String(e.value == null ? '' : e.value);
+  var path = 'v2_products/' + encodeURIComponent(sku), p = v2Doc_(path); eV2Guard_(p, sku);
+  var job = function (kind, val) { return eV2Run_({ kind: kind, sku: sku, val: val || '', by: e.by }); };
+  var out = 'ok';
+  if (e.tab === 'aly_prod') {
+    if (/إنشاء ملف الوصف/.test(h)) out = v === 'TRUE' ? job('files', 'desc') : 'ok';
+    else if (/الحالة/.test(h)) { if (v === 'تم') out = job('aly_done'); else eMergeP_(path, { 'aly.status': v }); }
+    else return { ok: false, msg: 'الخانة دي مقفولة' };
+  } else if (e.tab === 'aly_doc') {
+    var n = String(M.r.c[1]), type = M.r.c[5]; if (type !== 'كتابة') return { ok: false, msg: 'الخانة دي مقفولة' };
+    var f = Object.assign({}, (p.aly || {}).fields || {}); f[n] = v; eMergeP_(path, { 'aly.fields': f }); out = job('desc');
+  } else if (e.tab === 'chr_seo') {
+    if (/إنشاء ملف السيو/.test(h)) out = v === 'TRUE' ? job('files', 'seo') : 'ok';
+    else if (/تم النهائي/.test(h)) out = v === 'TRUE' ? job('final') : 'ok';
+    else if (/^✏️ الحالة/.test(h)) { if (/جاهز لمراجعة/.test(v)) out = job('chr_ready'); else if (v === 'تم') out = job('final'); else eMergeP_(path, { 'chr.status': v }); }
+    else return { ok: false, msg: 'الخانة دي مقفولة' };
+  } else if (e.tab === 'chr_doc') {
+    var n2 = Number(M.r.c[1]);
+    if (n2 >= 1 && n2 <= 6) { var s = Object.assign({}, (p.chr || {}).seo || {}); s[String(n2)] = v; eMergeP_(path, { 'chr.seo': s }); out = job('seo'); }
+    else if (n2 === 23) out = job('hyper', v);
+    else return { ok: false, msg: 'الخانة دي مقفولة' };
+  } else if (e.tab === 'abd_seo') {
+    if (/مراجعتك/.test(h)) out = job('seo_review', JSON.stringify({ review: v, note: (p.abd || {}).noteDraft || (p.abd || {}).note || '' }));
+    else if (/ملاحظاتك/.test(h)) eMergeP_(path, { 'abd.noteDraft': v, 'abd.note': v });
+    else if (/تعديلك/.test(h)) { var k = V2_SEO_LBL.filter(function (x) { return x[0].test(h); })[0]; if (!k) return { ok: false, msg: 'الخانة مش معروفة' }; var ed = {}; ed['abd.edits.' + k[2]] = v; eMergeP_(path, ed); }
+    else return { ok: false, msg: 'الخانة دي مقفولة' };
+  } else if (e.tab === 'din_prod') {
+    var d = p.din || {}, val = { exists: d.exists || '', link: d.link || '', rating: d.rating || '', status: d.status || '' };
+    if (/موجود على المتجر/.test(h)) val.exists = v; else if (/رابط المنتج/.test(h)) val.link = v; else if (/التقييم/.test(h)) val.rating = v; else if (/الحالة/.test(h)) val.status = v; else return { ok: false, msg: 'الخانة دي مقفولة' };
+    out = job('din', JSON.stringify(val));
+  } else if (e.tab === 'ahm_prod') {
+    if (/اعمل فولدر/.test(h)) out = v === 'TRUE' ? job('files', 'pic') : 'ok';
+    else if (/عدد الصور/.test(h)) out = job('ahm', JSON.stringify({ count: v }));
+    else if (/الحالة/.test(h)) out = job('ahm', JSON.stringify({ status: v }));
+    else return { ok: false, msg: 'الخانة دي مقفولة' };
+  }
+  return { ok: eV2Ok_(out), msg: eV2Ok_(out) ? '' : String(out), sku: sku };
+}
+/** 🧹 كل تعديلات v2_edits المستنية ← تتطبق ← المرايات تتحدث مرة واحدة */
+function eV2DrainEdits_() {
+  var list = v2ListIds_('v2_edits').filter(function (x) { return x.status === 'pending'; }).sort(function (a, b) { return String(a.at || '').localeCompare(String(b.at || '')); });
+  if (!list.length) return [];
+  var res = [];
+  list.forEach(function (e) {
+    var r; try { r = eV2ApplyEdit_(e); } catch (err) { r = { ok: false, msg: String(err && err.message || err).slice(0, 200) }; }
+    eMergeP_('v2_edits/' + e._id, { status: r.ok ? 'applied' : 'error', msg: r.msg || '', doneAt: new Date().toISOString() });
+    res.push({ id: e._id, tab: e.tab, ok: r.ok, msg: r.msg });
+  });
+  eV2MirrorsQuick();
+  return res;
+}
+/** المرايات بسرعة (من غير قراية ملفات) */
+function eV2MirrorsQuick() {
+  var PL = v2List_('v2_products').sort(function (a, b) { return String(a.sku).localeCompare(String(b.sku)); }), Q = {};
+  v2List_('v2_requests').forEach(function (q) { Q[q.code] = q; });
+  var old = eGet_('board/products'); old = old ? JSON.parse(old.json) : null;
+  eV2Board_(PL, Q, old);
+  eV2ProdTab_('aly_prod', 'aly', PL, Q, eV2CellAly_); eV2ProdTab_('chr_seo', 'chr', PL, Q, eV2CellChr_); eV2ProdTab_('abd_seo', 'abd', PL, Q, eV2CellAbd_);
+  eV2ProdTab_('din_prod', 'din', PL, Q, eV2CellDin_); eV2ProdTab_('ahm_prod', 'ahm', PL, Q, eV2CellAhm_);
+  eV2DocTabs_(PL, Q);
+}

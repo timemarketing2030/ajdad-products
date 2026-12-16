@@ -117,7 +117,7 @@ function doPost(e) {
     var b = JSON.parse((e && e.postData && e.postData.contents) || '{}'), who = eV2Who_(b.t);
     var lock = LockService.getScriptLock();
     if (!lock.tryLock(28000)) out = { ok: false, busy: true };
-    else { try { out = { ok: true, done: eV2Drain_(b.sku || '', who) }; } finally { lock.releaseLock(); } }
+    else { try { var dj = eV2Drain_(b.sku || '', who), de = eV2DrainEdits_(); if (dj.length && !de.length) eV2MirrorsQuick(); out = { ok: true, done: dj, edits: de }; } finally { lock.releaseLock(); } }
   } catch (err) { out = { ok: false, err: String(err && err.message || err).slice(0, 200) }; }
   out.ms = Date.now() - t0;
   return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
@@ -139,7 +139,7 @@ function eV2TestDelAuth() {
 }
 function eV2Tick() {
   var lock = LockService.getScriptLock(); if (!lock.tryLock(1000)) return;
-  try { var r = eV2Drain_('', null); if (r.length) console.log(JSON.stringify(r).slice(0, 2000)); } finally { lock.releaseLock(); }
+  try { var r = eV2Drain_('', null).concat(eV2DrainEdits_()); if (r.length) console.log(JSON.stringify(r).slice(0, 2000)); } finally { lock.releaseLock(); }
 }
 function eV2InstallTick() {
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'eV2Tick') ScriptApp.deleteTrigger(t); });

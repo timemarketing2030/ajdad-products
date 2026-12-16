@@ -42,8 +42,8 @@ function eV2DescToSeo(sku, force) {
   chr.descDoc = doc.getId(); chr.descChanged = changed ? new Date().toISOString() : '';
   if (chr.doc) { try { var sd = DocumentApp.openById(chr.doc), bx = C.boxAfter_(sd.getBody(), C.DESC_KEY);
     if (bx) { bx.getCell(0, 0).editAsText().setText('✅ الوصف وصل في ملف لوحده — من التطبيق. هيبري الكلمات هناك.'); sd.saveAndClose(); } } catch (e) {} }
-  chr.links = C.hyperLinks_(chr.descDoc).links.map(function (l) { return { s: l.s, e: l.e, w: l.w, u: l.u }; });
-  eMergeP_(path, { 'chr.descDoc': chr.descDoc, 'chr.descChanged': chr.descChanged, 'chr.links': chr.links, engineAt: new Date().toISOString() });
+  var HL = C.hyperLinks_(chr.descDoc); chr.descText = HL.full; chr.links = HL.links.map(function (l) { return { s: l.s, e: l.e, w: l.w, u: l.u }; });
+  eMergeP_(path, { 'chr.descDoc': chr.descDoc, 'chr.descChanged': chr.descChanged, 'chr.links': chr.links, 'chr.descText': chr.descText, engineAt: new Date().toISOString() });
   return changed ? 'updated' : 'ok';
 }
 /** 🔗 هيبرة (val زي ما التطبيق بيبعتها: «الكلمة = الرابط» أو JSON) */
@@ -51,8 +51,8 @@ function eV2Hyper(sku, val) {
   var path = 'v2_products/' + encodeURIComponent(sku), p = v2Doc_(path), C = LegacyChr(); eV2Guard_(p, sku); var chr = p.chr || {};
   if (!chr.descDoc) return 'الوصف لسه موصلش من عليا';
   var e = C.hyperApply_(chr.descDoc, val);
-  chr.links = C.hyperLinks_(chr.descDoc).links.map(function (l) { return { s: l.s, e: l.e, w: l.w, u: l.u }; });
-  eMergeP_(path, { 'chr.links': chr.links, engineAt: new Date().toISOString() });
+  var HL = C.hyperLinks_(chr.descDoc); chr.descText = HL.full; chr.links = HL.links.map(function (l) { return { s: l.s, e: l.e, w: l.w, u: l.u }; });
+  eMergeP_(path, { 'chr.links': chr.links, 'chr.descText': chr.descText, 'chr.descChanged': '', engineAt: new Date().toISOString() });
   return e || '';
 }
 /** 📋 الملف النهائي — نفس buildFinal_ بالظبط بس البيانات من v2 */
