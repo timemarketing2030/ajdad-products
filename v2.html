@@ -35,6 +35,13 @@
 <main>
   <div id="login" class="card hide"><h2>ادخل بحساب الأدمن</h2><button id="gin">الدخول بجوجل</button><div id="lerr" class="msg hide"></div></div>
   <div id="app" class="hide">
+    <div class="card" id="cTeam">
+      <h2>👥 دورك — شوف الشغل بعين كل واحد</h2>
+      <div class="row"><label style="margin:0">اعرض كـ:</label><select id="role" style="width:auto">
+        <option value="abuali">أبو علي</option><option value="abdullah">عبدالله</option><option value="christina">كرستينا</option>
+        <option value="aliaa">عليا</option><option value="rehab">رحاب</option><option value="designer">أحمد</option></select></div>
+      <div id="team"></div>
+    </div>
     <div class="card" id="cAbu">
       <h2>💰 أبو علي — الطلبات والتسعير</h2>
       <div class="row"><label style="margin:0">الطلب:</label><select id="rq" style="width:auto"></select><button class="alt" id="bNewReq">📥 طلب جديد</button></div>
@@ -204,6 +211,72 @@ $('#bNpSave').onclick = async () => {
   if (!v.name) return log('⚠️ اكتب اسم المنتج');
   await job('prod_new', JSON.stringify(v), { sku: '' }); $('#npBox').querySelectorAll('input').forEach(i => i.value = '');
 };
+
+/* ---- 👥 دورك (نفس معادلات الشيت، محسوبة من v2) ---- */
+function pTurn(role, p) {
+  const q = REQS[p.req] || {}, a = p.aly || {}, c = p.chr || {}, b = p.abd || {}, d = p.din || {}, h = p.ahm || {}, qc = q.chr || {};
+  if (role === 'abuali') return (p.missing || []).length ? '⚠️ كمّل: ' + p.missing.join('، ') : !p.stage ? '🚀 دورك: نزّله للفريق' : (c.finalDoc && !p.approve) ? '✅ دورك: اعتمد' : '';
+  if (role === 'aliaa') return !p.stage ? '' : a.status === 'تم' ? '' : !a.doc ? '⏳ الملفات بتتعمل' : !(qc.kws || []).length ? '⏳ مستني الكلمات من كرستينا' : '📝 دورك: الوصف';
+  if (role === 'christina') {
+    if (p.approve || c.final || !p.stage) return '';
+    if (c.descChanged && !(c.links || []).length) return '🔁 الوصف اتعدّل — راجعيه وحطي اللينكات تاني';
+    if (b.review === 'مطلوب تعديل' && c.status !== 'جاهز لمراجعة عبدالله') return '✏️ دورك: تعديلات عبدالله';
+    if (c.status === 'جاهز لمراجعة عبدالله') return b.review === 'موافق' ? ((c.links || []).length ? '📋 دورك: تم النهائي' : '🔗 دورك: هيبري الوصف') : '⏳ عند عبدالله';
+    return c.descDoc ? '🔎 دورك: السيو' : '🔎 دورك: السيو (الوصف لسه عند عليا)';
+  }
+  if (role === 'abdullah') return c.status === 'جاهز لمراجعة عبدالله' && !b.review ? '👀 دورك: راجع السيو' : '';
+  if (role === 'rehab') return p.approve === 'معتمد' && !d.exists ? '🛒 دورك: موجود على المتجر؟' : '';
+  if (role === 'designer') return p.stage && h.status !== 'تم' ? '📸 دورك: الصور' : '';
+  return '';
+}
+function qTurn(role, q) {
+  const ab = (q.abd || {}).status === 'تم', ch = (q.chr || {}).status === 'تم';
+  if (role === 'abdullah') return ab ? '' : '🔍 دورك: الاقتراحات';
+  if (role === 'christina') return ch ? '' : '🏁 دورك: المنافسين والكلمات';
+  if (role === 'abuali') return !ab ? '⏳ مستني عبدالله' : !ch ? '⏳ مستني كرستينا' : ((q.items || []).length ? '📥 دورك: كمّل التسعير' : '');
+  return '';
+}
+function renderTeam(force) {
+  if (!force && document.activeElement && $('#team').contains(document.activeElement) && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;   // متمسحش اللي بيتكتب
+  const role = $('#role').value, out = [];
+  Object.values(REQS).sort((a, b) => a.code.localeCompare(b.code)).forEach(q => {
+    const t = qTurn(role, q); if (!t) return;
+    let ui = '';
+    if (role === 'abdullah') ui = `<label>الاقتراحات — كل سطر: العرض | اللينك | الاسم المقترح</label><textarea data-abdi="${esc(q.code)}" rows="3">${esc(((q.abd || {}).items || []).map(x => [x.o, x.l, x.n].join(' | ')).join('\n'))}</textarea>
+<label>ملاحظات على الوصف</label><textarea data-abdn="${esc(q.code)}">${esc((q.abd || {}).noteDesc || '')}</textarea><button data-abds="${esc(q.code)}">💾 احفظ</button><button class="alt" data-abdd="${esc(q.code)}">✅ تم</button>`;
+    if (role === 'christina') ui = `<label>المنافسين — لينك في كل سطر</label><textarea data-chc="${esc(q.code)}" rows="2">${esc(((q.chr || {}).comps || []).join('\n'))}</textarea>
+<label>الكلمات — كل سطر: الكلمة — النوع — النية</label><textarea data-chk="${esc(q.code)}" rows="3">${esc(((q.chr || {}).kws || []).map(k => [k.w, k.type, k.intent].filter(Boolean).join(' — ')).join('\n'))}</textarea><button data-chs="${esc(q.code)}">💾 احفظ</button><button class="alt" data-chd="${esc(q.code)}">✅ تم</button>`;
+    out.push(`<div class="card"><div class="row"><b>${esc(q.code)}</b> ${esc(q.name)} <span class="pill">${esc(t)}</span></div>${ui}</div>`);
+  });
+  Object.values(PRODS).sort((a, b) => a.sku.localeCompare(b.sku)).forEach(p => {
+    const t = pTurn(role, p); if (!t) return;
+    const s = esc(p.sku), c = p.chr || {}, b = p.abd || {}, d = p.din || {}, h = p.ahm || {};
+    let ui = '';
+    if (role === 'abdullah') ui = `<div class="lock">${esc(Object.values(c.seo || {}).join('\n— ').slice(0, 600))}</div><select data-rv="${s}" style="width:auto"><option>موافق</option><option>مطلوب تعديل</option></select><input type="text" data-rvn="${s}" placeholder="ملاحظاتك لكرستينا" style="width:60%"><button data-rvs="${s}">ابعت المراجعة</button>`;
+    if (role === 'christina' && /السيو|تعديلات/.test(t)) ui = (b.note ? `<div class="msg">ملاحظات عبدالله: ${esc(b.note)}</div>` : '') + `<button data-rdy="${s}">👀 جاهز لمراجعة عبدالله</button> <span class="hint">(الخانات نفسها في كارت «السيو» تحت)</span>`;
+    if (role === 'rehab') ui = `<select data-dx="${s}" style="width:auto"><option value="">موجود على المتجر؟</option><option>نعم</option><option>لا</option></select><input type="text" data-dl="${s}" placeholder="لينك المنتج (لو موجود)" value="${esc(d.link || '')}" style="width:50%"><input type="text" data-dr="${s}" placeholder="التقييم" style="width:80px" value="${esc(d.rating || '')}"><button data-ds="${s}">احفظ</button>`;
+    if (role === 'designer') ui = `<input type="text" data-hc="${s}" placeholder="عدد الصور" style="width:100px" value="${esc(h.count ?? '')}"><button data-hs="${s}">احفظ</button><button class="alt" data-hd="${s}">✅ تم</button>`;
+    const em = Object.entries(p.engineMsg || {}).filter(([k, v]) => v && ['chr_ready', 'seo_review', 'din', 'ahm'].includes(k)).map(([k, v]) => `<div class="msg">${esc(v)}</div>`).join('');
+    out.push(`<div class="card"><div class="row"><b>${s}</b> ${esc(p.pname || p.name)} <span class="pill">${esc(t)}</span></div>${ui}${em}</div>`);
+  });
+  $('#team').innerHTML = out.join('') || '<div class="hint">مفيش حاجة عليه دلوقتي ✨</div>';
+  const T = $('#team'), v = (sel) => T.querySelector(sel);
+  T.querySelectorAll('[data-abds]').forEach(b => b.onclick = () => { const c = b.dataset.abds;
+    const items = v(`[data-abdi="${CSS.escape(c)}"]`).value.split('\n').map(l => l.split('|').map(x => x.trim())).filter(x => x.join('')).map(x => ({ o: x[0] || '', l: x[1] || '', n: x[2] || '' }));
+    job('abd_items', JSON.stringify({ req: c, items, noteDesc: v(`[data-abdn="${CSS.escape(c)}"]`).value }), { sku: '', req: c }); });
+  T.querySelectorAll('[data-abdd]').forEach(b => b.onclick = () => job('abd_done', JSON.stringify({ req: b.dataset.abdd }), { sku: '', req: b.dataset.abdd }));
+  T.querySelectorAll('[data-chs]').forEach(b => b.onclick = () => { const c = b.dataset.chs;
+    const comps = v(`[data-chc="${CSS.escape(c)}"]`).value.split('\n').map(x => x.trim()).filter(Boolean);
+    const kws = v(`[data-chk="${CSS.escape(c)}"]`).value.split('\n').map(l => l.split(/\s+[—-]\s+/).map(x => x.trim())).filter(x => x[0]).map(x => ({ w: x[0], type: x[1] || '', intent: x[2] || '' }));
+    job('chr_reqs', JSON.stringify({ req: c, comps, kws }), { sku: '', req: c }); });
+  T.querySelectorAll('[data-chd]').forEach(b => b.onclick = () => job('chr_done', JSON.stringify({ req: b.dataset.chd }), { sku: '', req: b.dataset.chd }));
+  T.querySelectorAll('[data-rdy]').forEach(b => b.onclick = () => job('chr_ready', '', { sku: b.dataset.rdy }));
+  T.querySelectorAll('[data-rvs]').forEach(b => b.onclick = () => { const s = b.dataset.rvs; job('seo_review', JSON.stringify({ review: v(`[data-rv="${CSS.escape(s)}"]`).value, note: v(`[data-rvn="${CSS.escape(s)}"]`).value }), { sku: s }); });
+  T.querySelectorAll('[data-ds]').forEach(b => b.onclick = () => { const s = b.dataset.ds; job('din', JSON.stringify({ exists: v(`[data-dx="${CSS.escape(s)}"]`).value, link: v(`[data-dl="${CSS.escape(s)}"]`).value, rating: v(`[data-dr="${CSS.escape(s)}"]`).value }), { sku: s }); });
+  T.querySelectorAll('[data-hs]').forEach(b => b.onclick = () => { const s = b.dataset.hs; job('ahm', JSON.stringify({ count: v(`[data-hc="${CSS.escape(s)}"]`).value }), { sku: s }); });
+  T.querySelectorAll('[data-hd]').forEach(b => b.onclick = () => { const s = b.dataset.hd; job('ahm', JSON.stringify({ count: v(`[data-hc="${CSS.escape(s)}"]`).value, status: 'تم' }), { sku: s }); });
+}
+$('#role').onchange = () => renderTeam(true);
 /* ---- الأزرار ---- */
 $('#bFiles').onclick = () => job('files');
 $('#bAlySave').onclick = async () => {
@@ -236,14 +309,14 @@ onAuthStateChanged(auth, async u => {
     const list = Object.keys(PRODS).sort(), cur = $('#pick').value;
     $('#pick').innerHTML = list.map(s => `<option>${esc(s)}</option>`).join('');
     if (list.includes(cur)) $('#pick').value = cur; else if (list.length) { $('#pick').value = list[0]; open(list[0]); }
-    renderAbu();
+    renderAbu(); renderTeam();
   }, fail);
   onSnapshot(query(collection(db, 'v2_requests'), where('test', '==', true)), qs => {
     REQS = {}; qs.docs.forEach(d => REQS[d.id] = d.data());
     const list = Object.keys(REQS).sort(), cur = $('#rq').value || WANT_RQ;
     $('#rq').innerHTML = list.map(c => `<option value="${esc(c)}">${esc(c + ' — ' + REQS[c].name)}</option>`).join('');
     if (list.includes(cur)) $('#rq').value = cur;
-    renderAbu();
+    renderAbu(); renderTeam();
   }, fail);
 });
 </script>
