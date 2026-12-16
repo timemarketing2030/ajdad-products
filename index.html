@@ -339,6 +339,21 @@ const NAMES = { owner: 'أبو فهد (المالك)', abuali: 'أبو علي', 
 const BOSS = r => ['manager', 'owner', 'admin'].includes(r);
 
 let me = null, data = null, updated = '', tab = 'mine', viewAs = '', unsub = null;
+/* 🧪 وضع النظام الجديد (v2) — للأدمن بس: بيقرا من tabs_v2/board_v2، والتعديلات بتروح v2_edits وبتصحّي المحرك على طول. الفريق مش بيتأثر */
+const V2WANT = (() => { try { return localStorage.getItem('v2mode') === '1'; } catch (e) { return false; } })();
+let V2ON = false, v2PokeT = null, v2Busy = false;
+const V2DOOR = 'https://script.google.com/macros/s/AKfycbwtkHToqu3V3H6WzpXujqfhuBYFt06aOc8rc569IW9YL49EywrC_0GHtsz_4pKOqTvTzQ/exec';
+const EDC = () => V2ON ? 'v2_edits' : 'edits';
+function v2Poke() {
+  if (!V2ON) return; clearTimeout(v2PokeT);
+  v2PokeT = setTimeout(async () => {
+    if (v2Busy) { v2Poke(); return; } v2Busy = true;
+    try { const t = await auth.currentUser.getIdToken(); for (let i = 0; i < 5; i++) { const r = await fetch(V2DOOR, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ t, sku: '' }) }).then(x => x.json()); if (!r.busy) break; await new Promise(x => setTimeout(x, 3000 * (i + 1))); } }
+    catch (e) { console.warn('v2 poke', e); }
+    v2Busy = false;
+  }, 250);
+}
+function v2Add(d) { const pr = addDoc(collection(db, EDC()), d); if (V2ON) pr.then(() => v2Poke(), () => {}); return pr; }
 let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
@@ -776,7 +791,7 @@ function bindOrder() {
   const x = $('#ordX'); if (x) x.onclick = () => { ordUi.sku = ''; render(); };
   const sv = $('#ordSave'); if (sv) sv.onclick = async () => {
     sv.disabled = true; const sku = ordUi.sku, ids = ordUi.ids.slice();
-    try { await addDoc(collection(db, 'edits'), { tab: 'view', row: 0, col: 0, old: '', value: JSON.stringify({ sku, kind: 'order', ids }), sig: '[]', by: me.email, at: new Date().toISOString(), status: 'pending' }); ordPend[sku] = { t: Date.now(), at: new Date().toISOString() }; ordUi.sku = ''; toast('⏳ الترتيب بيتسجل في فولدر الصور…'); }
+    try { await v2Add({ tab: 'view', row: 0, col: 0, old: '', value: JSON.stringify({ sku, kind: 'order', ids }), sig: '[]', by: me.email, at: new Date().toISOString(), status: 'pending' }); ordPend[sku] = { t: Date.now(), at: new Date().toISOString() }; ordUi.sku = ''; toast('⏳ الترتيب بيتسجل في فولدر الصور…'); }
     catch (e) { sv.disabled = false; toast('مقدرتش أحفظ: ' + (e.code || e.message)); }
     render();
   };
@@ -787,7 +802,7 @@ function watchView(id) {
 }
 async function askView(sku, kind) {
   const k = sku + '|' + kind; if (viewAsked[k] && Date.now() - viewAsked[k] < 120000) return; viewAsked[k] = Date.now();
-  try { await addDoc(collection(db, 'edits'), { tab: 'view', row: 0, col: 0, old: '', value: JSON.stringify({ sku, kind }), sig: '[]', by: me.email, at: new Date().toISOString(), status: 'pending' }); } catch (e) {}
+  try { await v2Add({ tab: 'view', row: 0, col: 0, old: '', value: JSON.stringify({ sku, kind }), sig: '[]', by: me.email, at: new Date().toISOString(), status: 'pending' }); } catch (e) {}
 }
 function viewFile() {
   const [, k, sku] = tab.split(':'), p = (data.products || []).find(x => x.sku === sku) || { links: {} }, f = VF[k] || VF.desc, url = p.links[f[1]];
@@ -992,7 +1007,7 @@ function sheetTabsFor(role) {
 }
 function watchSheet(key) {
   if (sheetSubs[key]) return;
-  sheetSubs[key] = onSnapshot(doc(db, 'tabs', key), s => {
+  sheetSubs[key] = onSnapshot(doc(db, V2ON ? 'tabs_v2' : 'tabs', key), s => {
     if (/^(aly|chr)_doc$/.test(key)) { docWait = 0; setTimeout(flushDocQ, 50); }
     if (!s.exists()) return;
     try { sheets[key] = JSON.parse(s.data().json); sheets[key].key = key; sheets[key].updated = s.data().updated; } catch (e) { return; }
@@ -1177,13 +1192,13 @@ async function saveEdit(key, row, i, old, value, extra) {
   if (extra) try { const M = JSON.parse(localStorage.getItem('editPos') || '{}'), now = Date.now(); Object.keys(M).forEach(k => { if (now - M[k].t > 6 * 3600e3) delete M[k]; }); M[key + '|' + at] = { ...extra, t: now }; localStorage.setItem('editPos', JSON.stringify(M)); } catch (e) {}   /* 🩹 مكان الخانة (على الجهاز) */
   paintSheet();
   try {
-    await addDoc(collection(db, 'edits'), { tab: key, row: row.r, col: t.colIdx[i], old: String(old), value: String(value), sig: JSON.stringify(sig), by: me.email, at, status: 'pending' });
+    await v2Add({ tab: key, row: row.r, col: t.colIdx[i], old: String(old), value: String(value), sig: JSON.stringify(sig), by: me.email, at, status: 'pending' });
   } catch (e) { myEdits[ek] = { value, status: 'error', msg: 'مقدرتش أبعت التعديل: ' + (e.code || e.message) }; paintSheet(); }
 }
 function watchMyEdits() {
   if (unsubEdits) unsubEdits();
   const since = Date.now() - 6 * 3600e3;
-  unsubEdits = onSnapshot(query(collection(db, 'edits'), where('by', '==', me.email)), s => {
+  unsubEdits = onSnapshot(query(collection(db, EDC()), where('by', '==', me.email)), s => {
     const m = {};
     appSyncErr = s.docs.map(d => d.data()).filter(d => d.old === APPW && d.tab === 'abu_price' || d.old === APPW && d.tab === 'abu_reqs').filter(d => /conflict|error/.test(d.status) && Date.now() - Date.parse(d.at) < 3 * 3600e3);
     { const W = {}; s.docs.map(d => d.data()).filter(d => d.old === APPW && /^(chr|abd)_reqs$/.test(d.tab) && Number(d.row) === 0).forEach(d => { let c = ''; try { c = JSON.parse(d.sig || '[]')[0] || ''; } catch (e) {} const k = d.tab + '|' + c; if (!W[k] || W[k].at < d.at) W[k] = { status: d.status, msg: d.msg || '', at: d.at }; }); appWorkSt = W; }
@@ -1694,17 +1709,17 @@ function bindNewReq() {
         try {
           await setDoc(doc(db, 'products', id), { app: { kind: 'item', req: x.code, f, sheetName: f.name, by: me.email, at: new Date().toISOString() }, updatedBy: me.email }, { merge: true });
           toast('✓ المنتج اتضاف للطلب'); render();
-          await addDoc(collection(db, 'edits'), { tab: 'abu_price', row: 0, col: 0, old: APPW, value, sig: '[]', by: me.email, at: new Date().toISOString(), status: 'pending' });
+          await v2Add({ tab: 'abu_price', row: 0, col: 0, old: APPW, value, sig: '[]', by: me.email, at: new Date().toISOString(), status: 'pending' });
         } catch (e) {   /* 🛟 البرنامج مقبلش ← المنتج يروح بالطريق القديم */
           console.warn('npSave app', e); myEdits['abu_price|0|0'] = { value, status: 'pending' };
-          try { await addDoc(collection(db, 'edits'), { tab: 'abu_price', row: 0, col: 0, old: '', value, sig: '[]', by: me.email, at: new Date().toISOString(), status: 'pending' }); toast('✓ المنتج اتبعت (بالطريق القديم)'); } catch (e2) { toast('⚠️ مقدرتش أضيف المنتج: ' + (e2.code || e2.message)); }
+          try { await v2Add({ tab: 'abu_price', row: 0, col: 0, old: '', value, sig: '[]', by: me.email, at: new Date().toISOString(), status: 'pending' }); toast('✓ المنتج اتبعت (بالطريق القديم)'); } catch (e2) { toast('⚠️ مقدرتش أضيف المنتج: ' + (e2.code || e2.message)); }
         }
         render(); return;
       }
       myEdits['abu_price|0|0'] = { value, status: 'pending' };
       npPend.push({ code: np.code, name: np.name.trim(), weight: String(np.weight || '').trim(), at: Date.now() });
       Object.assign(np, { open: false, name: '', weight: '', cost: '', before: '', after: '', top: '', heart: '', base: '' }); render();
-      try { await addDoc(collection(db, 'edits'), { tab: 'abu_price', row: 0, col: 0, old: '', value, sig: '[]', by: me.email, at: new Date().toISOString(), status: 'pending' }); }
+      try { await v2Add({ tab: 'abu_price', row: 0, col: 0, old: '', value, sig: '[]', by: me.email, at: new Date().toISOString(), status: 'pending' }); }
       catch (e) { myEdits['abu_price|0|0'] = { value, status: 'error', msg: 'مقدرتش أبعت المنتج: ' + (e.code || e.message) }; render(); }
     };
   }
@@ -1727,16 +1742,16 @@ function bindNewReq() {
         const code = await newReqCode();
         await setDoc(doc(db, 'requests', code), { app: { kind: 'req', name: nm, main: main || '', sub: sub || '', sub2: sub2 || '', notes: nt, by: me.email, at: new Date().toISOString() }, updatedBy: me.email }, { merge: true });
         toast('✓ الطلب اتسجل ' + code); render();
-        await addDoc(collection(db, 'edits'), { tab: 'abu_reqs', row: 0, col: 0, old: APPW, value: JSON.stringify({ code, name: nm, main: main || '', sub: sub || '', sub2: sub2 || '', notes: nt }), sig: '[]', by: me.email, at: new Date().toISOString(), status: 'pending' });
+        await v2Add({ tab: 'abu_reqs', row: 0, col: 0, old: APPW, value: JSON.stringify({ code, name: nm, main: main || '', sub: sub || '', sub2: sub2 || '', notes: nt }), sig: '[]', by: me.email, at: new Date().toISOString(), status: 'pending' });
       } catch (e) {   /* 🛟 البرنامج مقبلش ← الطلب يروح بالطريق القديم */
         console.warn('nrSave app', e); myEdits['abu_reqs|0|0'] = { value, status: 'pending' };
-        try { await addDoc(collection(db, 'edits'), { tab: 'abu_reqs', row: 0, col: 0, old: '', value, sig: '[]', by: me.email, at: new Date().toISOString(), status: 'pending' }); toast('✓ الطلب اتبعت (بالطريق القديم)'); } catch (e2) { toast('⚠️ مقدرتش أسجل الطلب: ' + (e2.code || e2.message)); }
+        try { await v2Add({ tab: 'abu_reqs', row: 0, col: 0, old: '', value, sig: '[]', by: me.email, at: new Date().toISOString(), status: 'pending' }); toast('✓ الطلب اتبعت (بالطريق القديم)'); } catch (e2) { toast('⚠️ مقدرتش أسجل الطلب: ' + (e2.code || e2.message)); }
       }
       return;
     }
     myEdits['abu_reqs|0|0'] = { value, status: 'pending' };
     nr.open = false; nr.name = nr.notes = ''; render();
-    try { await addDoc(collection(db, 'edits'), { tab: 'abu_reqs', row: 0, col: 0, old: '', value, sig: '[]', by: me.email, at: new Date().toISOString(), status: 'pending' }); }
+    try { await v2Add({ tab: 'abu_reqs', row: 0, col: 0, old: '', value, sig: '[]', by: me.email, at: new Date().toISOString(), status: 'pending' }); }
     catch (e) { myEdits['abu_reqs|0|0'] = { value, status: 'error', msg: 'مقدرتش أبعت الطلب: ' + (e.code || e.message) }; render(); }
   };
 }
@@ -1751,7 +1766,7 @@ const AF = { name: /^✏️ اسم المنتج/, weight: /^✏️ الوزن/, 
 function watchApp() {
   unsubApp.forEach(u => { try { u(); } catch (e) {} }); unsubApp = [];
   const rr = () => { if (tab === 'mine' || tab === 'team' || tab === 'progress') render(); };
-  unsubApp.push(onSnapshot(doc(db, 'board', 'mode'), s => { const was = JSON.stringify(APPM); const m = s.exists() ? s.data() : {}; ['abu', 'chr', 'abd', 'doc', 'sku', 'st'].forEach(k => { APPM[k] = m[k] === 'app' || (m[k] === 'test' && (m.testers || []).includes(me.email)); }); /* test = إسلام بس (تجربة قبل القلب) */ if (was !== JSON.stringify(APPM)) rr(); }, () => {}));
+  unsubApp.push(onSnapshot(doc(db, 'board', 'mode'), s => { const was = JSON.stringify(APPM); const m = s.exists() ? s.data() : {}; ['abu', 'chr', 'abd', 'doc', 'sku', 'st'].forEach(k => { APPM[k] = m[k] === 'app' || (m[k] === 'test' && (m.testers || []).includes(me.email)); }); if (V2ON) Object.keys(APPM).forEach(k => { APPM[k] = false; }); /* test = إسلام بس (تجربة قبل القلب) • وضع v2: كل الشغل من المرايات الجديدة */ if (was !== JSON.stringify(APPM)) rr(); }, () => {}));
   /* ⚡ المرحلة 7 (board/mode.st): «تم» والحالات بتاعة المنتج بتتحفظ في products/s_<SKU> على طول ← الكارت يمشي عند الكل في ثانية، والشيت وراها */
   unsubApp.push(onSnapshot(query(collection(db, 'products'), where('app.kind', '==', 'st')), s => { const m = {}; s.docs.forEach(d => { const x = d.data().app || {}; if (x.sku) m[x.sku] = x.v || {}; }); stOv = m; rr(); if (tab === 'approve' && !apvEdit && !document.querySelector('[data-apn]:focus')) { const y = scrollY; render(); scrollTo(0, y); } }, e => console.warn('st', e)));
   unsubApp.push(onSnapshot(query(collection(db, 'products'), where('app.kind', '==', 'item')), s => { const m = {}; s.docs.forEach(d => { m[d.id] = { id: d.id, ...(d.data().app || {}) }; }); appItems = m; rr(); }, e => console.warn('items', e)));
@@ -1802,7 +1817,7 @@ async function workSave(w, value) {
   catch (e) { console.warn('workSave', e); okDb = false; }   /* 🛟 البرنامج مقبلش ← الشيت لسه هيتكتب (التعديل تحت) فمفيش حاجة بتضيع */
   toast(!okDb ? '✓ اتبعت للشيت (بياخد دقيقة)' : w.k === 'done' ? (w.who === 'chr' ? '✓ اتقفل — بيتأكد في الشيت' : '✓ اتقفل — نزل لأبو علي') : many.length > 1 ? '✓ اتحفظ ' + many.length + (w.k === 'comp' ? ' منافس' : ' كلمة') + ' مرة واحدة' : '✓ اتحفظ');
   const value2 = JSON.stringify({ w: w.who, code: w.code, comps: cur.comps || [], kws: cur.kws || [], d: cur.d, s: cur.s, done: !!cur.done, t: Date.now() });
-  try { await addDoc(collection(db, 'edits'), { tab: w.who === 'chr' ? 'chr_reqs' : 'abd_reqs', row: 0, col: 0, old: APPW, value: value2, sig: JSON.stringify([w.code]), by: me.email, at: new Date().toISOString(), status: 'pending' }); }
+  try { await v2Add({ tab: w.who === 'chr' ? 'chr_reqs' : 'abd_reqs', row: 0, col: 0, old: APPW, value: value2, sig: JSON.stringify([w.code]), by: me.email, at: new Date().toISOString(), status: 'pending' }); }
   catch (e) { appWorkSt[(w.who === 'chr' ? 'chr_reqs|' : 'abd_reqs|') + w.code] = { status: 'error', msg: 'مقدرتش أبعت للشيت (' + (e.code || e.message) + ') — جرب تاني', at: new Date().toISOString() }; toast('⚠️ مقدرتش أبعت للشيت — جرب تاني'); render(); }
 }
 /** 🏷️ SKU جديد لمنتج الطلب — نفس قاعدة الشيت: البادئة من تاب الأقسام (المسار بالظبط، أو أول فرعي تحته، وإلا Gen) + أكبر رقم + 1 — عداد واحد في requests/_sku (عمره ما يرجع لورا) */
@@ -1893,10 +1908,10 @@ async function appSave(key, row, i, value) {
   toast(del ? '✓ اتمسح' : '✓ اتحفظ'); render();
   if (!row.synth || del) {   // الشيت (الباك أب) — صف لسه متعملش هناك هيتعمل من طلب «منتج جديد» بالقيم الأخيرة
     const sig = sku ? [code, sku] : [code, '', nm];
-    try { await addDoc(collection(db, 'edits'), { tab: key, row: row.r > 0 ? row.r : 0, col: t.colIdx[i] ?? 0, old: APPW, value: wv, sig: JSON.stringify(sig), by: me.email, at: new Date().toISOString(), status: 'pending' }); } catch (e) {}
+    try { await v2Add({ tab: key, row: row.r > 0 ? row.r : 0, col: t.colIdx[i] ?? 0, old: APPW, value: wv, sig: JSON.stringify(sig), by: me.email, at: new Date().toISOString(), status: 'pending' }); } catch (e) {}
   } else {   // منتج لسه في الطابور: الخانة الجديدة تتبعت برضه (الشيت بيطبّقها بالترتيب بعد ما الصف يتعمل)
     const sig = [code, '', (cur && cur.f && cur.f.name) || nm];
-    try { await addDoc(collection(db, 'edits'), { tab: key, row: 0, col: t.colIdx[i] ?? 1, old: APPW, value: wv, sig: JSON.stringify(sig), by: me.email, at: new Date().toISOString(), status: 'pending' }); } catch (e) {}
+    try { await v2Add({ tab: key, row: 0, col: t.colIdx[i] ?? 1, old: APPW, value: wv, sig: JSON.stringify(sig), by: me.email, at: new Date().toISOString(), status: 'pending' }); } catch (e) {}
   }
   return true;
 }
@@ -1960,7 +1975,7 @@ async function enablePush(silent) {
     const token = await M.getToken(M.getMessaging(app), { vapidKey: VAPID, serviceWorkerRegistration: reg });
     if (!token) return;
     let old = ''; try { old = localStorage.getItem(pushKey()) || ''; } catch (e) {}
-    if (old !== token) await addDoc(collection(db, 'edits'), { tab: 'push', row: 0, col: 0, old: '', value: JSON.stringify({ token, ua: navigator.userAgent.slice(0, 120) }), sig: '[]', by: me.email, at: new Date().toISOString(), status: 'pending' });
+    if (old !== token) await v2Add({ tab: 'push', row: 0, col: 0, old: '', value: JSON.stringify({ token, ua: navigator.userAgent.slice(0, 120) }), sig: '[]', by: me.email, at: new Date().toISOString(), status: 'pending' });
     try { localStorage.setItem(pushKey(), token); } catch (e) {}
     if (!silent) toast('📲 الإشعارات اتفعّلت — هيوصلك تنبيه على الموبايل لما ييجي عليك شغل، حتى والتطبيق مقفول');
     M.onMessage(M.getMessaging(app), p => { const n = p.notification || {}; toast((n.title || '') + ' — ' + (n.body || '')); });
@@ -2013,7 +2028,7 @@ async function sgSave(code) {
       appWork[code] = Object.assign({}, appWork[code], { abd: cur }); render();
       setDoc(doc(db, 'requests', code), { work: true, abd: cur, updatedBy: me.email }, { merge: true }).catch(e => console.warn('sugg app', e));
     }
-    try { await addDoc(collection(db, 'edits'), { tab: 'abd_reqs', row: 0, col: 0, old: '', value, sig: JSON.stringify([code]), by: me.email, at: new Date().toISOString(), status: 'pending' }); }
+    try { await v2Add({ tab: 'abd_reqs', row: 0, col: 0, old: '', value, sig: JSON.stringify([code]), by: me.email, at: new Date().toISOString(), status: 'pending' }); }
     catch (e) { myEdits[k] = { value, status: 'error', msg: 'مقدرتش أبعت: ' + (e.code || e.message) }; sg[code] = Q; render(); }
   }
 }
@@ -2459,12 +2474,12 @@ async function noteSend(sku, name) {
   const ta = document.querySelector(`textarea[data-ntext="${CSS.escape(sku)}"]`), text = ta ? ta.value.trim() : '', to = [...(nSel[sku] || [])], key = sku; if (sku === '_') sku = '';
   if (!to.length) return toast('اختار مين الأول');
   if (!text) return toast('اكتب الملاحظة');
-  try { await addDoc(collection(db, 'edits'), { tab: 'note', row: 0, col: 0, old: '', value: JSON.stringify({ sku, name, to, text }), sig: '[]', by: me.email, at: new Date().toISOString(), status: 'pending' }); ta.value = ''; nSel[key] = new Set(); document.querySelectorAll(`[data-nto^="${CSS.escape(key)}|"]`).forEach(b => b.classList.remove('on')); toast('📨 اتبعتت — هتوصلهم إشعار خلال دقيقة'); }
+  try { await v2Add({ tab: 'note', row: 0, col: 0, old: '', value: JSON.stringify({ sku, name, to, text }), sig: '[]', by: me.email, at: new Date().toISOString(), status: 'pending' }); ta.value = ''; nSel[key] = new Set(); document.querySelectorAll(`[data-nto^="${CSS.escape(key)}|"]`).forEach(b => b.classList.remove('on')); toast('📨 اتبعتت — هتوصلهم إشعار خلال دقيقة'); }
   catch (e) { toast('مقدرتش أبعت: ' + (e.code || e.message)); }
 }
 async function noteAck(id, act) {
   if (nAckSent[id + act]) return; nAckSent[id + act] = 1;
-  try { await addDoc(collection(db, 'edits'), { tab: 'note_ack', row: 0, col: 0, old: '', value: JSON.stringify({ id, act }), sig: '[]', by: me.email, at: new Date().toISOString(), status: 'pending' }); }
+  try { await v2Add({ tab: 'note_ack', row: 0, col: 0, old: '', value: JSON.stringify({ id, act }), sig: '[]', by: me.email, at: new Date().toISOString(), status: 'pending' }); }
   catch (e) { delete nAckSent[id + act]; toast('مقدرتش أسجل: ' + (e.code || e.message)); }
 }
 function bindNotes(root) {
@@ -2652,7 +2667,7 @@ const estTag = s => s.st === 'w' ? '<span class="est w">⏳ بيتكتب في ا
 async function finSave(sku, k, i, old, v) {
   const value = JSON.stringify(i != null ? { sku, k, i, old, v } : { sku, k, v });
   myEdits[finKey(sku, k, i)] = { value, status: 'pending' }; apvEdit = null; render();
-  try { await addDoc(collection(db, 'edits'), { tab: 'abu_final', row: 0, col: 0, old: String(old || ''), value, sig: JSON.stringify([sku]), by: me.email, at: new Date().toISOString(), status: 'pending' }); }
+  try { await v2Add({ tab: 'abu_final', row: 0, col: 0, old: String(old || ''), value, sig: JSON.stringify([sku]), by: me.email, at: new Date().toISOString(), status: 'pending' }); }
   catch (e) { myEdits[finKey(sku, k, i)] = { value, status: 'error', msg: 'مقدرتش أبعت التعديل: ' + (e.code || e.message) }; render(); }
 }
 function viewApprove() {
@@ -2801,15 +2816,17 @@ onAuthStateChanged(auth, async u => {
     await signOut(auth); return;
   }
   me = { email, ...m.data() };
+  V2ON = V2WANT && me.role === 'admin';
   $('#login').classList.add('hide'); $('#app').classList.remove('hide');
-  $('#uname').textContent = me.name; $('#avatar').src = u.photoURL || ''; $('#avatar').classList.toggle('hide', !u.photoURL);
+  $('#uname').textContent = me.name + (V2ON ? ' • 🧪 النظام الجديد' : '');
+  if (me.role === 'admin' && !$('#v2tog')) { const b = document.createElement('button'); b.id = 'v2tog'; b.textContent = V2ON ? '↩️ رجّع النظام القديم' : '🧪 جرّب النظام الجديد'; b.style.cssText = 'margin:0 6px;font-size:12px;padding:4px 8px;border-radius:8px;border:1px solid #c9b8a0;background:' + (V2ON ? '#fde2e2' : '#efe6d8') + ';cursor:pointer'; b.onclick = () => { try { localStorage.setItem('v2mode', V2ON ? '0' : '1'); } catch (e) {} location.reload(); }; $('#uname').after(b); } $('#avatar').src = u.photoURL || ''; $('#avatar').classList.toggle('hide', !u.photoURL);
   tab = me.role === 'owner' ? 'progress' : BOSS(me.role) ? 'team' : 'mine';
   render();
   watchMyEdits();
   watchApp();
   if (unsubThumbs) { unsubThumbs(); unsubThumbs = null; }
   if (unsubIdx) unsubIdx();
-  unsubIdx = onSnapshot(doc(db, 'board', 'tabs'), s => { if (!s.exists()) return; try { tabIndex = JSON.parse(s.data().json); } catch (e) { return; } render(); });
+  unsubIdx = onSnapshot(doc(db, V2ON ? 'board_v2' : 'board', 'tabs'), s => { if (!s.exists()) return; try { tabIndex = JSON.parse(s.data().json); } catch (e) { return; } render(); });
   if (['admin', 'owner', 'manager'].includes(me.role)) watchLog();   /* ⚡ اللوج (~100KB) للإدارة بس — الباقي بيتحمّل لما يفتحوا سجل منتج */
   startBeat(); if (['admin', 'owner'].includes(me.role)) watchSeen();
   onSnapshot(doc(db, 'board', 'push'), s => { try { pushSt = s.exists() ? JSON.parse(s.data().json) : {}; } catch (e) {} if (tab === 'team') render(); }, () => {});
@@ -2819,7 +2836,7 @@ onAuthStateChanged(auth, async u => {
     render(); if (tab === 'prods') renderList();
   }, () => {});
   document.body.classList.add('stale'); setTimeout(() => document.body.classList.remove('stale'), 10000);   /* ⚡ النسخة اللي على الجهاز بتظهر على طول، والزراير بتشتغل أول ما الجديد يوصل (ثانية عادة) */
-  unsub = onSnapshot(doc(db, 'board', 'products'), { includeMetadataChanges: true }, s => {
+  unsub = onSnapshot(doc(db, V2ON ? 'board_v2' : 'board', 'products'), { includeMetadataChanges: true }, s => {
     if (!s.metadata.fromCache) document.body.classList.remove('stale');
     if (!s.exists()) return;
     const d = s.data();
