@@ -41,3 +41,10 @@ function eV2Backfill() {
     alyOk: out.filter(function (x) { return x.alyOk; }).length, chrOk: out.filter(function (x) { return x.chrOk; }).length, withLinks: out.filter(function (x) { return x.links; }).length }));
 }
 function eV2BackfillReset() { ePut_('board/v2_backfill', { done: [], errs: [], left: -1, at: new Date().toISOString() }); }
+
+/** 🩹 17/12: إرجاع خانات الوصف والسيو من الملفات (السحب الأخير اتقطع بحد Firebase ومسحها) — مرة واحدة قبل ما الفريق يتحوّل */
+function eV2BackfillNow() {
+  E_V2_LIVE = false;
+  try { if (!eGet_('board/v2_backfill_now')) { eV2BackfillReset(); ePut_('board/v2_backfill_now', { at: new Date().toISOString() }); } return eV2Backfill(); }
+  finally { E_V2_LIVE = true; }
+}
