@@ -360,7 +360,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null, unsubEdits2 = null, edDocs = { a: [], b: [] };   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '158';
+const APP_V = '159';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 /* ✍️ كلام بيتكتب في كارت (لسه محفظش) — ميتمسحش لما الصفحة تترسم تاني، والتحديث التلقائي للنسخة بيستنى */
@@ -1966,7 +1966,7 @@ function notifyCheck() {
 }
 /* 📲 إشعارات الموبايل (حتى والتطبيق مقفول): التوكن بيتبعت للبوابة كـ«تعديل» خاص — والبوابة هي اللي بتبعت الإشعار */
 const VAPID = 'BHZSaIv3SCJnKGthXExdp3aGuOZjEcxmZl8vzKc4ETZvg9C62Guqpc4DEQm5pDL7nUbLyiYe-WOsXV4Asy2p_E8';
-const pushKey = () => 'pushTok:' + (me && me.email);
+const pushKey = () => 'pushTok2:' + (me && me.email);   /* 17/12: كل جهاز يسجّل توكنه مرة كمان عشان المحرك الجديد يبعت الإشعارات */
 const pushOn = () => { try { return !!localStorage.getItem(pushKey()); } catch (e) { return false; } };
 async function enablePush(silent) {
   try {
