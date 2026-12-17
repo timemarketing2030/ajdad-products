@@ -119,7 +119,7 @@ function doPost(e) {
     var b = JSON.parse((e && e.postData && e.postData.contents) || '{}'), who = eV2Who_(b.t); eV2Tm_('who');
     var lock = LockService.getScriptLock();
     if (!lock.tryLock(28000)) out = { ok: false, busy: true };
-    else { try { eV2Tm_('lock'); var dj = eV2Drain_(b.sku || '', who); eV2Tm_('jobs'); var de = eV2DrainEdits_(dj.length ? { all: 1 } : null); if (dj.length && !de.length) eV2MirrorsQuick(); eV2Tm_('end'); out = { ok: true, done: dj, edits: de }; } finally { lock.releaseLock(); } }
+    else { try { eV2Tm_('lock'); var dj = eV2Drain_(b.sku || '', who); eV2Tm_('jobs'); var de = eV2DrainEdits_(dj.length ? { all: 1 } : null); if (dj.length && !de.length) eV2MirrorsQuick(); try { eV2Uploads_(); } catch (err) { Logger.log('ups: ' + err); } eV2Tm_('end'); out = { ok: true, done: dj, edits: de }; } finally { lock.releaseLock(); } }
   } catch (err) { out = { ok: false, err: String(err && err.message || err).slice(0, 200) }; }
   out.ms = Date.now() - t0; out.tm = V2_TM.slice();
   return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
@@ -141,7 +141,7 @@ function eV2TestDelAuth() {
 }
 function eV2Tick() {
   var lock = LockService.getScriptLock(); if (!lock.tryLock(1000)) return;
-  try { var r = eV2Drain_('', null).concat(eV2DrainEdits_()); if (r.length) console.log(JSON.stringify(r).slice(0, 2000)); } finally { lock.releaseLock(); }
+  try { var r = eV2Drain_('', null).concat(eV2DrainEdits_()); try { eV2Uploads_(); } catch (err) {} if (r.length) console.log(JSON.stringify(r).slice(0, 2000)); } finally { lock.releaseLock(); }
 }
 function eV2InstallTick() {
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'eV2Tick') ScriptApp.deleteTrigger(t); });

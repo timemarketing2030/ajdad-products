@@ -13,6 +13,8 @@ function eV2Ok_(out) { return !(typeof out === 'string' && out && ['ok', 'same',
 /** تعديل واحد ← عملية v2. بيرجّع {ok, msg, touched:[tabs]} */
 function eV2ApplyEdit_(e) {
   var role = eV2RoleOf_(e.by), need = V2_TAB_ROLE[e.tab];
+  if (e.tab === 'view') return eV2View_(e);   // 👁 معاينة/ترتيب صور (engine_v2_side.js)
+  if (e.tab === 'abu_rule') return eV2RuleEdit_(e, role);   // ⚙️ قاعدة التسعير
   var rq = eV2ApplyReqEdit_(e, role); if (rq) return rq;   // الطلبات والتسعير والاعتماد (engine_v2_reqs.js)
   if (!need) return { ok: false, msg: 'التاب ده لسه مش على النظام الجديد: ' + e.tab };
   if (role !== need && role !== 'admin') return { ok: false, msg: 'مش من صلاحيتك' };
@@ -61,15 +63,16 @@ function eV2DrainEdits_(T0) {
   all.filter(function (x) { return x.status !== 'pending' && Date.parse(x.doneAt || x.at || 0) < cut; }).slice(0, 25).forEach(function (x) { try { eDel_('v2_edits/' + x._id); } catch (e) {} });   // 🧹 تعديلات خلصت من أكتر من يومين
   var list = all.filter(function (x) { return x.status === 'pending'; }).sort(function (a, b) { return String(a.at || '').localeCompare(String(b.at || '')); });
   eV2Tm_('editsList'); if (!list.length) return [];
-  var res = [], T = Object.assign({}, T0 || {});
+  var res = [], T = Object.assign({}, T0 || {}), LG = [];
   list.forEach(function (e) {
     var r; try { r = eV2ApplyEdit_(e); } catch (err) { r = { ok: false, msg: String(err && err.message || err).slice(0, 200) }; }
     eMergeP_('v2_edits/' + e._id, { status: r.ok ? 'applied' : 'error', msg: r.msg || '', doneAt: new Date().toISOString() });
-    res.push({ id: e._id, tab: e.tab, ok: r.ok, msg: r.msg });
+    res.push({ id: e._id, tab: e.tab, ok: r.ok, msg: r.msg }); LG.push({ e: e, r: r });
     if (r.ok && r.touched) T[r.touched] = 1;
     eV2Tm_('edit');
   });
   if (Object.keys(T).length) eV2MirrorsQuick(T);
+  try { eV2Log_(LG); } catch (err) { Logger.log('log: ' + err); }   // 🕓 سجل المنتج
   return res;
 }
 /** المرايات بسرعة (من غير قراية ملفات). T = اللي اتأثر: req (طلب) / prod (منتج) / final / all — من غير T = كله */

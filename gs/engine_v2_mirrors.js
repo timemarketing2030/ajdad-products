@@ -5,7 +5,7 @@
  *  الشكل (العناوين، العرض، الألوان، القوايم) بيتنسخ من المراية القديمة، والصفوف بتتبني من v2
  *  التطبيق (وضع v2 للأدمن) بيقرا من هنا ويكتب في v2_edits
  * ===================================================================== */
-var V2_COPY_TABS = ['abu_rule', 'abu_vid', 'aly_vid', 'ahm_vid', 'mona_vid', 'draft'];   // لسه بتتنسخ زي ما هي (الفيديو بعدين)
+var V2_COPY_TABS = ['abu_vid', 'aly_vid', 'ahm_vid', 'mona_vid', 'draft'];   // لسه بتتنسخ زي ما هي (الفيديو بعدين)
 
 /** شكل التاب (العناوين/الألوان/القوايم + أول 40 صف عشان الستايلات) — من المراية القديمة، ومتخزن في الكاش 6 ساعات (قراية المراية كلها كانت بتاخد ثواني) */
 function eV2Tpl_(key) {
@@ -26,6 +26,7 @@ function eV2Put_(key, t, rows) {
   o.rows = rows; o.v2 = true;
   var j = JSON.stringify(o), h = eV2Same_('tabs_v2/' + key, j); if (h === true) return rows.length;   // ⚡ مااتغيرش ← مفيش كتابة
   ePut_('tabs_v2/' + key, { json: j, roles: t.roles || [], updated: new Date().toISOString() }); h();   // البصمة بتتسجل بعد ما الكتابة تنجح
+  eV2PushCheck_(key, o);   // 📲 الشغل زاد ← إشعار
   return rows.length;
 }
 /** ⚡ نفس المحتوى اللي اتكتب آخر مرة؟ (بصمة في الكاش 6 ساعات) — لو لأ بيسجّل البصمة الجديدة */
@@ -182,7 +183,7 @@ function eV2Mirrors() {
   out.din_prod = eV2ProdTab_('din_prod', 'din', PL, Q, eV2CellDin_);
   out.ahm_prod = eV2ProdTab_('ahm_prod', 'ahm', PL, Q, eV2CellAhm_);
   out.docs = eV2DocTabs_(PL, Q);
-  out.reqs = eV2ReqTabs_(PL, Q); out.abu_final = eV2FinalTab_(PL, true);
+  out.reqs = eV2ReqTabs_(PL, Q); out.abu_final = eV2FinalTab_(PL, true); out.abu_rule = eV2RuleTab_(); eV2SideDocs_();
   V2_COPY_TABS.forEach(function (k) {   // لسه بتتنسخ زي ما هي (الفيديو والمسودات)
     var t = eGet_('tabs/' + k); if (t) { t.updated = new Date().toISOString(); ePut_('tabs_v2/' + k, t); out[k] = 'copy'; }
   });
