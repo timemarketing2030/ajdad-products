@@ -466,3 +466,5 @@ CHR وALY نفس الكود (CONFIGS بالـ spreadsheet id): createFiles_ / bu
   - ALY: refreshDescs (وقت) • onEditInstallable (1fNw…)
   - ABD: onEditInstallable (1OgJ…) • syncRequests (وقت)
   - AHM: onEditInstallable (1fuo…)
+- (10:05 ص، الباب إصدار 18، APP_V 161) 📋 المتابعة (draft) دخلت النظام الجديد: `eV2DraftTab_` بيبنيها من v2 (55 منتج بدل 44)، مع كل تعديل. أعمدة الفيديو التلاتة + عدد الصور بتتاخد من مراية المتابعة القديمة بالـ SKU، والماركة/التصنيفات من نفس المنتج أو منتج في نفس القسم. الفيديو (abu_vid/aly_vid/ahm_vid/mona_vid) لسه من شيتاته.
+- ملحوظة: Dhn_007 تكلفته في المتابعة القديمة كانت 105.13 (صافي ربح 19.44) — دي القيمة اللي ضاعت من شيت التسعير.

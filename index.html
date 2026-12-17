@@ -353,14 +353,14 @@ function v2Poke() {
     v2Busy = false;
   }, 250);
 }
-const V2_OLDTABS = ['abu_vid', 'aly_vid', 'ahm_vid', 'mona_vid', 'draft'];   /* 🎬 الفيديو والمتابعة لسه من شيتاتهم (البوابة القديمة) */
+const V2_OLDTABS = ['abu_vid', 'aly_vid', 'ahm_vid', 'mona_vid'];   /* 🎬 الفيديو والمتابعة لسه من شيتاتهم (البوابة القديمة) */
 const V2_SIDE = V2_OLDTABS;   /* 17/12: الملاحظات والإشعارات بقت على المحرك الجديد — الفيديو والمتابعة بس على القديم */   /* 🔔 الإشعارات والملاحظات وفتح الملفات (مش بيانات منتجات) ← لسه على البوابة القديمة حتى في وضع v2 */
 function v2Add(d) { const side = V2_SIDE.includes(d.tab), pr = addDoc(collection(db, side ? 'edits' : EDC()), d); if (V2ON && !side) pr.then(() => v2Poke(), () => {}); return pr; }
 let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null, unsubEdits2 = null, edDocs = { a: [], b: [] };   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '160';
+const APP_V = '161';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 /* ✍️ كلام بيتكتب في كارت (لسه محفظش) — ميتمسحش لما الصفحة تترسم تاني، والتحديث التلقائي للنسخة بيستنى */
