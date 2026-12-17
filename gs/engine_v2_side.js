@@ -119,6 +119,7 @@ function eV2PushTok_() {
   eV2Query_('edits', 'tab', 'push', 500).sort(function (a, b) { return a.at < b.at ? -1 : 1; }).forEach(function (e) {
     try { var v = JSON.parse(e.value || '{}'); if (v.token && !dead[v.token]) T[v.token] = String(e.by || '').toLowerCase(); } catch (err) {}
   });
+  var R = JSON.parse(PropertiesService.getScriptProperties().getProperty('V2_PUSH_TOK') || '{}'); Object.keys(R).forEach(function (k) { if (!dead[k]) T[k] = R[k]; });   // المسجّلين على المحرك الجديد
   c.put('V2TOK', JSON.stringify(T), 900); return T;
 }
 function eV2PushTo_(emails, title, body, tag) {
@@ -167,7 +168,7 @@ function eV2InstallMorning() {
 }
 
 /* ---------- 🕓 السجل ---------- */
-var V2_LOG_TABS = { abu_price: '💰 التسعير', abu_reqs: '📥 الطلبات', abu_final: '📋 الملف النهائي', abu_rule: '⚙️ قاعدة التسعير', abd_reqs: '💡 اقتراحات عبدالله', abd_seo: '👀 مراجعة السيو', chr_reqs: '🏁 المنافسين والكلمات', chr_seo: '🔎 السيو', chr_doc: '🔎 ملف السيو', aly_prod: '✍️ الوصف', aly_doc: '✍️ ملف الوصف', ahm_prod: '📸 الصور', din_prod: '🛒 المتجر' };
+var V2_LOG_TABS = { abu_price: '💰 التسعير', abu_reqs: '📥 الطلبات', abu_final: '📋 الملف النهائي', abu_rule: '⚙️ قاعدة التسعير', abd_reqs: '💡 اقتراحات عبدالله', abd_seo: '👀 مراجعة السيو', chr_reqs: '🏁 المنافسين والكلمات', chr_seo: '🔎 السيو', chr_doc: '🔎 ملف السيو', aly_prod: '✍️ الوصف', aly_doc: '✍️ ملف الوصف', ahm_prod: '📸 الصور', din_prod: '🛒 المتجر', note: '📝 ملاحظة' };
 function eV2Log_(items) {
   items = items.filter(function (x) { return V2_LOG_TABS[x.e.tab]; }); if (!items.length) return;
   var B = {}; try { var d = eGet_('board/log'); B = d ? JSON.parse(d.json) : {}; } catch (err) {}
@@ -179,7 +180,7 @@ function eV2Log_(items) {
     if (!sku && j) sku = j.sku || j.code || '';
     if (!sku && x.r && x.r.sku) sku = x.r.sku;
     if (!sku) return;
-    L.push({ id: e._id, sku: sku, by: eV2Name_(e.by), at: e.at, tab: V2_LOG_TABS[e.tab], what: j ? (e.tab === 'abu_final' ? 'عدّل في الملف النهائي' : e.tab === 'abu_price' ? 'منتج جديد' : e.tab === 'abu_reqs' ? 'طلب جديد' : 'اقتراحات') : v.slice(0, 80), ok: !!x.r.ok });
+    L.push({ id: e._id, sku: sku, by: eV2Name_(e.by), at: e.at, tab: V2_LOG_TABS[e.tab], what: j ? (e.tab === 'note' ? '«' + String(j.text || '').slice(0, 80) + '»' : e.tab === 'abu_final' ? 'عدّل في الملف النهائي' : e.tab === 'abu_price' ? 'منتج جديد' : e.tab === 'abu_reqs' ? 'طلب جديد' : 'اقتراحات') : v.slice(0, 80), ok: !!x.r.ok });
   });
   ePut_('board/log', { json: JSON.stringify({ items: L.slice(-1500) }), updated: new Date().toISOString() });
 }
@@ -215,5 +216,47 @@ function eV2RuleEdit_(e, role) {
 /** شاشات «جانبية» لازم تبقى موجودة في tabs_v2 عشان الصلاحيات (الفريق كله يطلب معاينة) */
 function eV2SideDocs_() {
   var roles = eV2Members_().map(function (m) { return m.role; }).filter(function (r, i, a) { return r && a.indexOf(r) === i; }).sort();
-  var d = eGet_('tabs_v2/view'); if (!d || (d.roles || []).length !== roles.length) ePut_('tabs_v2/view', { json: JSON.stringify({ key: 'view', roles: roles, head: [], rows: [] }), roles: roles, updated: new Date().toISOString() });
+  [['view', roles], ['note_ack', roles], ['push', roles], ['note', V2_NOTE_SENDERS]].forEach(function (x) {
+    var d = eGet_('tabs_v2/' + x[0]); if (!d || (d.roles || []).join() !== x[1].join()) ePut_('tabs_v2/' + x[0], { json: JSON.stringify({ key: x[0], roles: x[1], head: [], rows: [] }), roles: x[1], updated: new Date().toISOString() });
+  });
+}
+
+/* ---------- 📝 الملاحظات (رجّع شغل) + 📲 تسجيل موبايلات الإشعارات — من البوابة القديمة ---------- */
+var V2_NOTE_SENDERS = ['admin', 'abuali', 'owner'];
+function eV2Note_(e) {
+  var role = eV2RoleOf_(e.by); if (!role) return { ok: false, msg: 'مش من الفريق' };
+  var email = String(e.by || '').toLowerCase(), name = eV2Name_(email);
+  var v = {}; try { v = JSON.parse(e.value || '{}'); } catch (err) { return { ok: false, msg: 'بيانات بايظة' }; }
+  if (e.tab === 'push') {
+    if (!v.token) return { ok: false, msg: 'مفيش توكن' };
+    var P = PropertiesService.getScriptProperties(), T = JSON.parse(P.getProperty('V2_PUSH_TOK') || '{}');
+    T[v.token] = email; P.setProperty('V2_PUSH_TOK', JSON.stringify(T)); CacheService.getScriptCache().remove('V2TOK');
+    var by = {}; Object.keys(T).forEach(function (k) { var r = eV2RoleOf_(T[k]); if (r) by[r] = (by[r] || 0) + 1; });
+    ePut_('board/push', { json: JSON.stringify(by), updated: new Date().toISOString() });
+    return { ok: true, msg: '' };
+  }
+  var B = {}; try { var d = eGet_('board/notes'); B = d ? JSON.parse(d.json) : {}; } catch (err) {}
+  var N = B.items || [], now = new Date().toISOString(), push = null;
+  if (e.tab === 'note') {
+    if (V2_NOTE_SENDERS.indexOf(role) === -1) return { ok: false, msg: 'الملاحظات من إسلام وأبو علي وأبو فهد بس' };
+    var to = (v.to || []).filter(function (r) { return /^[a-z]+$/.test(r) && r !== role; }), text = String(v.text || '').trim().slice(0, 1500);
+    if (!to.length || !text) return { ok: false, msg: 'اختار مين واكتب الملاحظة' };
+    if (!N.some(function (x) { return x.id === e._id; })) {
+      N.push({ id: e._id, sku: String(v.sku || ''), name: String(v.name || '').slice(0, 120), to: to, text: text, from: name, fromRole: role, fromEmail: email, at: e.at || now, seen: {}, done: {} });
+      push = [eV2Emails_(to), '📝 ملاحظة من ' + name, (v.name ? v.name + ': ' : '') + text.slice(0, 140), 'note-' + e._id];
+    }
+  } else {   // note_ack
+    var n = N.filter(function (x) { return x.id === v.id; })[0]; if (!n) return { ok: false, msg: 'الملاحظة مش موجودة' };
+    if (v.act === 'close') { if (email !== n.fromEmail && role !== 'admin') return { ok: false, msg: 'اللي بعتها بس يقفلها' }; n.closed = now; }
+    else {
+      if (n.to.indexOf(role) === -1) return { ok: true, msg: '' };   // حد بيشوف بعين حد تاني
+      n.seen = n.seen || {}; n.done = n.done || {}; if (!n.seen[role]) n.seen[role] = now;
+      if (v.act === 'done' && !n.done[role]) { n.done[role] = now; push = [[n.fromEmail], '✅ ' + name + ' خلّص ملاحظتك', (n.name ? n.name + ': ' : '') + n.text.slice(0, 120), 'note-done-' + n.id]; }
+    }
+  }
+  var cut = Date.now() - 14 * 864e5;
+  N = N.filter(function (x) { var all = x.to.every(function (r) { return x.done && x.done[r]; }), t = x.closed || (all ? x.to.map(function (r) { return x.done[r]; }).sort().pop() : ''); return !t || Date.parse(t) > cut; }).slice(-200);
+  ePut_('board/notes', { json: JSON.stringify({ items: N }), updated: now });
+  if (push) { try { eV2PushTo_(push[0], push[1], push[2], push[3]); } catch (err) { Logger.log('note push: ' + err); } }
+  return { ok: true, msg: '' };
 }

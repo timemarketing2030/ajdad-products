@@ -13,7 +13,8 @@ function eV2Ok_(out) { return !(typeof out === 'string' && out && ['ok', 'same',
 /** تعديل واحد ← عملية v2. بيرجّع {ok, msg, touched:[tabs]} */
 function eV2ApplyEdit_(e) {
   var role = eV2RoleOf_(e.by), need = V2_TAB_ROLE[e.tab];
-  if (e.tab === 'view') return eV2View_(e);   // 👁 معاينة/ترتيب صور (engine_v2_side.js)
+  if (e.tab === 'view') return eV2View_(e);
+  if (/^(note|note_ack|push)$/.test(e.tab)) return eV2Note_(e);   // 📝 الملاحظات + 📲 الموبايلات   // 👁 معاينة/ترتيب صور (engine_v2_side.js)
   if (e.tab === 'abu_rule') return eV2RuleEdit_(e, role);   // ⚙️ قاعدة التسعير
   var rq = eV2ApplyReqEdit_(e, role); if (rq) return rq;   // الطلبات والتسعير والاعتماد (engine_v2_reqs.js)
   if (!need) return { ok: false, msg: 'التاب ده لسه مش على النظام الجديد: ' + e.tab };
