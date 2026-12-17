@@ -91,6 +91,7 @@ function eV2MirrorsQuick(T) {
   } else if (T.req) { eV2ProdTab_('aly_prod', 'aly', PL, Q, eV2CellAly_); eV2DocTabs_(PL, Q); }   // كلمات/اقتراحات الطلب بتظهر عند عليا وفي فورم كرستينا
   eV2Tm_('qProd');
   if (all || T.req) { eV2AbuReqs_(Q, PL); eV2AbdReqs_(Q); eV2ChrReqs2_(Q); }
+  try { eV2DraftTab_(PL, Q); } catch (err) { Logger.log('draft: ' + err); }   // 📋 المتابعة
   eV2Tm_('qReqs'); eV2AbuPrice_(Q, PL);   // «المطلوب منك» و«جاهز» بتتغيّر مع أي خطوة
   eV2Tm_('qPrice'); eV2FinalTab_(PL); eV2Tm_('qFinal');     // بيقرا بس الملفات النهائية اللي اتغيّرت
 }

@@ -260,3 +260,31 @@ function eV2Note_(e) {
   if (push) { try { eV2PushTo_(push[0], push[1], push[2], push[3]); } catch (err) { Logger.log('note push: ' + err); } }
   return { ok: true, msg: '' };
 }
+
+/* ---------- 📋 المتابعة (draft) — من البيانات الجديدة. أعمدة الفيديو + الماركة/التصنيفات بتتاخد من الشيت القديم لحد ما الفيديو يدخل ---------- */
+function eV2DraftTab_(PL, Q) {
+  var t = eV2Tpl_('draft'); if (!t) return 0;
+  var old = eGet_('tabs/draft'), O = {}, byCat = {};
+  try { (JSON.parse(old.json).rows || []).forEach(function (r) { var s = String(r.c[0] || ''); if (s) { O[s] = r; byCat[String(r.c[2] || '')] = r; } }); } catch (e) {}
+  var H = t.head, col = function (re) { return H.findIndex(function (h) { return re.test(h); }); };
+  var KEEP = [/فيديوهات المنتج/, /الفيديوهات واقفة/, /الفيديوهات المعتمدة/, /عدد الصور/, /الماركة/, /تصنيف جوجل/, /تصنيف محلي/].map(col).filter(function (i) { return i >= 0; });
+  var st = eV2Style_(t, /^[A-Z][a-z]{2,3}_\d{3}$/), lk = function (u) { return u ? [u, u] : ''; }, r0 = 3;
+  var rows = PL.filter(function (p) { return !p.test; }).map(function (p) {
+    var a = p.aly || {}, c = p.chr || {}, b = p.abd || {}, d = p.din || {}, h = p.ahm || {}, q = Q[p.req] || {}, o = O[p.sku] || byCat[p.cat] || null, x = [];
+    var kw = ((q.chr || {}).kws || []).map(function (k) { return [k.w, k.type || '', k.intent || ''].join(' — '); }).join('\n');
+    var V = {
+      'SKU': p.sku, 'اسم المنتج': p.pname || p.name, 'القسم': p.cat, 'الوزن / الحجم': eV2Txt_(p.weight), 'التكلفة': eV2Fix2_(p.cost), 'السعر قبل الخصم': eV2Fix2_(p.before), 'السعر على المتجر': eV2Fix2_(p.after),
+      'شحن مجاني': eV2Txt_(p.ship), 'صافي الربح': eV2Fix2_(p.profit), 'الكلمات المفتاحية': kw,
+      'لينك ملف السيو': lk(c.doc ? 'https://docs.google.com/document/d/' + c.doc + '/edit' : ''), 'حالة السيو': c.final ? 'تم' : eV2Txt_(c.status), 'مراجعة عبدالله': eV2Txt_(b.review),
+      'لينك ملف الوصف': lk(a.doc ? 'https://docs.google.com/document/d/' + a.doc + '/edit' : ''), 'حالة الوصف': eV2Txt_(a.status),
+      'موجود؟': eV2Txt_(d.exists), 'رابط المنتج': lk(d.link || ''), 'التقييم': eV2Txt_(d.rating), 'القرار': eV2Txt_(d.decision || (p.legacy || {}).decision || ''), 'حالة دينا': eV2Txt_(d.status),
+      'لينك الصور': lk((h.folder || p.folder) ? 'https://drive.google.com/drive/folders/' + (h.folder || p.folder) : ''), 'حالة الصور': eV2Txt_(h.status),
+      'الاعتماد النهائي': eV2Txt_(p.approve), 'ملاحظات أبو علي': eV2Txt_(p.approveNote), 'جاهز للاعتماد؟': eV2TeamDone_(p) ? '✅ جاهز' : '⏳ لسه', 'المنتج واقف فين؟': eV2Where_(p),
+      '📋 ملف الصفحة الجاهز': lk(c.finalDoc ? 'https://docs.google.com/open?id=' + c.finalDoc : ''), '⚖️ الوزن الأساسي': eV2Txt_(p.weightOf)
+    };
+    H.forEach(function (hd, i) { x[i] = V[hd] != null ? V[hd] : ''; });
+    KEEP.forEach(function (i) { if (o && (O[p.sku] || /الماركة|تصنيف/.test(H[i]))) x[i] = o.c[i] == null ? '' : o.c[i]; });   // الفيديو بتاع نفس المنتج بس — الماركة/التصنيف ممكن من منتج في نفس القسم
+    return { r: r0++, c: x, s: (O[p.sku] || {}).s || st || '', h: 0 };
+  });
+  return eV2Put_('draft', t, rows);
+}

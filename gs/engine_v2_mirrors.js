@@ -5,7 +5,7 @@
  *  الشكل (العناوين، العرض، الألوان، القوايم) بيتنسخ من المراية القديمة، والصفوف بتتبني من v2
  *  التطبيق (وضع v2 للأدمن) بيقرا من هنا ويكتب في v2_edits
  * ===================================================================== */
-var V2_COPY_TABS = ['abu_vid', 'aly_vid', 'ahm_vid', 'mona_vid', 'draft'];   // لسه بتتنسخ زي ما هي (الفيديو بعدين)
+var V2_COPY_TABS = ['abu_vid', 'aly_vid', 'ahm_vid', 'mona_vid'];   // 🎬 الفيديو لسه من شيتاته   // لسه بتتنسخ زي ما هي (الفيديو بعدين)
 
 /** شكل التاب (العناوين/الألوان/القوايم + أول 40 صف عشان الستايلات) — من المراية القديمة، ومتخزن في الكاش 6 ساعات (قراية المراية كلها كانت بتاخد ثواني) */
 function eV2Tpl_(key) {
@@ -183,7 +183,7 @@ function eV2Mirrors() {
   out.din_prod = eV2ProdTab_('din_prod', 'din', PL, Q, eV2CellDin_);
   out.ahm_prod = eV2ProdTab_('ahm_prod', 'ahm', PL, Q, eV2CellAhm_);
   out.docs = eV2DocTabs_(PL, Q);
-  out.reqs = eV2ReqTabs_(PL, Q); out.abu_final = eV2FinalTab_(PL, true); out.abu_rule = eV2RuleTab_(); eV2SideDocs_();
+  out.reqs = eV2ReqTabs_(PL, Q); out.abu_final = eV2FinalTab_(PL, true); out.abu_rule = eV2RuleTab_(); out.draft = eV2DraftTab_(PL, Q); eV2SideDocs_();
   V2_COPY_TABS.forEach(function (k) {   // لسه بتتنسخ زي ما هي (الفيديو والمسودات)
     var t = eGet_('tabs/' + k); if (t) { t.updated = new Date().toISOString(); ePut_('tabs_v2/' + k, t); out[k] = 'copy'; }
   });
