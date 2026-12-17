@@ -360,7 +360,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null, unsubEdits2 = null, edDocs = { a: [], b: [] };   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '161';
+const APP_V = '162';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 /* ✍️ كلام بيتكتب في كارت (لسه محفظش) — ميتمسحش لما الصفحة تترسم تاني، والتحديث التلقائي للنسخة بيستنى */
@@ -2212,7 +2212,7 @@ function viewTeam() {
   WORKERS.filter(w => spy || w !== 'abuali').forEach(w => {
     const T = tasksFor(w), S = sessFor(w, today), last = lastSeenOf(w), on = last && Date.now() - last < 5 * 60e3, acts = actsOf(w, today);
     h += `<div class="card tm"><div class="row"><div><div class="t" style="font-weight:700">${spy ? `<span class="dot ${on ? 'on' : ''}"></span>` : ''}${esc(NAMES[w])}</div><div class="k">${esc(ROLES[w])}</div></div><span class="spacer"></span><div style="font-size:26px;font-weight:700;color:${T.length ? 'var(--gold)' : 'var(--ok)'}">${T.length || '✓'}</div></div>
-      <div class="tmi">${spy ? `<span>${on ? '🟢 <b>فاتح دلوقتي</b>' : last ? '⚪ آخر ظهور <b>' + ago(last) + '</b>' : '⚪ <b>ما فتحش</b> من ساعة ما التسجيل اشتغل'}</span><span>⏱ النهارده: <b>${S.length ? fmtDur(dur(S)) : '—'}</b>${S.length ? ' (' + S.length + ' مرة)' : ''}</span><span>✏️ عمل النهارده: <b>${acts.length}</b></span>` : ''}<span style="color:${pushSt[w] ? 'var(--ok)' : 'var(--bad)'}">${pushSt[w] ? '🔔 الإشعارات شغالة' : '🔕 الإشعارات مقفولة'}</span></div>`;
+      <div class="tmi">${spy ? `<span>${on ? '🟢 <b>فاتح دلوقتي</b>' : last ? '⚪ آخر ظهور <b>' + ago(last) + '</b>' : '⚪ <b>ما فتحش</b> من ساعة ما التسجيل اشتغل'}</span><span>⏱ النهارده: <b>${S.length ? fmtDur(dur(S)) : '—'}</b>${S.length ? ' (' + S.length + ' مرة)' : ''}</span><span>✏️ عمل النهارده: <b>${acts.length}</b></span>` : ''}${spy ? `<span style="color:${pushSt[w] ? 'var(--ok)' : 'var(--bad)'}">${pushSt[w] ? '🔔 الإشعارات شغالة' : '🔕 الإشعارات مقفولة'}</span>` : ''}</div>`;   /* 🔔 حالة الإشعارات: لإسلام وأبو فهد بس */
     if (T.length) h += '<ul>' + T.slice(0, 8).map(t => { const sku = String(t.meta || '').split(' • ')[0], p = t.kind === 'prod' ? P.find(x => x.sku === sku) : null, wt = p && p.since ? Date.now() - p.since : 0; return `<li><span>${esc(t.title)} — <b>${esc(t.name)}</b> <span class="k">${esc(sku)}</span></span>${wt ? `<span class="w ${wt > 2 * 864e5 ? 'late' : ''}">واقف ${fmtWait(wt)}</span>` : ''}</li>`; }).join('') + (T.length > 8 ? `<li class="k">+ ${T.length - 8} كمان</li>` : '') + '</ul>';
     else h += '<div class="k" style="margin-top:8px">مفيش حاجة مستنياه دلوقتي ✓</div>';
     h += `<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button class="go soft" data-eye="${w}">👁 شوف بعينه</button>${spy ? `<button class="go soft" data-logwho="${w}">🕓 اللوج بتاعه</button>` : ''}</div></div>`;
