@@ -338,7 +338,7 @@ const WORKERS = ['abuali', 'abdullah', 'christina', 'aliaa', 'rehab', 'designer'
 const NAMES = { owner: 'أبو فهد (المالك)', abuali: 'أبو علي', abdullah: 'عبدالله', christina: 'كرستينا', aliaa: 'عليا', rehab: 'رحاب', designer: 'أحمد عبدالله', mona: 'منى', manager: 'أحمد سلام', admin: 'إسلام' };
 const BOSS = r => ['manager', 'owner', 'admin'].includes(r);
 
-let me = null, data = null, updated = '', tab = 'mine', viewAs = '', unsub = null;
+let me = null, data = null, updated = '', tab = location.hash === '#salla' ? 'salla' : 'mine', viewAs = '', unsub = null;
 /* 🧪 وضع النظام الجديد (v2) — للأدمن بس: بيقرا من tabs_v2/board_v2، والتعديلات بتروح v2_edits وبتصحّي المحرك على طول. الفريق مش بيتأثر */
 const V2WANT = (() => { try { return localStorage.getItem('v2mode') !== '0'; } catch (e) { return true; } })();   /* 🚀 17/12: النظام الجديد للكل — الأدمن بس يقدر يرجع للقديم (v2mode=0) للطوارئ */
 let V2ON = false, v2PokeT = null, v2Busy = false;
@@ -360,7 +360,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null, unsubEdits2 = null, edDocs = { a: [], b: [] };   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '162';
+const APP_V = '163';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 /* ✍️ كلام بيتكتب في كارت (لسه محفظش) — ميتمسحش لما الصفحة تترسم تاني، والتحديث التلقائي للنسخة بيستنى */
