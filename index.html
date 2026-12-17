@@ -359,7 +359,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '156';
+const APP_V = '157';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 /* ✍️ كلام بيتكتب في كارت (لسه محفظش) — ميتمسحش لما الصفحة تترسم تاني، والتحديث التلقائي للنسخة بيستنى */
@@ -807,7 +807,7 @@ async function askView(sku, kind) {
 }
 function viewFile() {
   const [, k, sku] = tab.split(':'), p = (data.products || []).find(x => x.sku === sku) || { links: {} }, f = VF[k] || VF.desc, url = p.links[f[1]];
-  let h = `<div class="shbar"><button class="go soft" id="docback">→ رجوع</button><h1>${f[0]} — ${esc(p.name || sku)}</h1>${url ? `<a class="go soft" href="${esc(url)}" target="_blank" rel="noopener">افتح في جوجل ↗</a>` : ''}</div>`;
+  let h = `<div class="shbar"><button class="go soft" id="docback">→ رجوع</button><h1>${f[0]} — ${esc(p.name || sku)}</h1>${url && (me.role === 'admin' || !/desc|seo|final/.test(k)) ? `<a class="go soft" href="${esc(url)}" target="_blank" rel="noopener">افتح في جوجل ↗</a>` : ''}</div>`;
   h += `<div class="steps" style="margin:-4px 0 8px">${p.sku ? steps(p) : ''}</div>${p.sku ? workBtns(p) : ''}<div style="height:12px"></div>`;
   if (k === 'log') {   // 🕓 مين عمل إيه وإمتى (من التطبيق)
     watchLog();
@@ -1355,7 +1355,7 @@ function viewDoc() {
   const key = docKey(), sku = docSku(), D = DOCS[key] || DOCS.aly_doc;
   watchSheet(key); watchSheet(D.prod); appDocWatch(key, sku);
   const d = docRows(sku), p = (data.products || []).find(x => x.sku === sku) || {};
-  let h = `<div class="shbar"><button class="go soft" id="docback">→ رجوع</button><h1>✍️ ${esc(p.name || sku)}</h1>${p.links && p.links[D.link] ? `<a class="go soft" href="${esc(p.links[D.link])}" target="_blank" rel="noopener">افتحي ملف الدوكس ↗</a>` : ''}</div>
+  let h = `<div class="shbar"><button class="go soft" id="docback">→ رجوع</button><h1>✍️ ${esc(p.name || sku)}</h1>${me.role === 'admin' && p.links && p.links[D.link] ? `<a class="go soft" href="${esc(p.links[D.link])}" target="_blank" rel="noopener">افتحي ملف الدوكس ↗</a>` : ''}</div>
     <p class="sub">نفس الخانات اللي في ${D.file}. اكتبي في الخانة واخرجي منها — بتتحفظ لوحدها في ملف الدوكس خلال دقيقة أو اتنين، والتشيك بيتحدّث بعدها.</p>`;
   if (!d) return h + '<div class="spin"></div>';
   if (!d.rows.length) {   /* الفورم فيه المنتجات اللي لسه شغالة بس — المنتج الـ«تم» ← نعرض الملف نفسه وزرار فتح للتعديل بدل ما يفضل يحمّل */
@@ -2352,8 +2352,8 @@ function viewReqs() {   // 📋 الطلبات: قسم قسم (أزرار فوق
 }
 /* 🔓 تعديل جزء خلصان (حالته «تم») جوه التطبيق: الحالة بترجع «جاري» ← نفس الفورم ونفس التشيك، ولما تخلص بتعلّم «تم» تاني (وكرستينا بيجيلها «الوصف اتعدّل» لوحده) */
 function fixActs(t, p, role) {
-  if (role === 'aliaa') { if (p.descSt === 'تم') { t.reopen = p.sku; t.dkey = 'aly_doc'; t.links = [[p.links.descDoc, '📄 ملف الدوكس']]; } else { t.doc = p.sku; t.dkey = 'aly_doc'; } }
-  if (role === 'christina') { if (p.seoSt === 'تم') { t.reopen = p.sku; t.dkey = 'chr_doc'; t.links = [[p.links.seoDoc, '📄 ملف الدوكس']]; } else { t.doc = p.sku; t.dkey = 'chr_doc'; } }
+  if (role === 'aliaa') { if (p.descSt === 'تم') { t.reopen = p.sku; t.dkey = 'aly_doc'; t.vfs = [['desc:' + p.sku, '👁 اعرض الوصف']]; } else { t.doc = p.sku; t.dkey = 'aly_doc'; } }
+  if (role === 'christina') { if (p.seoSt === 'تم') { t.reopen = p.sku; t.dkey = 'chr_doc'; t.vfs = [['seo:' + p.sku, '👁 اعرض السيو']]; } else { t.doc = p.sku; t.dkey = 'chr_doc'; } }
   if (role === 'abdullah') t.rv = p.sku;
   if (role === 'designer') t.up = p.sku;
   if (role === 'rehab') { t.find = p.sku; t.ftab = 'din_prod'; t.flabel = 'افتحي في المنتجات'; }
@@ -2502,8 +2502,8 @@ const MYDONE = {
 };
 function editList(role) { const d = MYDONE[role]; return d && data ? (data.products || []).filter(p => !/معتمد|مرفوض/.test(p.approve) && d[0](p)) : []; }
 function editBtn(p, role) {
-  if (role === 'aliaa') return `<button class="go" data-reopen="${esc(p.sku)}" data-dkey="aly_doc">✏️ عدّلي الوصف هنا</button>${link(p.links.descDoc, '📄 الدوكس')}`;
-  if (role === 'christina') return `<button class="go" data-reopen="${esc(p.sku)}" data-dkey="chr_doc">✏️ عدّلي السيو هنا</button>${link(p.links.seoDoc, '📄 الدوكس')}`;
+  if (role === 'aliaa') return `<button class="go" data-reopen="${esc(p.sku)}" data-dkey="aly_doc">✏️ عدّلي الوصف هنا</button><button class="go soft" data-vf="desc:${esc(p.sku)}">👁 اعرض الوصف</button>`;
+  if (role === 'christina') return `<button class="go" data-reopen="${esc(p.sku)}" data-dkey="chr_doc">✏️ عدّلي السيو هنا</button><button class="go soft" data-vf="seo:${esc(p.sku)}">👁 اعرض السيو</button>`;
   if (role === 'abdullah') return `<button class="go" data-rv="${esc(p.sku)}">👀 عدّل المراجعة</button>`;
   if (role === 'designer') return `<label class="go" style="cursor:pointer"><input type="file" accept="image/*" multiple hidden data-up="${esc(p.sku)}">📸 ضيف / بدّل صور</label>${link(p.links.images, '📁 الفولدر')}`;
   if (role === 'rehab') return `<button class="go" data-find="${esc(p.sku)}" data-ftab="din_prod">🏪 عدّلي في المنتجات</button>`;
