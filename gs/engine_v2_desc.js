@@ -12,7 +12,7 @@ function eMergeP_(path, flat) {
 }
 /** 🧪 لحد ليلة القلب: المحرك الجديد بيلمس منتجات التجربة بس (الحقيقية لسه بتاعة النظام القديم) */
 function eV2Guard_(p, sku) { if (!p) throw new Error('مش لاقي ' + sku + ' في v2'); if (!p.test && !E_V2_LIVE) throw new Error('🧪 المحرك الجديد لسه على منتجات التجربة بس: ' + sku); }
-var E_V2_LIVE = false;
+var E_V2_LIVE = true;   // 🚀 17/12 ليلة النقل: النظام الجديد هو الأساس
 /* ---- 📄 الوصف من v2: الفورم (بنود جدول «اكتبي هنا») + الكتابة في الملف + الصندوق الجاهز والتشيك ---- */
 function eV2FormOf_(docId, sku, name) {
   var rows = LegacyDocs().appDocRows_(docId, sku, name), form = [], fields = {}, check = '';

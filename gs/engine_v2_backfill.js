@@ -28,6 +28,7 @@ function eV2BackfillOne_(p) {
 }
 /** كل المنتجات الحقيقية (بيكمّل من مكان ما وقف لو الوقت خلص) */
 function eV2Backfill() {
+  if (E_V2_LIVE) throw new Error('⛔ النظام الجديد شغال — الـ backfill اتقفل');
   var t0 = Date.now(), st = v2Doc_('board/v2_backfill') || {}, done = st.done || [], errs = [], out = [];
   var ps = v2List_('v2_products').filter(function (p) { return !p.test && done.indexOf(p.sku) === -1; }).sort(function (a, b) { return a.sku.localeCompare(b.sku); });
   for (var i = 0; i < ps.length; i++) {

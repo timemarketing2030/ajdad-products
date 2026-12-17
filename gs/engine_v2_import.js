@@ -103,6 +103,7 @@ function v2Product_(sku, p) {
 
 /** ⬆️ الاستيراد: الشيتات ← v2_requests و v2_products (بيتعاد بأمان، بيكتب فوق نفسه بس) */
 function eV2Import() {
+  if (E_V2_LIVE) throw new Error('⛔ النظام الجديد شغال — السحب من الشيتات اتقفل عشان ميكتبش فوق شغل التطبيق');
   var T0 = Date.now(), B = eBuild_(), chr = v2ReqRows_('chr_reqs'), docs = [], now = new Date().toISOString();
   var codes = Object.keys(B.reqs), skus = Object.keys(B.prods), OLD = {};
   v2List_('v2_products').forEach(function (x) { OLD[x.sku] = x; });
