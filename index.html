@@ -353,13 +353,14 @@ function v2Poke() {
     v2Busy = false;
   }, 250);
 }
-const V2_SIDE = ['view', 'note', 'note_ack', 'push'];   /* 🔔 الإشعارات والملاحظات وفتح الملفات (مش بيانات منتجات) ← لسه على البوابة القديمة حتى في وضع v2 */
+const V2_OLDTABS = ['abu_vid', 'aly_vid', 'ahm_vid', 'mona_vid', 'draft'];   /* 🎬 الفيديو والمتابعة لسه من شيتاتهم (البوابة القديمة) */
+const V2_SIDE = ['note', 'note_ack', 'push'].concat(V2_OLDTABS);   /* 🔔 الإشعارات والملاحظات وفتح الملفات (مش بيانات منتجات) ← لسه على البوابة القديمة حتى في وضع v2 */
 function v2Add(d) { const side = V2_SIDE.includes(d.tab), pr = addDoc(collection(db, side ? 'edits' : EDC()), d); if (V2ON && !side) pr.then(() => v2Poke(), () => {}); return pr; }
 let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
-let myEdits = {}, unsubEdits = null;   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
+let myEdits = {}, unsubEdits = null, unsubEdits2 = null, edDocs = { a: [], b: [] };   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '157';
+const APP_V = '158';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 /* ✍️ كلام بيتكتب في كارت (لسه محفظش) — ميتمسحش لما الصفحة تترسم تاني، والتحديث التلقائي للنسخة بيستنى */
@@ -1008,7 +1009,7 @@ function sheetTabsFor(role) {
 }
 function watchSheet(key) {
   if (sheetSubs[key]) return;
-  sheetSubs[key] = onSnapshot(doc(db, V2ON ? 'tabs_v2' : 'tabs', key), s => {
+  sheetSubs[key] = onSnapshot(doc(db, V2ON && !V2_OLDTABS.includes(key) ? 'tabs_v2' : 'tabs', key), s => {
     if (/^(aly|chr)_doc$/.test(key)) { docWait = 0; setTimeout(flushDocQ, 50); }
     if (!s.exists()) return;
     try { sheets[key] = JSON.parse(s.data().json); sheets[key].key = key; sheets[key].updated = s.data().updated; } catch (e) { return; }
@@ -1197,9 +1198,9 @@ async function saveEdit(key, row, i, old, value, extra) {
   } catch (e) { myEdits[ek] = { value, status: 'error', msg: 'مقدرتش أبعت التعديل: ' + (e.code || e.message) }; paintSheet(); }
 }
 function watchMyEdits() {
-  if (unsubEdits) unsubEdits();
+  if (unsubEdits) unsubEdits(); if (unsubEdits2) { unsubEdits2(); unsubEdits2 = null; }
   const since = Date.now() - 6 * 3600e3;
-  unsubEdits = onSnapshot(query(collection(db, EDC()), where('by', '==', me.email)), s => {
+  const H = () => { const s = { docs: edDocs.a.concat(edDocs.b) };   /* تعديلات النظام الجديد + (في وضعه) تعديلات الفيديو اللي لسه على القديم */
     const m = {};
     appSyncErr = s.docs.map(d => d.data()).filter(d => d.old === APPW && d.tab === 'abu_price' || d.old === APPW && d.tab === 'abu_reqs').filter(d => /conflict|error/.test(d.status) && Date.now() - Date.parse(d.at) < 3 * 3600e3);
     { const W = {}; s.docs.map(d => d.data()).filter(d => d.old === APPW && /^(chr|abd)_reqs$/.test(d.tab) && Number(d.row) === 0).forEach(d => { let c = ''; try { c = JSON.parse(d.sig || '[]')[0] || ''; } catch (e) {} const k = d.tab + '|' + c; if (!W[k] || W[k].at < d.at) W[k] = { status: d.status, msg: d.msg || '', at: d.at }; }); appWorkSt = W; }
@@ -1212,7 +1213,9 @@ function watchMyEdits() {
     myEdits = m;
     setTimeout(flushDocQ, 50);
     if (tab.startsWith('s:')) paintSheet(); else if (tab === 'mine') render(); else if (tab.startsWith('d:')) refreshDoc(); else if (tab.startsWith('r:')) refreshReview(); else if (tab === 'approve' && !apvEdit && !document.querySelector('[data-apn]:focus')) { const y = scrollY; render(); scrollTo(0, y); }
-  }, () => {});
+  };
+  unsubEdits = onSnapshot(query(collection(db, EDC()), where('by', '==', me.email)), s => { edDocs.a = s.docs; H(); }, () => {});
+  if (V2ON) unsubEdits2 = onSnapshot(query(collection(db, 'edits'), where('by', '==', me.email)), s => { edDocs.b = s.docs.filter(d => V2_SIDE.includes(d.data().tab)); H(); }, () => {});
 }
 /* 🩹 خانة وصف/سيو اترفضت لأن الصف اتحرك/الملف مشغول ← بنلاقي الخانة بالاسم والترتيب (pos) ونبعتها تاني لوحدها
    (قبل كده نسخة البرنامج كانت بتقول «✓ اتحفظ» والدوكس عمره ما بياخدها) — 4 محاولات بالكتير لكل تعديل */
@@ -1940,7 +1943,7 @@ async function uploadImages(sku, files) {
       const b64 = await new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(',')[1]); fr.onerror = no; fr.readAsDataURL(f); });
       const uid = (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random()).replace(/[^\w-]/g, ''), N = 800000, n = Math.ceil(b64.length / N);
       for (let i = 0; i < n; i++) await addDoc(collection(db, 'upchunks'), { up: uid, i, data: b64.slice(i * N, (i + 1) * N), by: me.email });
-      await addDoc(collection(db, 'uploads'), { uid, sku, name: f.name, type: f.type || 'image/jpeg', size: f.size, chunks: n, by: me.email, at: new Date().toISOString(), status: 'pending' });
+      await addDoc(collection(db, 'uploads'), { uid, sku, name: f.name, type: f.type || 'image/jpeg', size: f.size, chunks: n, by: me.email, at: new Date().toISOString(), status: 'pending' }); if (V2ON) v2Poke();
       u.sent++;
     } catch (e) { u.err = 'مقدرتش أرفع ' + f.name + ': ' + (e.code || e.message); }
     render();

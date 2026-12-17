@@ -193,7 +193,7 @@ function eV2RuleTab_() {
   var rows = (full.rows || []).map(function (r) {
     var k = eV2RuleKey_(String(r.c[0] || '')), x = { r: r.r, c: r.c.slice(), s: r.s || '', h: r.h || 0 };
     if (k && !seen[k] && String(Array.isArray(r.c[1]) ? r.c[1][0] : r.c[1]).trim() !== '' && !/صافي الربح/.test(String(r.c[0]))) {
-      seen[k] = 1; x.c[1] = k === 'ship' ? String(Number(c.ship) || 0) : (Math.round((Number(c[k]) || 0) * 10000) / 100) + '%'; x.x = { k: 'rule', f: k };
+      seen[k] = 1; x.c[1] = k === 'ship' ? (Number(c.ship) || 0).toFixed(2) + ' ر.س' : ((Number(c[k]) || 0) * 100).toFixed(1) + '%'; x.x = { k: 'rule', f: k };
     }
     return x;
   });
