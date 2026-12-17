@@ -454,3 +454,15 @@ CHR وALY نفس الكود (CONFIGS بالـ spreadsheet id): createFiles_ / bu
 - 🕓 السجل: تعديلات النظام الجديد بتتكتب في board/log.
 - ⚙️ قاعدة التسعير ← v2_config/profit + الربح بيتحسب من جديد لكل المنتجات.
 - لسه على البوابة القديمة (شغالين من غير الشيتات): الملاحظات (رجّع شغل) وتسجيل التوكنات. الفيديو والمتابعة (abu_vid/aly_vid/ahm_vid/mona_vid/draft) بيتقروا ويتعدّلوا من شيتاتهم زي الأول.
+
+### 17/12 (9:55 ص) — قفل النظام القديم (المنتجات) + الرفع على سلة
+- مهارة salla-product-upload: اتعرض تعديلها تقرا من v2_products في Firestore بدل شيت كرستينا والتسعير.
+- 📝 الملاحظات (note/note_ack) و📲 تسجيل الموبايلات (push) ← المحرك (board/notes، V2_PUSH_TOK، board/push). tabs_v2/note|note_ack|push فيها الأدوار عشان الصلاحيات. الباب إصدار 17. التطبيق APP_V 160 (الفيديو والمتابعة بس لسه على edits القديم).
+- المحرك: تريجر eDin (نسخ القايمة لشيت رحاب) اتشال. الباقي: eV2Tick • eV2PushMorning • eV2SheetBackup • eBackup.
+- البوابة: portalSync (مزامنة المنتجات) + viewsWarm + ahmFolders_ + portalUploads_ + pushMorning ← `return;` (اترجع بشيل السطر). شغال زي ما هو: syncFirestore (لوحة طلبات المتجر) • portalTabsNow/portalEdits/portalLive (الفيديو والمتابعة).
+- تريجرات الشيتات اتشالت بـ zzOffTriggers17 (القايمة متسجلة في Script Property «TRIGGERS_BEFORE_17_12» جوه كل مشروع):
+  - ABU: appInbox (وقت) • teamToggleOnEdit ×2 (CHR 1ZIz… و ABD 1OgJ…) • onEditInstallable (1-YQ…) • syncSuggestions (وقت)
+  - CHR: chrSync • refreshSeoChecks (وقت) • onEditInstallable (1ZIz…)
+  - ALY: refreshDescs (وقت) • onEditInstallable (1fNw…)
+  - ABD: onEditInstallable (1OgJ…) • syncRequests (وقت)
+  - AHM: onEditInstallable (1fuo…)
