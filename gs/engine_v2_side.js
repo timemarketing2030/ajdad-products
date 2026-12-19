@@ -64,6 +64,7 @@ function eV2Gallery_(p) {
     } catch (err) {}
   });
   ePut_('thumbs/' + encodeURIComponent('gal_' + p.sku), { sku: 'gal:' + p.sku, gal: JSON.stringify(imgs), n: files.length, folder: fid, at: new Date().toISOString() });
+  eV2Thumb_(p.sku, files, tok);
   return '';
 }
 /** tab='view' ← {sku, kind: desc|seo|final|imgs|order, ids?} */
@@ -288,3 +289,24 @@ function eV2DraftTab_(PL, Q) {
   });
   return eV2Put_('draft', t, rows);
 }
+
+/* ---------- 📸 عدّاد الصور على كروت أحمد (thumbs/<sku>: n + صورة صغيرة) — بدل viewsWarm بتاع البورتال القديم ---------- */
+function eV2Thumb_(sku, files, tok) {
+  var img = '';
+  if (files.length) try {
+    var r = UrlFetchApp.fetch('https://drive.google.com/thumbnail?id=' + files[0].id + '&sz=w200', { headers: { Authorization: 'Bearer ' + (tok || ScriptApp.getOAuthToken()) }, muteHttpExceptions: true });
+    if (r.getResponseCode() === 200 && /^image\//.test(String(r.getHeaders()['Content-Type'] || ''))) { var b = Utilities.base64Encode(r.getBlob().getBytes()); if (b.length < 60000) img = 'data:' + (r.getBlob().getContentType() || 'image/jpeg') + ';base64,' + b; }
+  } catch (err) {}
+  eMergeP_('thumbs/' + encodeURIComponent(sku), { sku: sku, n: files.length, img: img || (files.length ? 'https://drive.google.com/thumbnail?id=' + files[0].id + '&sz=w200' : ''), at: new Date().toISOString() });
+}
+/** كل 10 دقايق: المنتجات اللي عند أحمد (فولدر معمول ولسه مش «تم») ← لو عدد الصور اتغيّر، العدّاد والمعرض يتحدّثوا */
+function eV2ImgSweep_(force) {
+  var c = CacheService.getScriptCache(); if (!force && c.get('V2IMGSW')) return 0; c.put('V2IMGSW', '1', 600);
+  var P = PropertiesService.getScriptProperties(), M = JSON.parse(P.getProperty('V2_IMGN') || '{}'), n = 0;
+  v2ListIds_('v2_products').forEach(function (p) {
+    var a = p.ahm || {}; if (!eV2PicFolder_(p) || a.status === 'تم') return;
+    try { var k = eV2ImgFiles_(eV2PicFolder_(p)).length; if (force || M[p.sku] !== k) { eV2Gallery_(p); M[p.sku] = k; n++; } } catch (err) {}
+  });
+  P.setProperty('V2_IMGN', JSON.stringify(M)); return n;
+}
+function eV2ImgSweepNow() { console.log('اتحدّث: ' + eV2ImgSweep_(true)); }

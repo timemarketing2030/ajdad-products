@@ -53,7 +53,11 @@ function eV2ApplyEdit_(e) {
   } else if (e.tab === 'ahm_prod') {
     if (/اعمل فولدر/.test(h)) out = v === 'TRUE' ? job('files', 'pic') : 'ok';
     else if (/عدد الصور/.test(h)) out = job('ahm', JSON.stringify({ count: v }));
-    else if (/الحالة/.test(h)) out = job('ahm', JSON.stringify({ status: v }));
+    else if (/الحالة/.test(h)) {   // «تم» ← المحرك يعدّ الصور اللي في الفولدر بنفسه (مش معتمد على عدّاد التطبيق)
+      var st = { status: v };
+      if (/تم/.test(v)) { try { var fidA = eV2PicFolder_(p); if (fidA) { var nA = eV2ImgFiles_(fidA).length; if (nA) st.count = nA; try { eV2Gallery_(p); } catch (err) {} } } catch (err) {} }
+      out = job('ahm', JSON.stringify(st));
+    }
     else return { ok: false, msg: 'الخانة دي مقفولة' };
   }
   return { ok: eV2Ok_(out), msg: eV2Ok_(out) ? '' : String(out), sku: sku, touched: 'prod' };

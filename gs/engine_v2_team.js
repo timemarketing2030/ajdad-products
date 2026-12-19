@@ -83,7 +83,7 @@ function eV2Ahm_(job) {
   var m = {};
   if ('count' in v) { var n = eV2Num2_(v.count); if (n == null || n < 0 || n > 200) return '⛔ عدد الصور مش مظبوط'; m['ahm.count'] = n; }
   if ('status' in v) m['ahm.status'] = String(v.status || '').slice(0, 40);
-  if (m['ahm.status'] === 'تم' && !(m['ahm.count'] || (p.ahm || {}).count)) return '⛔ اكتب عدد الصور الأول';
+  if (m['ahm.status'] === 'تم' && !(m['ahm.count'] || (p.ahm || {}).count)) return '⛔ مفيش صور في فولدر المنتج — ارفع الصور الأول وبعدين دوس تم';
   eMergeP_(path, m);
   return 'ok';
 }

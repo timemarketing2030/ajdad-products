@@ -141,7 +141,7 @@ function eV2TestDelAuth() {
 }
 function eV2Tick() {
   var lock = LockService.getScriptLock(); if (!lock.tryLock(1000)) return;
-  try { var r = eV2Drain_('', null).concat(eV2DrainEdits_()); try { eV2Uploads_(); } catch (err) {} if (r.length) console.log(JSON.stringify(r).slice(0, 2000)); } finally { lock.releaseLock(); }
+  try { var r = eV2Drain_('', null).concat(eV2DrainEdits_()); try { eV2Uploads_(); } catch (err) {} try { eV2ImgSweep_(); } catch (err) {} if (r.length) console.log(JSON.stringify(r).slice(0, 2000)); } finally { lock.releaseLock(); }
 }
 function eV2InstallTick() {
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'eV2Tick') ScriptApp.deleteTrigger(t); });
