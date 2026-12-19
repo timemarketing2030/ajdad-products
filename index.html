@@ -360,7 +360,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null, unsubEdits2 = null, edDocs = { a: [], b: [] };   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '169';
+const APP_V = '170';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 /* ✍️ كلام بيتكتب في كارت (لسه محفظش) — ميتمسحش لما الصفحة تترسم تاني، والتحديث التلقائي للنسخة بيستنى */
@@ -970,7 +970,7 @@ function render() {
     }
     saveEdit(a.tab, row, a.i, cur, a.value).then(render); render();
   });
-  document.querySelectorAll('[data-npc]').forEach(b => b.onclick = () => { np.open = true; np.code = b.dataset.npc; np.name = b.dataset.npn || ''; render(); setTimeout(() => { const f = $('#npForm'); if (f) { f.scrollIntoView({ behavior: 'smooth', block: 'start' }); const n = $(np.name ? '#npWeight' : '#npName'); if (n) n.focus(); } }, 50); });
+  document.querySelectorAll('[data-npc]').forEach(b => b.onclick = () => { np.open = true; np.code = b.dataset.npc; np.name = b.dataset.npn || ''; { const rq = ((data && data.requests) || []).find(r => r.code === np.code), nh = rq && rq.nh; np.nhFrom = ''; if (np.lastCode !== np.code) { np.top = np.heart = np.base = ''; np.lastCode = np.code; } if (nh && !np.top && !np.heart && !np.base) { np.top = nh.top || ''; np.heart = nh.heart || ''; np.base = nh.base || ''; np.nhFrom = nh.from || ''; } }   /* 🌸 النوتات تلقائي من العطر اللي مستوحى من نفس الأصل */ render(); setTimeout(() => { const f = $('#npForm'); if (f) { f.scrollIntoView({ behavior: 'smooth', block: 'start' }); const n = $(np.name ? '#npWeight' : '#npName'); if (n) n.focus(); } }, 50); });
   document.querySelectorAll('[data-catpick]').forEach(sel => sel.onchange = () => {
     const c = JSON.parse(sel.dataset.catpick), sh = sheets.abu_reqs, row = sh && sh.rows.find(x => x.r === c.row); if (!row || !sel.value) return;
     const parts = sel.value.split('›').map(x => x.trim()); if (!confirm('القسم: ' + sel.value + ' — تمام؟')) { sel.value = ''; return; }
@@ -1692,7 +1692,7 @@ function newReqBlock() {
       <div class="df"><label>شحن مجاني؟</label><select id="npShip" class="sq"><option value="">—</option><option ${np.ship === 'نعم' ? 'selected' : ''}>نعم</option><option ${np.ship === 'لا' ? 'selected' : ''}>لا</option></select></div>
       <div id="npProfit" class="k" style="margin:-4px 0 10px;font-size:14px">${npProfitTxt()}</div>
       <div class="df"><label>🚻 الجنس ${perf ? '(مهم في العطور)' : '(اختياري)'}</label><select id="npGender" class="sq"><option value="">—</option>${['رجالي', 'نسائي', 'للجنسين'].map(g => `<option ${np.gender === g ? 'selected' : ''}>${g}</option>`).join('')}</select></div>
-      ${perf ? '<h3 class="dh">🌸 النوتات العطرية (لازم للعطور والمخمريات)</h3>' + F('npTop', 'الافتتاحية (المقدمة)', '', np.top) + F('npHeart', 'القلب', '', np.heart) + F('npBase', 'القاعدة', '', np.base) : ''}
+      ${perf ? '<h3 class="dh">🌸 النوتات العطرية (لازم للعطور والمخمريات)</h3>' + (np.nhFrom ? `<div class="k" style="margin:-4px 0 8px">✨ اتملت لوحدها من ${esc(np.nhFrom)} (مستوحى من نفس العطر) — راجعها وعدّل لو محتاج</div>` : '') + F('npTop', 'الافتتاحية (المقدمة)', '', np.top) + F('npHeart', 'القلب', '', np.heart) + F('npBase', 'القاعدة', '', np.base) : ''}
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="go" id="npSave">سجّل المنتج في التسعير</button><button class="go soft" id="npCancel">إلغاء</button><small style="color:var(--muted)">الربح و«ناقص إيه» بيتحسبوا في الشيت زي العادة — وبعدها تضغط «🚀 نزّله للفريق» من الكارت.</small></div></div>`;
   }
   if (!nr.open) return `<div style="margin-bottom:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="go" id="nrOpen">➕ طلب جديد</button><button class="go soft" id="npOpen">💰 منتج جديد لطلب</button>${st}${pst}</div>`;
