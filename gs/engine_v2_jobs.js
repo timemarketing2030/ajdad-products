@@ -141,7 +141,13 @@ function eV2TestDelAuth() {
 }
 function eV2Tick() {
   var lock = LockService.getScriptLock(); if (!lock.tryLock(1000)) return;
-  try { var r = eV2Drain_('', null).concat(eV2DrainEdits_()); try { eV2Uploads_(); } catch (err) {} try { eV2ImgSweep_(); } catch (err) {} if (r.length) console.log(JSON.stringify(r).slice(0, 2000)); } finally { lock.releaseLock(); }
+  var P = PropertiesService.getScriptProperties();
+  try {
+    var r = eV2Drain_('', null).concat(eV2DrainEdits_()); try { eV2Uploads_(); } catch (err) {} try { eV2ImgSweep_(); } catch (err) {}
+    try { var c = CacheService.getScriptCache(); if (!c.get('V2WAIT')) { c.put('V2WAIT', '1', 600); eV2Waiting_(); } } catch (err) {}
+    if (r.length) console.log(JSON.stringify(r).slice(0, 2000));
+    P.setProperty('V2_LAST_TICK', String(Date.now()));
+  } catch (err) { P.setProperty('V2_LAST_ERR', JSON.stringify({ t: Date.now(), m: String(err.message || err).slice(0, 150) })); throw err; } finally { lock.releaseLock(); }
 }
 function eV2InstallTick() {
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'eV2Tick') ScriptApp.deleteTrigger(t); });
