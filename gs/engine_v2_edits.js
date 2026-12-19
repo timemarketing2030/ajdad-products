@@ -16,6 +16,7 @@ function eV2ApplyEdit_(e) {
   if (e.tab === 'view') return eV2View_(e);
   if (/^(note|note_ack|push)$/.test(e.tab)) return eV2Note_(e);   // 📝 الملاحظات + 📲 الموبايلات   // 👁 معاينة/ترتيب صور (engine_v2_side.js)
   if (e.tab === 'abu_rule') return eV2RuleEdit_(e, role);   // ⚙️ قاعدة التسعير
+  if (e.tab === 'salla_up') return eV2SallaEdit_(e, role);   // 🛒 الرفع على سلة (engine_v2_salla.js)
   var rq = eV2ApplyReqEdit_(e, role); if (rq) return rq;   // الطلبات والتسعير والاعتماد (engine_v2_reqs.js)
   if (!need) return { ok: false, msg: 'التاب ده لسه مش على النظام الجديد: ' + e.tab };
   if (role !== need && role !== 'admin') return { ok: false, msg: 'مش من صلاحيتك' };

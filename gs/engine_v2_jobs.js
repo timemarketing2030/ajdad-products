@@ -143,7 +143,7 @@ function eV2Tick() {
   var lock = LockService.getScriptLock(); if (!lock.tryLock(1000)) return;
   var P = PropertiesService.getScriptProperties();
   try {
-    var r = eV2Drain_('', null).concat(eV2DrainEdits_()); try { eV2Uploads_(); } catch (err) {} try { eV2ImgSweep_(); } catch (err) {}
+    var r = eV2Drain_('', null).concat(eV2DrainEdits_()); try { eV2Uploads_(); } catch (err) {} try { eV2ImgSweep_(); } catch (err) {} try { eV2SallaRun_(); } catch (err) {}
     try { var c = CacheService.getScriptCache(); if (!c.get('V2WAIT')) { c.put('V2WAIT', '1', 600); eV2Waiting_(); } } catch (err) {}
     if (r.length) console.log(JSON.stringify(r).slice(0, 2000));
     P.setProperty('V2_LAST_TICK', String(Date.now()));
