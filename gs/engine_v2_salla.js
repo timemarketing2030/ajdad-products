@@ -1,9 +1,9 @@
 /* ================= 🛒 الرفع على سلة من التطبيق (19/12) =================
  *  المفتاح: secrets/salla في Firestore (بيكتبه سكريبت لوحة الطلبات من webhook التثبيت — محدش بيشوفه)
  *  التطبيق (الأدمن بس): v2_edits tab='salla_up' value={skus:[…], neg:[…]} ← طابور (V2_SALLA_Q)
- *  eV2Tick: منتج أو اتنين كل مرة ← منتج «مخفي» (مسودة) بالبيانات والوصف والسيو والصور من الملف النهائي وفولدر أحمد
+ *  eV2Tick: منتج أو اتنين كل مرة ← منتج ظاهر بالبيانات والوصف والسيو والصور من الملف النهائي وفولدر أحمد
  *  الحالة ← board_v2/salla_up {sku: {st: queued|run|done|error|exists, id, url, img, msg, miss, at}}
- *  مفيش نشر من هنا — النشر من سلة بإيد إسلام.
+ *  19/12: بيترفع «ظاهر» (status=sale) على طول — قرار إسلام.
  */
 var V2_SALLA_API = 'https://api.salla.dev/admin/v2/';
 var V2_SALLA_CAT = { Oud_: 1335128715, Dhn_: 1114266038 };
@@ -68,7 +68,7 @@ function eV2SallaUp_(q) {
   if (cost != null && (sale || price) < cost && !q.neg) return { st: 'error', msg: 'الربح بالسالب — مارفعتوش (علّم «ارفعه برضه» لو عايزه)' };
   var cat = eV2SallaCat_(sku, p.cat); if (!cat) return { st: 'error', msg: 'مش لاقي قسم «' + (p.cat || '') + '» على سلة' };
   var name = f.name || p.pname || p.name, w = String(name).match(/(\d+(?:\.\d+)?)\s*(كيلو|كجم|kg|جرام|جم|g|غرام)/i);
-  var body = { name: name, price: price, product_type: 'product', sku: sku, categories: [cat], status: 'hidden', require_shipping: true,
+  var body = { name: name, price: price, product_type: 'product', sku: sku, categories: [cat], status: 'sale', unlimited_quantity: true, require_shipping: true,   // 19/12: إسلام — يترفع ظاهر على طول
     description: eV2SallaDesc_(x.desc || []) };
   if (sale) body.sale_price = sale;
   if (cost != null) body.cost_price = cost;
@@ -94,7 +94,6 @@ function eV2SallaUp_(q) {
   out.imgs = up;
   if (f.tags) out.miss.push('الوسوم (تتضاف بإيدك): ' + String(f.tags).slice(0, 200));
   if (/نعم|مجان/.test(String(f.ship || p.ship || ''))) out.miss.push('شحن مجاني — فعّله من سلة');
-  out.miss.push('الكمية');
   return out;
 }
 function eV2SallaCat_(sku, cat) {
