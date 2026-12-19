@@ -360,7 +360,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null, unsubEdits2 = null, edDocs = { a: [], b: [] };   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '165';
+const APP_V = '166';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 /* ✍️ كلام بيتكتب في كارت (لسه محفظش) — ميتمسحش لما الصفحة تترسم تاني، والتحديث التلقائي للنسخة بيستنى */
@@ -948,7 +948,7 @@ function render() {
     if (a.input) { const inp = b.parentElement.querySelector('input'); a.value = (inp.value || '').trim(); if (!a.value) { inp.focus(); return toast('اكتب القيمة الأول'); } if (a.cur != null && a.value === String(a.cur).trim()) return toast('مفيش تغيير'); }
     const c = row.c[a.i], cur = (Array.isArray(c) ? c[0] : c) ?? '';
     if (a.count) { const n = (thumbs[sh.rows.find(x => x.r === a.count.row) ? (sh.rows.find(x => x.r === a.count.row).c[0] + '') : ''] || {}).n; const sku = String((Array.isArray(row.c[0]) ? row.c[0][0] : row.c[0]) ?? '').trim(), k = (thumbs[sku] || {}).n || n;
-      if (!k && !confirm('مش شايف صور في فولدر المنتج لسه — تقفله «تم» برضه؟')) return;
+      /* مفيش confirm: المحرك بيعدّ الصور في الفولدر بنفسه، ولو فاضي بيرفض برسالة واضحة على الكارت */
       if (k) saveEdit(a.tab, row, a.count.i, '', String(k)); }
     const one = x => { const cx = row.c[x.i]; return saveEdit(a.tab, row, x.i, (Array.isArray(cx) ? cx[0] : cx) ?? '', x.value); };
     if (a.pre || a.also) {   // زرار بيكتب كذا خانة في نفس الصف بالترتيب (زي رحاب: موجود ← اللينك ← تم)
