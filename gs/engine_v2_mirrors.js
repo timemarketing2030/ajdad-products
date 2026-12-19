@@ -150,7 +150,8 @@ function eV2Where_(p) {
 function eV2Board_(P, Q, old) {
   var reqs = Object.keys(Q).sort().map(function (code) {
     var q = Q[code], n = P.filter(function (p) { return p.req === code; }).length, ab = (q.abd || {}).status === 'تم', ch = (q.chr || {}).status === 'تم';
-    return { code: code, name: q.name, path: q.path, notes: q.notes || '', abd: ab ? '✅ خلص' : ((q.abd || {}).status || '⏳ لسه'), chr: ch ? '✅ خلص' : ((q.chr || {}).status || '⏳ لسه'), count: String(n),
+    var nh = null; try { nh = eV2NotesMatch_(q, P, Q); } catch (e) {}
+    return { code: code, name: q.name, path: q.path, notes: q.notes || '', nh: nh, abd: ab ? '✅ خلص' : ((q.abd || {}).status || '⏳ لسه'), chr: ch ? '✅ خلص' : ((q.chr || {}).status || '⏳ لسه'), count: String(n),
       stage: !ab ? '⏳ مستني عبدالله' : !ch ? '⏳ مستني كرستينا' : n ? '✅ اتعمل منه ' + n + ' منتج' : '📥 دورك: سعّر الاقتراحات في التسعير', links: {} };
   });
   var prods = P.map(function (p) {

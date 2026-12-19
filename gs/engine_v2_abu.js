@@ -97,7 +97,9 @@ function eV2ItemFrom_(v, old) {
 /** بند في الطلب اكتمل ← منتج بـ SKU في v2_products */
 function eV2Promote_(code, id) {
   var q = v2Doc_('v2_requests/' + code), items = q.items || [], i = items.map(function (x) { return x.id; }).indexOf(id); if (i < 0) return '⛔ البند مش موجود';
-  var x = items[i], prefix = eV2Prefix_(q.path), miss = eV2Missing_(x, prefix);
+  var x = items[i], prefix = eV2Prefix_(q.path);
+  if (V2_FRAG.indexOf(prefix) !== -1 && eV2NotesFill_(q, x)) { items[i] = x; eMergeP_('v2_requests/' + code, { items: items }); }   // 🌸 تلقائي (engine_v2_notes.js)
+  var miss = eV2Missing_(x, prefix);
   if (miss.length) { items[i].missing = miss; eMergeP_('v2_requests/' + code, { items: items }); return { item: id, missing: miss }; }
   var test = !!q.test, nums = v2List_('v2_products').map(function (p) { var m = String(p.sku).match(new RegExp('^' + prefix + '_(\\d+)$')); return m ? Number(m[1]) : 0; })
     .filter(function (n) { return test ? n >= 900 : n < 900; });
