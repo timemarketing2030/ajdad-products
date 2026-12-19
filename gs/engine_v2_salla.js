@@ -162,3 +162,11 @@ function eV2SallaDesc_(D, name) {
   });
   return h + '<p style="' + V2_SD.end + '">━━ أرض الأجداد — منتجات أصلية 100% ━━</p></div>';
 }
+/** معاينة الوصف من غير رفع: board_v2/salla_prev */
+function eV2SallaPreview() {
+  var sku = 'Dhn_002', p = v2Doc_('v2_products/' + sku), fid = p.chr.finalDoc;
+  var r = UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files/' + fid + '/export?mimeType=text%2Fhtml', { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() } });
+  var x = eV2FinParse_(r.getContentText());
+  ePut_('board_v2/salla_prev', { html: eV2SallaDesc_(x.desc, x.f.name || p.pname), tags: String(x.f.tags || ''), at: new Date().toISOString() });
+  console.log('ok ' + JSON.stringify(x.f).slice(0, 400));
+}
