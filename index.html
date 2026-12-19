@@ -360,7 +360,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null, unsubEdits2 = null, edDocs = { a: [], b: [] };   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '164';
+const APP_V = '165';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 /* ✍️ كلام بيتكتب في كارت (لسه محفظش) — ميتمسحش لما الصفحة تترسم تاني، والتحديث التلقائي للنسخة بيستنى */
@@ -2824,7 +2824,7 @@ onAuthStateChanged(auth, async u => {
   $('#login').classList.add('hide'); $('#app').classList.remove('hide');
   $('#uname').textContent = me.name + (me.role === 'admin' && !V2ON ? ' • ⚠️ النظام القديم' : '');
   if (me.role === 'admin' && !$('#v2tog')) { const b = document.createElement('button'); b.id = 'v2tog'; b.textContent = V2ON ? '↩️ رجّع النظام القديم' : '🧪 جرّب النظام الجديد'; b.style.cssText = 'margin:0 6px;font-size:12px;padding:4px 8px;border-radius:8px;border:1px solid #c9b8a0;background:' + (V2ON ? '#fde2e2' : '#efe6d8') + ';cursor:pointer'; b.onclick = () => { try { localStorage.setItem('v2mode', V2ON ? '0' : '1'); } catch (e) {} location.reload(); }; $('#uname').after(b); } $('#avatar').src = u.photoURL || ''; $('#avatar').classList.toggle('hide', !u.photoURL);
-  tab = me.role === 'owner' ? 'progress' : BOSS(me.role) ? 'team' : 'mine';
+  tab = location.hash === '#salla' && me.role === 'admin' ? 'salla' : me.role === 'owner' ? 'progress' : BOSS(me.role) ? 'team' : 'mine';
   render();
   watchMyEdits();
   watchApp();
