@@ -75,7 +75,8 @@ function eV2SallaUp_(q) {
   var name = f.name || p.pname || p.name, w = String(name).match(/(\d+(?:\.\d+)?)\s*(كيلو|كجم|kg|جرام|جم|g|غرام)/i);
   var vat = function (v) { return Math.round(v / 1.15 * 100) / 100; };   // أسعار الملف شاملة الضريبة ← سلة بتضيف 15%
   var body = { name: name, price: vat(price), product_type: 'product', sku: sku, categories: cats, brand_id: V2_SALLA_BRAND, status: 'sale', unlimited_quantity: true, require_shipping: true,   // 19/12: إسلام — يترفع ظاهر على طول
-    description: eV2SallaDesc_(x.desc || []) };
+    description: eV2SallaDesc_(x.desc || [], name), mahly_category_id: 814202285 };
+  if (/^Oud_/.test(sku)) body.google_taxonomy_id = 1881351659;   // العطور المنزلية (زي Oud_026)
   if (sale) body.sale_price = vat(sale);
   if (cost != null) body.cost_price = cost;
   if (f.subtitle) body.subtitle = String(f.subtitle).slice(0, 35);
@@ -99,7 +100,21 @@ function eV2SallaUp_(q) {
     if (!files.length) out.miss.push('الصور (الفولدر فاضي)'); else if (up < Math.min(files.length, 10)) out.miss.push('صور ماترفعتش: ' + (Math.min(files.length, 10) - up));
   } catch (err) { out.miss.push('الصور: ' + String(err.message || err).slice(0, 80)); }
   out.imgs = up;
-  if (f.tags) out.miss.push('الوسوم (تتضاف بإيدك): ' + String(f.tags).slice(0, 200));
+  // 🏷️ الوسوم من الملف النهائي ← أرقامها على سلة (ولو مش موجود يتعمل)
+  if (f.tags) {
+    var names = String(f.tags).split(/[،,\n]/).map(function (t) { return t.replace(/\s+/g, ' ').trim(); }).filter(String), ids = [], bad = [];
+    names.forEach(function (tn) {
+      try {
+        var sr = eV2Salla_('get', 'products/tags?keyword=' + encodeURIComponent(tn)), hit = (sr.j.data || []).filter(function (t) { return String(t.name).trim() === tn; })[0];
+        if (!hit) { var cr = eV2Salla_('post', 'products/tags', { name: tn }); hit = cr.j.data && cr.j.data.id ? cr.j.data : null; }
+        if (hit) ids.push(hit.id); else bad.push(tn);
+      } catch (err) { bad.push(tn); }
+    });
+    if (ids.length) { var tu = eV2Salla_('put', 'products/' + id, { tags: ids }); if (tu.code >= 300) bad = names; }
+    out.tags = ids.length;
+    if (bad.length) out.miss.push('وسوم ماتضافتش (ضيفها بإيدك): ' + bad.join('، '));
+  }
+  var ab = p.abd || {}; if (/مطلوب|تعديل/.test(String(ab.review || '')) && (ab.note || '')) out.miss.push('ملاحظة عبدالله على السيو: ' + String(ab.note).slice(0, 200));
   if (free) out.miss.push('شحن مجاني: ضيفه في قاعدة الشحن المجاني رقم 2 من لوحة سلة (العنوان «توصيل مجاني» اتحط)');
   // ✔ السعر بعد الضريبة = سعر الملف؟
   try { var g = eV2Salla_('get', 'products/' + id), tp = g.j.data && (g.j.data.taxed_price || (g.j.data.price && g.j.data.price.amount)); if (tp && Math.abs(Number(tp) - price) > 0.05) out.miss.push('⚠️ السعر على سلة ' + tp + ' والملف ' + price); } catch (err) {}
@@ -118,16 +133,32 @@ function eV2SallaCat_(sku, cat) {
   }
   return 0;
 }
-/** فقرات الملف النهائي ← HTML بسيط (عناوين بولد، نقاط، لينكات) */
-function eV2SallaDesc_(D) {
-  var esc = function (s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }, h = '', inUl = false;
+/** فقرات الملف النهائي ← نفس تنسيق Oud_026 (الإطار والألوان والجدول والختم) */
+var V2_SD = { box: 'direction: rtl; text-align: right; border: 1.5px solid #8b7355; border-radius: 10px; padding: 18px; background: #ffffff', h2: 'color: #3d2e1f; font-size: 22px; margin: 0 0 10px', p: 'color: #1f1f1f; font-size: 16px; line-height: 1.9; margin: 0 0 14px', h3: 'color: #b08d57; font-size: 18px; margin: 18px 0 10px', tb: 'width: 100%; border-collapse: collapse; font-size: 15px', th: 'background: #f6f1ea; border: 1px solid #d9cfc1; padding: 8px; color: #5a4e42; font-weight: bold', td: 'border: 1px solid #d9cfc1; padding: 8px', ul: 'line-height: 2; font-size: 15px; margin: 0', g: 'background: #f6f1ea; padding: 10px 12px; font-size: 15px; margin: 0', st: 'color: #b45309', a: 'color: #1155cc; text-decoration: underline', end: 'text-align: center; color: #b08d57; margin: 18px 0 0; font-weight: bold; border-top: 1px dashed #d9cfc1' };
+var V2_SD_SEC = [[/مواصفات/, '🪵', 'spec'], [/مناسب/, '🎯', 'ul', '✅ '], [/الضمان/, '🛡️', 'box'], [/مميزات/, '✨', 'ul', '🌿 '], [/طريقة/, '🔥', 'ol']];
+function eV2SallaDesc_(D, name) {
+  var esc = function (s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); };
+  var lk = function (d, t) { (d.l || []).forEach(function (l) { if (l.w && l.u && t.indexOf(esc(l.w)) >= 0) t = t.replace(esc(l.w), '<a href="' + encodeURI(decodeURI(l.u)) + '" style="' + V2_SD.a + '">' + esc(l.w) + '</a>'); }); return t; };
+  var S = [], cur = { k: 'lead', items: [] };
   D.forEach(function (d) {
-    var t = esc(d.t || '').trim(); if (!t) return;
-    (d.l || []).forEach(function (l) { if (l.w && l.u) t = t.replace(esc(l.w), '<a href="' + esc(l.u) + '">' + esc(l.w) + '</a>'); });
-    if (d.li) { if (!inUl) { h += '<ul>'; inUl = true; } h += '<li>' + t + '</li>'; return; }
-    if (inUl) { h += '</ul>'; inUl = false; }
-    h += d.b && t.length < 80 ? '<h3>' + t + '</h3>' : '<p>' + t + '</p>';
+    var raw = String(d.t || '').trim(); if (!raw || /^━+$/.test(raw) || /منتجات أصلية 100%/.test(raw)) return;
+    var bare = raw.replace(/^[^\u0600-\u06FFA-Za-z]+/, '').trim(), sec = raw.length < 40 && !/^[•\-–]/.test(raw) ? V2_SD_SEC.filter(function (x) { return x[0].test(bare); })[0] : null;
+    if (sec) { S.push(cur); cur = { k: sec[2], icon: sec[1], pre: sec[3] || '', title: bare, items: [] }; return; }
+    cur.items.push({ d: d, t: raw.replace(/^[•\-–]\s*/, '') });
   });
-  if (inUl) h += '</ul>';
-  return h;
+  S.push(cur);
+  var h = '<div style="' + V2_SD.box + '"><h2 style="' + V2_SD.h2 + '">' + esc(name) + '</h2>';
+  S.forEach(function (c) {
+    if (!c.items.length) return;
+    if (c.k !== 'lead') h += '<h3 style="' + V2_SD.h3 + '">' + c.icon + ' ' + esc(c.title) + '</h3>';
+    if (c.k === 'lead') c.items.forEach(function (it) { h += '<p style="' + V2_SD.p + '">' + lk(it.d, esc(it.t)) + '</p>'; });
+    else if (c.k === 'spec') {
+      h += '<table style="' + V2_SD.tb + '"><tbody>';
+      c.items.forEach(function (it, i) { var m = it.t.match(/^([^:：]{1,30})[:：]\s*(.*)$/); h += m ? '<tr><td style="' + V2_SD.th + (i ? '' : '; width: 35%') + '">' + esc(m[1].trim()) + '</td><td style="' + V2_SD.td + '">' + lk(it.d, esc(m[2].trim())) + '</td></tr>' : '<tr><td colspan="2" style="' + V2_SD.td + '">' + lk(it.d, esc(it.t)) + '</td></tr>'; });
+      h += '</tbody></table>';
+    }
+    else if (c.k === 'box') c.items.forEach(function (it) { h += '<p style="' + V2_SD.g + '">' + lk(it.d, esc(it.t)) + '</p>'; });
+    else { var tg = c.k === 'ol' ? 'ol' : 'ul'; h += '<' + tg + ' style="' + V2_SD.ul + '">' + c.items.map(function (it) { return '<li>' + c.pre + lk(it.d, esc(it.t)) + '</li>'; }).join('') + '</' + tg + '>'; }
+  });
+  return h + '<p style="' + V2_SD.end + '">━━ أرض الأجداد — منتجات أصلية 100% ━━</p></div>';
 }
