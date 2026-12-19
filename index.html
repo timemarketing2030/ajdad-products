@@ -360,7 +360,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null, unsubEdits2 = null, edDocs = { a: [], b: [] };   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '167';
+const APP_V = '168';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 /* ✍️ كلام بيتكتب في كارت (لسه محفظش) — ميتمسحش لما الصفحة تترسم تاني، والتحديث التلقائي للنسخة بيستنى */
@@ -921,6 +921,18 @@ function render() {
   const q = $('#fq'); if (q) { q.oninput = e => { ui.q = e.target.value; renderList(); }; }
   ['#fc', '#fs'].forEach(id => { const el = $(id); if (el) el.onchange = e => { ui[id === '#fc' ? 'cat' : 'st'] = e.target.value; renderList(); }; });
   document.querySelectorAll('[data-sf]').forEach(b => b.onclick = () => { sallaF = b.dataset.sf; render(); });
+  document.querySelectorAll('[data-sup]').forEach(c => c.onchange = () => { c.checked ? sallaSel.add(c.dataset.sup) : sallaSel.delete(c.dataset.sup); const y = scrollY; render(); scrollTo(0, y); });
+  document.querySelectorAll('[data-sneg]').forEach(c => c.onchange = () => { c.checked ? sallaNeg.add(c.dataset.sneg) : sallaNeg.delete(c.dataset.sneg); });
+  { const all = $('#supAll'); if (all) all.onclick = () => { document.querySelectorAll('[data-sup]:not(:disabled)').forEach(c => sallaSel.add(c.dataset.sup)); const y = scrollY; render(); scrollTo(0, y); }; }
+  { const no = $('#supNone'); if (no) no.onclick = () => { sallaSel.clear(); render(); }; }
+  { const go = $('#supGo'); if (go) go.onclick = async () => {
+    const L = [...sallaSel].filter(s => document.querySelector(`[data-sup="${s}"]`)); if (!L.length) return;
+    const negL = (data.products || []).filter(p => L.includes(p.sku) && parseFloat(p.profit) < 0 && !sallaNeg.has(p.sku)).map(p => p.sku);
+    if (!confirm(`هيترفع ${L.length} منتج على سلة كمسودة مخفية (مش هيظهروا للعملاء):\n${L.join('، ')}${negL.length ? '\n\n⚠️ دول ربحهم بالسالب ومش معلّم عليهم «ارفعه برضه» — هيتخطّوا: ' + negL.join('، ') : ''}\n\nتمام؟`)) return;
+    go.disabled = true;
+    try { await v2Add({ tab: 'salla_up', row: 0, col: 0, old: '', value: JSON.stringify({ skus: L, neg: [...sallaNeg] }), sig: '[]', by: me.email, at: new Date().toISOString(), status: 'pending' }); sallaSel.clear(); toast('🚀 اتبعتوا — بيترفعوا واحد ورا التاني'); }
+    catch (e) { toast('مقدرتش أبعت: ' + (e.code || e.message)); go.disabled = false; }
+  }; }
   document.querySelectorAll('[data-copy]').forEach(b => b.onclick = async ev => { ev.preventDefault(); try { await navigator.clipboard.writeText(b.dataset.copy); toast('اتنسخ ✓ — الصقه في محادثة Claude'); } catch (e) { toast('مقدرتش أنسخ — انسخه بإيدك'); } });
   document.querySelectorAll('[data-delrows]').forEach(b => b.onclick = async () => {
     const t = sheets.abu_price; if (!t) return toast('حدّث الصفحة وجرّب تاني');
@@ -2274,7 +2286,12 @@ function viewDone() {
   return h;
 }
 /* ---------- 🛒 الرفع على سلة (نفس شروط مهارة الرفع) ---------- */
+/* 🚀 الرفع من التطبيق: board_v2/salla_up (المحرك بيكتبه) */
+let sallaUp = {}, unsubSU = null; const sallaSel = new Set(), sallaNeg = new Set();
+function watchSU() { if (unsubSU || !me || me.role !== 'admin') return; unsubSU = onSnapshot(doc(db, 'board_v2', 'salla_up'), s => { try { sallaUp = s.exists() ? JSON.parse(s.data().json) : {}; } catch (e) { sallaUp = {}; } if (tab === 'salla') render(); }, () => {}); }
 function sallaState(p) {
+  const su = sallaUp[p.sku];
+  if (su && /done|exists/.test(su.st)) return { k: 'up', up: { status: su.st === 'done' ? 'مسودة (مخفي)' : 'موجود', url: su.url || '', img: su.img || '', id: su.id } };
   const up = salla[p.sku];
   if (up) return { k: 'up', up };
   if (!p.links.final || p.seoSt !== 'تم') return { k: 'no' };
@@ -2282,12 +2299,13 @@ function sallaState(p) {
 }
 let sallaF = 'ready';
 function viewSalla() {
+  watchSU();
   const P = data.products, S = P.map(p => [p, sallaState(p)]);
   const ready = S.filter(x => x[1].k === 'ready').map(x => x[0]), up = S.filter(x => x[1].k === 'up'), team = S.filter(x => x[1].k === 'no').map(x => x[0]);
   const neg = p => parseFloat(p.profit) < 0, exist = p => p.exists === 'نعم', noAppr = p => !/معتمد/.test(p.approve || ''), noImg = p => p.imgSt !== 'تم';
   const fresh = ready.filter(p => !exist(p)), upd = ready.filter(exist);
   const stat = (k, n, l) => `<button class="stat${sallaF === k ? ' on' : ''}" data-sf="${k}"><div class="v">${n}</div><div class="l">${l}</div></button>`;
-  let h = `<h1>🛒 الرفع على سلة</h1><p class="sub">صفحة متابعة ليك إنت بس. الرفع نفسه بيتعمل من محادثة Claude: انسخ الطلب والصقه هناك، وبعد الرفع الحالة هنا بتتحدّث.</p>
+  let h = `<h1>🛒 الرفع على سلة</h1><p class="sub">صفحة ليك إنت بس. علّم ✔ على المنتجات ودوس «🚀 ارفع على سلة» — بتترفع <b>مسودة مخفية</b> (بالبيانات والوصف والسيو والصور) خلال دقايق، والنشر بإيدك من سلة.</p>
     <div class="stats">${stat('ready', ready.length, 'جاهز للرفع')}${stat('up', up.length, 'اترفع')}${stat('team', team.length, 'لسه مع الفريق')}</div>`;
   const names = L => L.map(p => `<bdi>${esc(p.sku)}</bdi>`).join('، ');
   if (sallaF === 'ready') {
@@ -2295,7 +2313,9 @@ function viewSalla() {
     const D = [[ready.filter(neg), '💸 ربحهم بالسالب — يترفعوا كده ولا السعر يتراجع؟'], [upd, '🏪 رحاب مسجّلة إنهم موجودين على المتجر — دول «تحديث» لصفحة موجودة مش منتج جديد (لو اترفعوا جديد هيتكرروا)'],
       [ready.filter(noAppr), '✍️ أبو علي لسه مكتبش «معتمد» في الاعتماد النهائي'], [ready.filter(noImg), '📸 الصور لسه مخلصتش عند أحمد']].filter(x => x[0].length);
     if (D.length) h += `<div class="card" style="margin-top:14px;border-color:var(--bad)"><b>⚠️ محتاج قرارك قبل الرفع</b>${D.map(x => `<div style="margin-top:8px">${x[1]}<div class="k" style="margin-top:2px">${names(x[0])}</div></div>`).join('')}</div>`;
-    h += `<div class="row" style="margin-top:14px;gap:8px;flex-wrap:wrap">
+    const selN = [...sallaSel].filter(s => fresh.some(p => p.sku === s)).length;
+    h += `<div class="row" style="margin-top:14px;gap:8px;flex-wrap:wrap"><button class="go" id="supGo" ${selN ? '' : 'disabled'}>🚀 ارفع المختارين على سلة (${selN})</button><button class="go soft" id="supAll">✔ اختار كل الجداد الجاهزين</button>${selN ? '<button class="go soft" id="supNone">✕ شيل الاختيار</button>' : ''}</div>`;
+    h += `<div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap">
       ${fresh.length ? `<button class="go" data-copy="${esc('ارفع على سلة كمسودة (منتجات جديدة): ' + fresh.map(p => p.sku).join('، '))}">📋 انسخ طلب رفع الجداد (${fresh.length})</button>` : ''}
       ${upd.length ? `<button class="go soft" data-copy="${esc('حدّث على سلة المنتجات الموجودة دي من ملفها النهائي (متعملش منتج جديد): ' + upd.map(p => p.sku + (p.links.store ? ' ← ' + p.links.store : '')).join('، '))}">📋 انسخ طلب تحديث الموجودين (${upd.length})</button>` : ''}</div>`;
     const by = {}; ready.forEach(p => { const c = p.cat || 'من غير قسم'; (by[c] = by[c] || []).push(p); });
@@ -2310,7 +2330,9 @@ function viewSalla() {
         h += `<div class="card"><div class="row"><b>${esc(p.name)}</b><span class="spacer"></span><span class="k">${esc(p.sku)}</span></div>
           <div class="row k" style="margin-top:2px">${p.before ? '<bdi>' + esc(p.before) + '</bdi> ← ' : ''}<bdi>${esc(p.price)}</bdi> ر.س${p.profit ? ` • ربح <bdi dir="ltr" style="color:${neg(p) ? 'var(--bad)' : 'var(--ok)'}">${esc(p.profit)}</bdi>` : ''}</div>
           <div class="chips">${w.join('')}</div>
-          <div class="links">${link(p.links.final, '📋 الملف النهائي')}${link(p.links.images, 'الصور')}${link(p.links.store, 'الصفحة الحالية')}<a href="#" data-copy="${esc((exist(p) ? 'حدّث على سلة من الملف النهائي (متعملش منتج جديد): ' : 'ارفع على سلة كمسودة: ') + p.sku)}">📋 انسخ طلبه لوحده</a></div></div>`;
+          <div class="links">${link(p.links.final, '📋 الملف النهائي')}${link(p.links.images, 'الصور')}${link(p.links.store, 'الصفحة الحالية')}<a href="#" data-copy="${esc((exist(p) ? 'حدّث على سلة من الملف النهائي (متعملش منتج جديد): ' : 'ارفع على سلة كمسودة: ') + p.sku)}">📋 انسخ طلبه لوحده</a></div>${(() => { const su = sallaUp[p.sku] || {};
+            const st = su.st === 'queued' ? '⏳ في الطابور — هيترفع خلال دقايق' : su.st === 'run' ? '🔄 بيترفع دلوقتي…' : su.st === 'error' ? '⛔ ' + (su.msg || 'حصلت مشكلة') : '';
+            return (exist(p) ? '<div class="k" style="margin-top:8px">🏪 موجود على المتجر — الرفع من هنا للجداد بس</div>' : `<div class="row" style="margin-top:8px;gap:12px;flex-wrap:wrap"><label class="k"><input type="checkbox" data-sup="${esc(p.sku)}" ${sallaSel.has(p.sku) ? 'checked' : ''} ${/queued|run/.test(su.st || '') ? 'disabled' : ''}> اختار للرفع</label>${neg(p) ? `<label class="k" style="color:var(--bad)"><input type="checkbox" data-sneg="${esc(p.sku)}" ${sallaNeg.has(p.sku) ? 'checked' : ''}> ارفعه برضه رغم الربح بالسالب</label>` : ''}</div>`) + (st ? `<div class="k" style="margin-top:6px;${su.st === 'error' ? 'color:var(--bad)' : ''}">${esc(st)}</div>` : ''); })()}</div>`;
       });
       h += '</div>';
     });
