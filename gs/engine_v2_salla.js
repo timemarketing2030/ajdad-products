@@ -7,6 +7,8 @@
  */
 var V2_SALLA_API = 'https://api.salla.dev/admin/v2/';
 var V2_SALLA_CAT = { Oud_: 1335128715, Dhn_: 1114266038 };
+var V2_SALLA_OUD = [[1, 5, 861209573], [6, 10, 2059571169], [11, 15, 645189091], [16, 20, 221389542], [21, 25, 686055648], [26, 30, 1595884007], [31, 34, 1420799714]];   // أنواع العود (قواعد add-oud-product-salla)
+var V2_SALLA_BRAND = 1459590772;   // أرض الأجداد
 function eV2SallaTok_() {
   var d = eGet_('secrets/salla'); if (!d || !d.json) throw new Error('مفيش مفتاح سلة');
   var a = JSON.parse(d.json); if (a.expires && a.expires * 1000 < Date.now()) throw new Error('مفتاح سلة خلص — محتاج يتجدد');
@@ -57,6 +59,7 @@ function eV2SallaUp_(q) {
   var ex = eV2Salla_('get', 'products/sku/' + encodeURIComponent(sku));
   if (ex.code === 200 && ex.j.data && ex.j.data.id) return { st: 'exists', id: ex.j.data.id, url: (ex.j.data.urls || {}).customer || '', msg: 'موجود على سلة أصلاً — ماعملتش منتج جديد' };
   if (!/معتمد/.test(String(p.approve || ''))) return { st: 'error', msg: 'أبو علي لسه ما اعتمدش' };
+  if (p.descChanged) return { st: 'error', msg: '🔁 الوصف اتعدّل بعد الملف النهائي — مستني كرستينا تعلّم ✔ تاني' };
   var fid = (p.chr || {}).finalDoc; if (!fid) return { st: 'error', msg: 'مفيش ملف نهائي' };
   var r = UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files/' + fid + '/export?mimeType=text%2Fhtml', { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true });
   if (r.getResponseCode() !== 200) return { st: 'error', msg: 'مقدرتش أقرا الملف النهائي (' + r.getResponseCode() + ')' };
@@ -67,16 +70,20 @@ function eV2SallaUp_(q) {
   if (sale != null && sale >= price) sale = null;
   if (cost != null && (sale || price) < cost && !q.neg) return { st: 'error', msg: 'الربح بالسالب — مارفعتوش (علّم «ارفعه برضه» لو عايزه)' };
   var cat = eV2SallaCat_(sku, p.cat); if (!cat) return { st: 'error', msg: 'مش لاقي قسم «' + (p.cat || '') + '» على سلة' };
+  var cats = [cat];
+  if (/^Oud_/.test(sku)) { var on = Number(sku.split('_')[1]), ot = V2_SALLA_OUD.filter(function (r) { return on >= r[0] && on <= r[1]; })[0]; cats = [1550780995, ot ? ot[2] : 1335128715]; }   // [العود الأعلى، نوعه]
   var name = f.name || p.pname || p.name, w = String(name).match(/(\d+(?:\.\d+)?)\s*(كيلو|كجم|kg|جرام|جم|g|غرام)/i);
-  var body = { name: name, price: price, product_type: 'product', sku: sku, categories: [cat], status: 'sale', unlimited_quantity: true, require_shipping: true,   // 19/12: إسلام — يترفع ظاهر على طول
+  var vat = function (v) { return Math.round(v / 1.15 * 100) / 100; };   // أسعار الملف شاملة الضريبة ← سلة بتضيف 15%
+  var body = { name: name, price: vat(price), product_type: 'product', sku: sku, categories: cats, brand_id: V2_SALLA_BRAND, status: 'sale', unlimited_quantity: true, require_shipping: true,   // 19/12: إسلام — يترفع ظاهر على طول
     description: eV2SallaDesc_(x.desc || []) };
-  if (sale) body.sale_price = sale;
+  if (sale) body.sale_price = vat(sale);
   if (cost != null) body.cost_price = cost;
   if (f.subtitle) body.subtitle = String(f.subtitle).slice(0, 35);
   if (f.title) body.metadata_title = f.title;
   if (f.mdesc) body.metadata_description = f.mdesc;
   if (f.url) body.metadata_url = String(f.url).trim();
-  if (w) { body.weight = Number(w[1]); body.weight_type = /كيلو|كجم|kg/i.test(w[2]) ? 'kg' : 'g'; }
+  if (w) { body.weight = /كيلو|كجم|kg/i.test(w[2]) ? Number(w[1]) : Math.round(Number(w[1])) / 1000; body.weight_type = 'kg'; }   // الوزن بالكيلو (250 جرام ← 0.25)
+  var free = /نعم|مجان/.test(String(f.ship || p.ship || '')); if (free) body.promotion_title = 'توصيل مجاني';
   var c = eV2Salla_('post', 'products', body);
   if (c.code >= 300 || !c.j.data) return { st: 'error', msg: 'سلة رفضت: ' + c.err };
   var id = c.j.data.id, out = { st: 'done', id: id, url: (c.j.data.urls || {}).customer || '', admin: (c.j.data.urls || {}).admin || '', miss: [] };
@@ -93,7 +100,9 @@ function eV2SallaUp_(q) {
   } catch (err) { out.miss.push('الصور: ' + String(err.message || err).slice(0, 80)); }
   out.imgs = up;
   if (f.tags) out.miss.push('الوسوم (تتضاف بإيدك): ' + String(f.tags).slice(0, 200));
-  if (/نعم|مجان/.test(String(f.ship || p.ship || ''))) out.miss.push('شحن مجاني — فعّله من سلة');
+  if (free) out.miss.push('شحن مجاني: ضيفه في قاعدة الشحن المجاني رقم 2 من لوحة سلة (العنوان «توصيل مجاني» اتحط)');
+  // ✔ السعر بعد الضريبة = سعر الملف؟
+  try { var g = eV2Salla_('get', 'products/' + id), tp = g.j.data && (g.j.data.taxed_price || (g.j.data.price && g.j.data.price.amount)); if (tp && Math.abs(Number(tp) - price) > 0.05) out.miss.push('⚠️ السعر على سلة ' + tp + ' والملف ' + price); } catch (err) {}
   return out;
 }
 function eV2SallaCat_(sku, cat) {
