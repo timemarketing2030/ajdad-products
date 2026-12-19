@@ -360,7 +360,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null, unsubEdits2 = null, edDocs = { a: [], b: [] };   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '166';
+const APP_V = '167';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 /* ✍️ كلام بيتكتب في كارت (لسه محفظش) — ميتمسحش لما الصفحة تترسم تاني، والتحديث التلقائي للنسخة بيستنى */
@@ -870,7 +870,7 @@ function render() {
   let T;
   if (BOSS(role)) {   // المتابعة: أبو فهد / أحمد سلام / إسلام
     T = [['progress', '📊 الإنجاز'], ['follow', '📋 المتابعة'], ['notes', '📝 رجّع شغل', notesOpen()], ['team', '👥 الفريق']].concat(role === 'manager' ? [] : [['log', '🕓 اللوج']], [['reqs', 'كل الطلبات'], ['prods', 'كل المنتجات'], ['done', '✨ اللي خلصت']].concat(sheetsT));
-    if (me.role === 'admin' && !viewAs) T.splice(1, 0, ['approve', '✅ الاعتماد', apvList().length]), T.push(['salla', '🛒 الرفع على سلة']);   // لإسلام بس
+    if (me.role === 'admin' && !viewAs) T.splice(1, 0, ['approve', '✅ الاعتماد', apvList().length]), T.push(['salla', '🛒 الرفع على سلة'], ['health', '🩺 الصحة', healthBad()]);   // لإسلام بس
   } else {   // الفريق: شغلي الأول، وبعده شيتاتي، وبعدها الصورة الكاملة
     if (role === 'abuali') {   // نفس ترتيب الشغل: الطلبات ← التسعير ← الاعتماد ← الفيديو
       const sh = k => sheetsT.find(x => x[0] === 's:' + k), lab = (k, l) => sh(k) ? [[sh(k)[0], l]] : [];
@@ -902,6 +902,7 @@ function render() {
   else if (tab === 'follow') h += data ? viewFollow() : '';
   else if (tab === 'progress') h += viewProgress();
   else if (tab === 'salla') h += me.role === 'admin' && !viewAs ? viewSalla() : '';
+  else if (tab === 'health') h += me.role === 'admin' && !viewAs ? viewHealth() : '';
   else if (tab.startsWith('s:')) h += viewSheet(tab.slice(2));
   else if (tab.startsWith('d:')) h += viewDoc();
   else if (tab.startsWith('r:')) h += viewReview();
@@ -2325,6 +2326,32 @@ function viewSalla() {
     team.forEach(p => { h += `<div class="card"><div class="row"><b>${esc(p.name)}</b><span class="spacer"></span><span class="k">${esc(p.sku)}</span></div>${p.where ? `<div class="k" style="margin-top:6px">📍 ${esc(p.where)}</div>` : ''}<div class="chips"><span class="chipk">السيو: ${esc(p.seoSt || 'لسه')}</span><span class="chipk">الوصف: ${esc(p.descSt || 'لسه')}</span><span class="chipk">الصور: ${esc(p.imgSt || 'لسه')}</span></div></div>`; });
     h += '</div>';
   }
+  return h;
+}
+/* ---------- 🩺 الصحة: تقرير المحرك كل يوم الصبح (board_v2/health) — لإسلام بس ---------- */
+let health = null, unsubHealth = null;
+function watchHealth() { if (unsubHealth || !me || me.role !== 'admin') return; unsubHealth = onSnapshot(doc(db, 'board_v2', 'health'), s => { try { health = s.exists() ? JSON.parse(s.data().json) : { none: 1 }; } catch (e) { health = { none: 1 }; } if (tab === 'health' || tab === 'team') render(); }, () => {}); }
+function healthBad() { watchHealth(); if (!health || health.none) return 0; return (health.problems || []).length + (health.people || []).filter(p => p.late).length; }
+function viewHealth() {
+  watchHealth();
+  let h = '<h1>🩺 الصحة</h1><p class="sub">المحرك بيفحص كل حاجة كل يوم الساعة 7:30 الصبح (بتوقيت مصر) ويبعتلك إشعار. «واقف من» = من أول ما الحاجة بقت دور الشخص (اللي كانت مستنية قبل النقل محسوبة من ١٧/١٢).</p>';
+  if (!health) return h + '<div class="card empty">بيحمّل…</div>';
+  if (health.none) return h + '<div class="card empty">لسه مفيش تقرير</div>';
+  const ago = ms => { const d = Math.floor(ms / 864e5); if (d >= 1) return d === 1 ? 'يوم' : d === 2 ? 'يومين' : d + ' أيام'; const x = Math.floor(ms / 36e5); return x >= 1 ? x + ' ساعة' : 'لسه'; };
+  const at = Date.parse(health.at);
+  h += `<div class="k" style="margin-bottom:10px">آخر فحص: ${new Date(at).toLocaleString('ar-EG', { weekday: 'long', hour: 'numeric', minute: '2-digit' })}</div>`;
+  const P = health.problems || [];
+  h += `<div class="card" style="${P.length ? 'border-color:var(--bad)' : ''}"><b>${P.length ? '⚠️ مشاكل (' + P.length + ')' : '✅ مفيش مشاكل'}</b>${P.map(x => `<div style="margin-top:6px">${esc(x.txt)}</div>`).join('')}</div>`;
+  h += '<div class="cards" style="margin-top:14px">';
+  (health.people || []).forEach(p => {
+    h += `<div class="card tm"><div class="row"><b>${esc(p.name)}</b><span class="spacer"></span><span style="font-size:22px;font-weight:700;color:${p.late ? 'var(--bad)' : p.n ? 'var(--gold)' : 'var(--ok)'}">${p.n || '✓'}</span></div>`;
+    h += p.n ? `<div class="k">${p.late ? '<b style="color:var(--bad)">' + p.late + ' واقفين يومين أو أكتر</b> • ' : ''}أقدمها من ${ago(p.oldest)}</div><ul>` + p.items.map(x => `<li><span>${esc(x.what)} — <b>${esc(x.name)}</b> <span class="k">${esc(x.id)}</span></span><span class="w ${Date.now() - x.since > 2 * 864e5 ? 'late' : ''}">${ago(Date.now() - x.since)}</span></li>`).join('') + '</ul>' : '<div class="k">مفيش حاجة مستنياه ✓</div>';
+    h += '</div>';
+  });
+  h += '</div>';
+  const R = health.reminders || [];
+  if (R.length) h += `<div class="card" style="margin-top:14px"><b>⏰ التذكير للفريق</b><div class="k" style="margin-top:2px">${R.some(r => r.sent) ? 'اتبعت النهارده:' : 'لسه مقفول — دي الرسايل اللي كانت هتتبعت (بتتبعت مرة واحدة في اليوم الصبح لأي حد عنده حاجة واقفة يومين):'}</div>${R.map(r => `<div style="margin-top:8px"><b>${esc(r.title)}</b><div class="k">${esc(r.body)}${r.sent ? ' — ✅ اتبعت' : ''}</div></div>`).join('')}</div>`;
+  if ((health.pushOff || []).length) h += `<div class="card" style="margin-top:14px"><b>🔕 الإشعارات مقفولة عند:</b> ${health.pushOff.map(esc).join('، ')}<div class="k">التذكير مش هيوصلهم لحد ما يفتحوا الإشعارات من البانر اللي فوق في التطبيق.</div></div>`;
   return h;
 }
 let rqCat = '', rqSt = 'w';

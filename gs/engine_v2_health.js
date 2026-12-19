@@ -29,7 +29,7 @@ function eV2Waiting_() {
     (j.rows || []).forEach(function (r) {
       var v = eV2HVal_(r.c[i]); if (!v || !d[3](v, r)) return;
       var id = eV2HVal_(r.c[0]), name = eV2HVal_(r.c[1]); if (!id) return;
-      var k = d[0] + '|' + id; cur[k] = 1; if (!seen[k]) seen[k] = now;
+      var k = d[1] + '|' + id; if (cur[k]) return; cur[k] = 1; if (!seen[k]) seen[k] = now;   // نفس الطلب في تابين (الطلبات + التسعير) ← مرة واحدة
       (W[d[1]] = W[d[1]] || []).push({ k: k, tab: d[0], id: id, name: name.slice(0, 60), what: v.replace(/\s+/g, ' ').slice(0, 50), since: seen[k] });
     });
   });
