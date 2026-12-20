@@ -360,7 +360,7 @@ let tabIndex = [], sheets = {}, sheetSubs = {}, unsubIdx = null;
 const sv = { q: '', done: false };
 let myEdits = {}, unsubEdits = null, unsubEdits2 = null, edDocs = { a: [], b: [] };   // ✏️ تعديلاتي: tab|row|col ← {value, status, msg}
 const ui = { q: '', cat: '', st: '' };
-const APP_V = '171';
+const APP_V = '172';
 let salla = {}, thumbs = {}, unsubThumbs = null;
 // 🔄 نسخة جديدة من التطبيق؟ ← يتحدّث لوحده (من غير ما حد يمسح الكاش)
 /* ✍️ كلام بيتكتب في كارت (لسه محفظش) — ميتمسحش لما الصفحة تترسم تاني، والتحديث التلقائي للنسخة بيستنى */
@@ -395,8 +395,20 @@ verCheck();
 /* 📱 الموبايل بيسيب التطبيق مفتوح في الخلفية ← أول ما يرجع له يشيك على نسخة جديدة (وكل 5 دقايق وهو مفتوح) */
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') verCheck(); });
 setInterval(() => { if (document.visibilityState === 'visible') verCheck(); }, 5 * 60e3);
-const loadSalla = () => fetch('salla.json?' + Date.now(), { cache: 'no-store' }).then(r => r.json()).then(j => { salla = j || {}; if (data) render(); }).catch(() => {});
+/* حالة سلة: من المنصة (Mahal Comp) لحظة بلحظة بعد الدخول، وsalla.json القديم احتياطي لو المنصة ماردّتش */
+const SALLA_STATUS = 'https://europe-west1-ajdad-products.cloudfunctions.net/sallaStatus?brand=ajdad';
+let sallaLive = false;
+const loadSalla = async () => {
+  if (!sallaLive) await fetch('salla.json?' + Date.now(), { cache: 'no-store' }).then(r => r.json()).then(j => { if (!sallaLive) { salla = j || {}; if (data) render(); } }).catch(() => {});
+  try {
+    if (!auth.currentUser) return;
+    const r = await fetch(SALLA_STATUS, { headers: { Authorization: 'Bearer ' + await auth.currentUser.getIdToken() } });
+    const j = r.ok ? await r.json() : null;
+    if (j && j.map && Object.keys(j.map).length) { salla = j.map; sallaLive = true; if (data) render(); }
+  } catch (e) { console.warn('sallaStatus', e); }
+};
 loadSalla();
+setInterval(() => { if (document.visibilityState === 'visible') loadSalla(); }, 30 * 60e3);
 
 /* ---------- المطلوب من كل دور (نفس منطق لوحة أحمد سلام) ---------- */
 const done = v => /✅|^تم$/.test(String(v || '').trim());
@@ -2869,6 +2881,7 @@ onAuthStateChanged(auth, async u => {
     await signOut(auth); return;
   }
   me = { email, ...m.data() };
+  loadSalla();
   V2ON = me.role === 'admin' ? V2WANT : true;
   $('#login').classList.add('hide'); $('#app').classList.remove('hide');
   $('#uname').textContent = me.name + (me.role === 'admin' && !V2ON ? ' • ⚠️ النظام القديم' : '');
