@@ -114,7 +114,7 @@ function eV2DocTabs_(P, Q) {
     (a.form || []).forEach(function (f) { ra.push({ r: r1++, c: [p.sku, String(f.n), f.key, f.type === 'كتابة' ? eV2Txt_((a.fields || {})[f.n]) : (/^📏/.test(f.key) ? eV2Txt_(a.check) : ''), eV2Txt_(f.hint), f.type, nm], s: '', h: 0 }); });
     if (c.doc) {
       var kws = (((q.chr || {}).kws) || []).map(function (k) { return k.w; }).join('\n');
-      rc.push({ r: r2++, c: [p.sku, '0', '🔑 الكلمات المفتاحية', kws, 'من كرستينا في تاب الطلبات', 'قفل', nm], s: '', h: 0 });
+      rc.push({ r: r2++, c: [p.sku, '0', '🔑 الكلمات المفتاحية', kws, 'كل كلمة في سطر (أو بينهم ،) — بتتحدّث للطلب كله والتشيك يتحسب تاني', 'كتابة', nm], s: '', h: 0 });
       F.forEach(function (f, i) { rc.push({ r: r2++, c: [p.sku, String(i + 1), f[1], eV2Txt_((c.seo || {})[String(i + 1)]), f[2], 'كتابة', nm], s: '', h: 0 }); });
       rc.push({ r: r2++, c: [p.sku, '9', '📏 التشيك', eV2Txt_(c.check), 'لما كله يبقى ✅ ينفع يروح لعبدالله', 'قفل', nm], s: '', h: 0 });
       if (c.descDoc) {

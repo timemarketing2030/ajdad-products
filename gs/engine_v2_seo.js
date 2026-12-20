@@ -18,7 +18,7 @@ function eV2SeoWrite(sku, fields) {
   var m = { 'chr.ok': ok, 'chr.check': check, engineAt: new Date().toISOString() };
   if (!p.chr.seo) m['chr.seo'] = eV2SeoRead_(C, DocumentApp.openById(id).getBody());   // أول مرة بس
   eMergeP_(path, m);
-  return { ok: ok, bad: bad.length, errs: errs };
+  return { ok: ok, bad: bad.length, badTxt: bad.map(function (r) { return String(r[1] || r[0] || '').replace(/^(⛔|❌|⚠️?|✖)\s*/, ''); }), errs: errs };
 }
 /** 📝 الوصف الجاهز من ملف عليا ← ملف «هيبري الكلمات هنا» عند كرستينا (زي pushDescToSeo_) */
 function eV2DescToSeo(sku, force) {

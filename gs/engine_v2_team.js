@@ -48,7 +48,7 @@ function eV2ChrDone_(job) {
 function eV2ChrReady_(job) {
   var path = 'v2_products/' + encodeURIComponent(job.sku), p = v2Doc_(path); eV2Guard_(p, job.sku);
   var w = eV2SeoWrite(job.sku, (p.chr || {}).seo || {});
-  if (!w.ok) return '⛔ تشيك السيو لسه مش ✅ كله — مينفعش يروح لعبدالله';
+  if (!w.ok) return '⛔ تشيك السيو لسه مش ✅ كله — مينفعش يروح لعبدالله' + ((w.badTxt || []).length ? ' (فاضل: ' + w.badTxt.join(' • ') + ')' : '');
   eMergeP_(path, { 'chr.status': 'جاهز لمراجعة عبدالله', 'abd.review': '', 'chr.readyAt': new Date().toISOString() });
   return 'ok';
 }

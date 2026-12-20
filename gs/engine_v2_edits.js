@@ -40,6 +40,14 @@ function eV2ApplyEdit_(e) {
   } else if (e.tab === 'chr_doc') {
     var n2 = Number(M.r.c[1]);
     if (n2 >= 1 && n2 <= 6) { var s = Object.assign({}, (p.chr || {}).seo || {}); s[String(n2)] = v; eMergeP_(path, { 'chr.seo': s }); out = job('seo'); }
+    else if (n2 === 0) {   // 🔑 كرستينا بتحدّث الكلمات المفتاحية من فورم السيو (كانت مقفولة ← مكانش فيه أي مكان تعدّلها بعد «تم» الطلب)
+      if (!p.req) return { ok: false, msg: 'المنتج ده مش مربوط بطلب — الكلمات بتتعدّل من الطلب' };
+      var q0 = eV2Req_(p.req), old0 = ((q0.chr || {}).kws || []), ws0 = v.split(/\s*[\n,،;]\s*/).map(function (w) { return w.trim(); }).filter(String);
+      if (!ws0.length) return { ok: false, msg: 'لازم كلمة مفتاحية واحدة على الأقل' };
+      var kw0 = ws0.filter(function (w, i) { return ws0.indexOf(w) === i; }).map(function (w) { var o = old0.filter(function (k) { return k.w === w; })[0]; return { w: w, type: (o || {}).type || '', intent: (o || {}).intent || '' }; });
+      eV2Run_({ kind: 'chr_reqs', sku: '', req: q0.code, val: JSON.stringify({ req: q0.code, kws: kw0 }), by: e.by });
+      out = job('seo');   // التشيك يتحسب تاني بالكلمات الجديدة
+    }
     else if (n2 === 23) out = job('hyper', v);
     else return { ok: false, msg: 'الخانة دي مقفولة' };
   } else if (e.tab === 'abd_seo') {
